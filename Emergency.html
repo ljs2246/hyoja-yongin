@@ -95,7 +95,7 @@ svg[role=img]{animation:bob 3.2s ease-in-out infinite, glow 3.2s ease-in-out inf
 <div style="display: flex; align-items: center; gap: 8px"><span style="background: #DDF1E4; color: #0B4A2A; font-size: 17px; font-weight: 700; padding: 4px 12px; border-radius: 16px">지역응급의료센터</span></div>
 <div data-hospital-name style="font-size: 22px; font-weight: 700; line-height: 1.35">강남병원</div>
 <div style="font-size: 19px; line-height: 1.6; color: #6A4A33">기흥구 중부대로 411 (신갈동)<br>2026년 지역응급의료센터로 다시 지정됐어요.</div>
-<a href="tel:0313000119" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">응급실 031-300-0119</a>
+<div style="min-height:56px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:28px;background:#F3E6D6;color:#6A4A33;padding:8px 16px;font-size:17px;font-weight:700" data-hj-blocked="전화"><span>전화</span><span style="text-align:right;font-weight:500">전화번호 공식 확인 중</span></div>
 <a href="tel:0313000114" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">대표 031-300-0114</a>
 </div>
 <div style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.16), inset 0 3px 0 rgba(255,255,255,.95); padding: 16px; display: flex; flex-direction: column; gap: 10px" class="hj-card" data-hospital-id="A2100019" data-hospital-address="경기도 용인시 처인구 백옥대로1082번길 18">
@@ -141,7 +141,7 @@ svg[role=img]{animation:bob 3.2s ease-in-out infinite, glow 3.2s ease-in-out inf
 <div id="phList" style="display:flex;flex-direction:column;gap:10px"></div>
 <button id="phMore" style="display:none;min-height:52px;border-radius:26px;border:2px solid #D9A066;background:#fff;color:#B8501A;font-size:19px;font-weight:700;font-family:inherit">더 보기</button>
 </div>
-<div id="phSrc" style="font-size: 17px; line-height: 1.5; color: #6A4A33">출처: 국립중앙의료원 약국 정보(공공데이터포털). 매일 아침 자동으로 새로 가져와요. 공휴일과 임시 휴무는 반영되지 않을 수 있으니, 가시기 전에 꼭 전화로 확인해 주세요.</div>
+<div id="phSrc" style="font-size: 17px; line-height: 1.5; color: #6A4A33">출처: 국립중앙의료원 약국 정보(공공데이터포털). 매일 아침 자동으로 새로 가져와요. 공휴일과 임시 휴무는 반영되지 않을 수 있으니, 가시기 전에 응급의료포털에서 꼭 확인해 주세요. 약국 전화번호는 공식 확인 전이라 안내하지 않아요.</div>
 <div style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.16), inset 0 3px 0 rgba(255,255,255,.95); padding: 16px; display: flex; flex-direction: column; gap: 10px" class="hj-card">
 <div style="font-size: 22px; font-weight: 700">궁금한 것이 있을 때, 용인시 민원 상담</div>
 <div style="font-size: 19px; line-height: 1.6; color: #6A4A33">용인시 민원안내콜센터 (통화료가 들어요)<br>문자 상담은 오전 9시~오후 6시</div>
@@ -189,7 +189,7 @@ function render(){
   var a=document.createElement('div');a.style.cssText='font-size:21px;font-weight:700';a.textContent=p.dutyName||'';
   var b=document.createElement('div');b.style.cssText='font-size:18px;line-height:1.5;color:#6A4A33';b.textContent=(p.dutyAddr||'').replace('경기도 ','')+' · 등록 종료시간 '+closeStr(p,kst());
   box.appendChild(a);box.appendChild(b);
-  if(window.hjMedicalMaps.phone(p.dutyTel1)){var t=document.createElement('a');t.href='tel:'+String(p.dutyTel1).replace(/[^0-9]/g,'');t.style.cssText='min-height:52px;display:flex;align-items:center;justify-content:center;border-radius:26px;background:linear-gradient(180deg,#D2691E,#A8470F);color:#fff;box-shadow:0 5px 0 #7A3510;font-size:19px;font-weight:700';t.textContent='전화 '+p.dutyTel1;box.appendChild(t);}
+  /* 대표 결정(2026-11-06): 약국 전화번호는 공식 확인 전까지 안내하지 않음 */
   if(window.hjMapRow)box.appendChild(window.hjMapRow(p.dutyName||'',(p.dutyAddr||''),p.wgs84Lat,p.wgs84Lon));
   ls.appendChild(box);}
  more.style.display=rows.length>shown?'block':'none';
@@ -199,7 +199,7 @@ function pick(gu){
  rows=DATA.목록.filter(function(p){return (p.dutyAddr||'').indexOf(gu)>-1&&isOpen(p,n)===true;});
  rows.sort(function(x,y){return activeWindow(y,n).end-activeWindow(x,n).end;});
  shown=10;
- st.textContent=rows.length?('등록 시간표상 운영 예정인 '+gu+' 약국 '+rows.length+'곳이에요. 실제 운영 여부는 전화로 확인해 주세요.'):('등록 시간표에서 운영 예정인 '+gu+' 약국을 찾지 못했어요. 응급의료포털에서 확인해 주세요. 응급상황이면 119로 전화해 주세요.');
+ st.textContent=rows.length?('등록 시간표상 운영 예정인 '+gu+' 약국 '+rows.length+'곳이에요. 실제 운영 여부는 지도 버튼이나 응급의료포털에서 확인해 주세요.'):('등록 시간표에서 운영 예정인 '+gu+' 약국을 찾지 못했어요. 응급의료포털에서 확인해 주세요. 응급상황이면 119로 전화해 주세요.');
  render();
 }
 fetch('data/pharmacy.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(d){
