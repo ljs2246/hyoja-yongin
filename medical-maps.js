@@ -11,8 +11,9 @@
     if(/Android/i.test(ua))return 'intent://'+action+'#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;end';
     return 'nmap://'+action;
   }
+  var BLOCKED_TEL=['03151899001','0313000119','03180212130','0313220001','0313321119'];
   function normalize(s){return String(s||'').replace(/\s+/g,'');}
-  function phone(value){var n=String(value||'').replace(/[^0-9]/g,'');return (/^\d{8,11}$/.test(n)||/^050\d{9}$/.test(n))&&!/0{7}$/.test(n)?n:null;}
+  function phone(value){var n=String(value||'').replace(/[^0-9]/g,'');if(BLOCKED_TEL.indexOf(n)>=0)return null;/* 공식 확인 전 응급실 직통번호·0119: 응급 화면·기관 검색 모든 경로에서 안내하지 않음(대표 결정 H2, 2026-12-02) */if(/^0(2|[3-6]\d)1[5-8]\d{6}$/.test(n))return null;/* 지역번호+전국대표번호(15xx·16xx·18xx)가 섞인 번호는 연결이 확인되지 않아 안내하지 않음(예: 031-1551-0077, 2026-12-01) */return (/^\d{8,11}$/.test(n)||/^050\d{9}$/.test(n))&&!/0{7}$/.test(n)?n:null;}
   function hospitalMatch(list,id,address){
     var expected=normalize(address),matches=list.filter(function(p){var actual=normalize(p.dutyAddr),suffix=actual.slice(expected.length);return expected&&p.hpid===id&&actual.startsWith(expected)&&(!suffix||/^[,(]/.test(suffix))&&coord(p.wgs84Lat,p.wgs84Lon);});
     return matches.length===1?matches[0]:null;
