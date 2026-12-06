@@ -24,6 +24,11 @@ img,svg,video{max-width:100%;height:auto}
   html body [style*="gap"]:is(#hjz,*){column-gap:4px!important}
   html body *:not(pre):not(code):is(#hjz,*){white-space:normal!important}
   html body a[href^="tel:"] *:is(#hjz,*),html body a[href^="tel:"]:is(#hjz,*){overflow-wrap:normal!important}
+  /* L-21: 아이콘+글 나란한 칸(타일·로고 묶음)은 좁으면 줄을 나눠 글이 한 줄에 4글자 이상 들어가게 */
+  html body *:not(#hjq):is(#hjz,*){flex-wrap:wrap!important}
+  html body *:not(img):not(svg):not(picture):not(video):not(input):not(select):not(br):not(#hjq):not(#hjr):is(#hjz,*){min-width:min(100%,5.6em)!important}
+  /* L-22: 아주 큰 숫자·제목(44·52px 등)은 좁으면 「11/9」처럼 숫자가 갈라짐 → 30px로 줄이고 숫자는 끊지 않음 */
+  html body [style*="font-size: 3"]:not(#hjq):is(#hjz,*),html body [style*="font-size:3"]:not(#hjq):is(#hjz,*),html body [style*="font-size: 4"]:not(#hjq):is(#hjz,*),html body [style*="font-size:4"]:not(#hjq):is(#hjz,*),html body [style*="font-size: 5"]:not(#hjq):is(#hjz,*),html body [style*="font-size:5"]:not(#hjq):is(#hjz,*),html body [style*="font-size: 6"]:not(#hjq):is(#hjz,*),html body [style*="font-size:6"]:not(#hjq):is(#hjz,*){font-size:28px!important;overflow-wrap:normal!important;word-break:keep-all!important}
 }
 @media (max-width:170px){
   html body .home-nav:is(#hjz,*),html body [data-hjnav]:is(#hjz,*),html body .home-narrow .home-nav:is(#hjz,*),html body.family-home .home-nav:is(#hjz,*),html body [style*="grid-template-columns"]:is(#hjz,*){grid-template-columns:1fr!important}
