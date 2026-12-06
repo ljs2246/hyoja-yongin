@@ -44,6 +44,33 @@ li:last-child{margin-bottom:0}
 .small{font-size:17px;color:#735E54}
 .src{font-size:17px;color:#735E54;border-top:1px solid #E9DDD1;padding-top:14px}
 a:focus-visible{outline:3px solid #7E4A3D;outline-offset:4px}
+/* 큰 글씨(크롬 확대)로 화면 폭이 좁아질 때: 여백을 줄여 글 폭을 확보 */
+@media (max-width:240px){
+ .content{padding:10px 6px 20px;gap:12px}
+ .card{padding:10px 8px;border-radius:14px;box-shadow:0 2px 0 #E6D7C9}
+ .notice{padding:8px 8px;border-radius:12px}
+ ol{padding-left:1.1em}
+ li span{display:block}
+ .brand{padding:8px 8px;gap:6px;flex-wrap:wrap}
+ .brand img{width:36px;height:36px}
+ .sos{padding:4px 6px}
+ .sos a{border-radius:18px;padding:2px 6px}
+ .sos-note{padding:0 8px 8px}
+ .go,.back{padding:6px 6px;border-radius:18px}
+ .draft{padding:4px 6px}
+ .src{padding-top:8px}
+ h1{font-size:25px}
+ h2{font-size:21px}
+}
+@media (max-width:170px){
+ .content{padding:8px 2px 16px}
+ .card{padding:8px 4px;border-left:0;border-right:0;border-radius:0}
+ .notice{padding:6px 4px;border-radius:0}
+ ol{padding-left:0;list-style-position:inside}
+ .brand small{display:none}
+ .sos-note{padding:0 4px 6px}
+}
+
 </style>
 </head>
 <body>
@@ -118,7 +145,7 @@ a:focus-visible{outline:3px solid #7E4A3D;outline-offset:4px}
 
   <p class="src">
     출처: 소방청 119안심콜 누리집 「안심콜 이용안내」(u119.nfa.go.kr), 복지로 「119안심콜서비스」 안내<br>
-    확인한 날: 2026년 12월 6일 · 비공개 시안 v3<br>
+    확인한 날: 2026년 12월 6일 · 비공개 시안 v4<br>
     효자 용인은 이 화면에서 개인정보를 받지 않아요.
   </p>
 </main>
