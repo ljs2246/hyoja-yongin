@@ -1,0 +1,35 @@
+/* 효자 웹 좁은 화면 보강 v1 (2026-12-06) — 교훈 L-15·L-17
+   1부: 어느 화면에서나 칸이 화면 밖으로 넘치지 않게(모양 변화 거의 없음)
+   2부: 화면 폭이 아주 좁을 때만(크롬 '휴대폰 글자 최대') 한 줄 배치로 바꿈 */
+form select,form input,form button,form label{max-width:100%;min-width:0;box-sizing:border-box}
+form[style*="grid"]>*{min-width:0}
+[style*="display:flex"]>*,[style*="display: flex"]>*{min-width:0}
+img,svg,video{max-width:100%;height:auto}
+
+@media (max-width:240px){
+  html body *:is(#hjz,*){min-width:0!important;max-width:100%;box-sizing:border-box;word-break:normal!important;overflow-wrap:anywhere}
+  html body [style*="grid-template-columns"]:is(#hjz,*),html body.family-home .family-hero:is(#hjz,*){grid-template-columns:1fr!important}
+  html body .home-nav:is(#hjz,*),html body [data-hjnav]:is(#hjz,*),html body .home-narrow .home-nav:is(#hjz,*),html body.family-home .home-nav:is(#hjz,*){grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px!important;padding:6px 4px!important}
+  html body [style*="nowrap"]:is(#hjz,*),html body .region-label:is(#hjz,*),html body.family-home .home-nav>a:is(#hjz,*){white-space:normal!important}
+  html body [style*="display:flex"]:is(#hjz,*),html body [style*="display: flex"]:is(#hjz,*){flex-wrap:wrap}
+  html body form input:is(#hjz,*),html body form select:is(#hjz,*),html body form button:is(#hjz,*),html body form label:is(#hjz,*){width:100%!important}
+  html body .hj-card:is(#hjz,*),html body [style*="padding:16px"]:is(#hjz,*),html body [style*="padding: 16px"]:is(#hjz,*){padding:8px 6px!important}
+  html body [style*="padding:8px 16px"]:is(#hjz,*),html body [style*="padding: 8px 16px"]:is(#hjz,*),html body [style*="padding: 8px 6px"]:is(#hjz,*){padding:6px 6px!important}
+  html body main:not(#hjq):is(#hjz,*){padding-left:4px!important;padding-right:4px!important}
+  html body h1:is(#hjz,*){font-size:24px!important} html body h2{font-size:21px!important}
+  html body [style*="display:flex"]>button:is(#hjz,*),html body [style*="display: flex"]>button:is(#hjz,*),html body [style*="display:flex"]>a:is(#hjz,*),html body [style*="display: flex"]>a:is(#hjz,*),html body #hj-sizebar>button:is(#hjz,*){flex:1 1 auto;min-width:min(100%,4.6em)!important}
+  html body a[style*="padding"]:is(#hjz,*),html body button[style*="padding"]:is(#hjz,*),html body [style*="padding: 2"]:is(#hjz,*),html body [style*="padding:2"]:is(#hjz,*){padding-left:6px!important;padding-right:6px!important}
+  html body.family-home .family-hero>*:is(#hjz,*){grid-column:1/-1}
+  html body *:not(ol):not(ul):not(li):is(#hjz,*){padding-left:4px!important;padding-right:4px!important;margin-left:0!important;margin-right:0!important}
+  html body [style*="gap"]:is(#hjz,*){column-gap:4px!important}
+  html body *:not(pre):not(code):is(#hjz,*){white-space:normal!important}
+  html body a[href^="tel:"] *:is(#hjz,*),html body a[href^="tel:"]:is(#hjz,*){overflow-wrap:normal!important}
+}
+@media (max-width:170px){
+  html body .home-nav:is(#hjz,*),html body [data-hjnav]:is(#hjz,*),html body .home-narrow .home-nav:is(#hjz,*),html body.family-home .home-nav:is(#hjz,*),html body [style*="grid-template-columns"]:is(#hjz,*){grid-template-columns:1fr!important}
+  html body ol:is(#hjz,*),html body ul:is(#hjz,*){padding-left:0;list-style-position:inside}
+  html body h1:is(#hjz,*){font-size:21px!important} html body h2:is(#hjz,*){font-size:19px!important}
+  html body .hj-card:is(#hjz,*),html body [style*="border-radius:22px"]:is(#hjz,*){border-left:0!important;border-right:0!important;border-radius:0!important;padding:6px 2px!important}
+  html body div:not(#hjq):is(#hjz,*),html body main:not(#hjq):is(#hjz,*),html body section:not(#hjq):is(#hjz,*),html body article:not(#hjq):is(#hjz,*),html body footer:not(#hjq):is(#hjz,*),html body form:not(#hjq):is(#hjz,*){padding-left:1px!important;padding-right:1px!important}
+  html body a:not(#hjq):is(#hjz,*),html body button:not(#hjq):is(#hjz,*){padding-left:3px!important;padding-right:3px!important}
+}

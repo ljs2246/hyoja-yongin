@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>효자 용인 홈</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer}
+a,button{transition:transform .18s ease, box-shadow .18s ease}
+a:hover{transform:perspective(700px) rotateX(5deg) translateY(-5px)}
+a:active,button:active{transform:perspective(700px) rotateX(-4deg) translateY(5px) scale(.985)}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-6px) rotate(-3deg)}}
+@keyframes glow{0%,100%{filter:drop-shadow(0 6px 5px rgba(120,60,10,.28))}50%{filter:drop-shadow(0 12px 9px rgba(120,60,10,.18))}}
+svg[role=img]{animation:bob 3.2s ease-in-out infinite, glow 3.2s ease-in-out infinite}
+a:nth-of-type(2n) svg[role=img]{animation-delay:-.8s}
+a:nth-of-type(3n) svg[role=img]{animation-delay:-1.6s}
+@media (prefers-reduced-motion: reduce){svg[role=img]{animation:none}a:hover{transform:none}}
+</style>
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="효자 용인 · 어르신께 꼭 필요한 용인 정보">
+<meta property="og:description" content="급할 때, 문 연 약국, 복지, 일자리, 나들이. 공식 자료만 모아 알려 드려요.">
+<meta property="og:image" content="https://hyoja-yongin.com/assets/family-final.webp">
+<meta property="og:url" content="https://hyoja-yongin.com/">
+<link rel="icon" href="icon-192.png?v=44">
+<link rel="manifest" href="manifest.webmanifest?v=44">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=44">
+<meta name="theme-color" content="#B8501A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="효자 용인">
+<style>
+.family-home{background:#F8F2EB!important;color:#47342F}
+.family-home .hyoja-shell{background:#FBF7F1!important;color:#47342F!important;min-height:100vh!important}
+.family-home .home-content{padding:20px 20px 28px!important;gap:22px!important}
+.brand-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand-lockup{display:flex;align-items:center;gap:9px;min-width:0}
+.brand-logo{width:66px;height:66px;object-fit:contain;flex:none}
+.brand-name{font-size:29px;font-weight:900;letter-spacing:-1.4px;line-height:1.2;color:#65423B}
+.brand-name span{font-size:22px;font-weight:500;letter-spacing:-.5px}
+.brand-tagline{font-size:15px;color:#80665D;margin-top:4px}
+.region-label{font-size:17px;color:#74534B;background:#F0E4DB;padding:9px 13px;border-radius:24px;white-space:nowrap}
+.family-hero{position:relative;overflow:hidden;border-radius:28px;background:#F8E8D7;border:1px solid #E8D5C4;isolation:isolate}
+.hero-copy{padding:25px 24px 20px;background:linear-gradient(135deg,#FBF0E3,#F6E3D3)}
+.hero-eyebrow{display:block;color:#906A59;font-size:16px;font-weight:700;letter-spacing:.5px}
+.hero-copy h1{font-size:34px;line-height:1.4;font-weight:900;letter-spacing:-1.5px;margin:10px 0 12px;color:#634238}
+.hero-copy p{font-size:19px;line-height:1.65;margin:0;color:#765A4D}
+.family-art{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain}
+.family-home svg[role=img]{animation:none!important;filter:none!important}
+.family-home a:hover{transform:none}
+.family-home a:focus-visible,.family-home button:focus-visible{outline:3px solid #7E4A3D;outline-offset:4px}
+.family-home .primary-menu{gap:16px!important}
+.family-home .primary-menu>a{border:1px solid #E8DACD!important;border-radius:24px!important;box-shadow:0 4px 0 #E6D7C9,0 8px 18px #65423B0A!important;min-height:92px!important}
+.family-home .primary-menu>a>span:first-child{width:64px!important;height:64px!important}
+.family-home #news-title{color:#704D42}
+.service-notice{font-size:16px;line-height:1.7;padding:16px;background:#F3EBE1;border-radius:18px;color:#7C675E}
+@media(max-width:360px){.family-home .home-content{padding:16px 14px!important}.brand-name{font-size:26px}.brand-tagline{font-size:14px}.region-label{font-size:15px;padding:8px 10px}.hero-copy{padding:22px 20px}.hero-copy h1{font-size:30px}}
+</style><style>[data-event-end][hidden],[data-event-empty][hidden]{display:none!important}</style><style>
+.family-home .hyoja-shell{max-width:500px!important}
+.family-home .home-content{padding:21px 22px 28px!important;gap:18px!important}
+.family-home .brand-header{margin-bottom:0}
+.family-home .home-size-tools{gap:8px!important;margin:0!important}
+.family-home .home-size-tools>div:first-child{font-size:17px!important;color:#71584C!important}
+.family-home #sizeBtns button{box-shadow:none!important;border-radius:15px!important;font-size:17px!important;border:1px solid #BBA28D!important;min-height:52px!important}
+.family-home #sizeBtns button[aria-pressed=true]{background:#795346!important;border-color:#795346!important}
+.home-sound-settings{border:1px solid #E1D1C1;border-radius:16px;background:#FFFDFA;overflow:hidden}
+.home-sound-settings summary{min-height:48px;box-sizing:border-box;display:list-item;list-style-position:inside;padding:10px 14px;font-size:17px;font-weight:700;color:#71584C;cursor:pointer}
+.home-sound-settings #hj-readbar,.home-sound-settings #hj-sndbar{background:#F3E9DE!important;border-color:#E1D1C1!important}
+.home-sound-settings button{min-height:48px!important}
+.family-home .home-content>a[href="Emergency.html"]{border:1px solid #D6A7A4!important;border-radius:19px!important;min-height:68px!important;box-shadow:0 3px 0 #E9D1CB!important}
+.family-home .family-hero{display:grid!important;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:12px;overflow:visible;background:transparent!important;border:0!important;border-radius:0!important;margin:2px 0 3px}
+.family-home .hero-copy{padding:0!important;background:none!important}
+.family-home .hero-eyebrow{font-size:16px!important;letter-spacing:0;color:#71584C!important}
+.family-home .hero-copy h1{font-size:28px!important;line-height:1.4!important;letter-spacing:-1px;margin:8px 0 10px!important}
+.family-home .hero-copy p{font-size:18px!important;line-height:1.6!important;color:#71584C!important}
+.family-home .family-art{width:100%;height:auto;border-radius:22px;border:1px solid #E9CFAC;box-shadow:0 6px 18px #7F4E2320}
+.family-home .home-menu-title{font-size:24px!important;font-weight:900;margin:4px 0 -4px!important;line-height:1.4}
+.family-home .primary-menu{gap:12px!important}
+.family-home .primary-menu>a{min-height:82px!important;padding:12px 16px!important;gap:13px!important;border:1px solid #E1D1C1!important;border-radius:21px!important;background:#FFFDFA!important;box-shadow:0 3px 0 #EDE0D2!important}
+.family-home .primary-menu>a>span:first-child{width:54px!important;height:54px!important;box-shadow:none!important;border-radius:17px!important}
+.family-home .primary-menu svg{width:43px!important;height:43px!important}
+.family-home .primary-menu>a>span:nth-child(2)>span:first-child{font-size:22px!important;color:#49352E!important}
+.family-home .primary-menu>a>span:nth-child(2)>span:last-child{font-size:18px!important;color:#71584C!important}
+.family-home .home-weather{padding:15px!important;box-shadow:none!important;border:1px solid #E1D1C1!important;border-radius:20px!important}
+.family-home .home-weather>svg{width:50px!important;height:50px!important}
+.family-home #greet{font-size:22px!important;color:#795346!important}
+.family-home #news-title{font-size:24px!important}
+.family-home .home-nav{border-radius:0!important;box-shadow:none!important;gap:5px!important;padding:12px 14px!important}
+.family-home .home-nav>a{border-radius:13px!important;min-height:52px!important;padding:6px!important;white-space:nowrap;font-size:18px!important}
+.family-home .home-nav>a[aria-current=page]{background:#FBE6E0!important;color:#8A3035!important;box-shadow:none!important}
+.home-narrow .home-nav{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+@media(max-width:360px){.family-home .home-content{padding:16px 16px 25px!important}.family-home .brand-logo{width:60px;height:60px}.family-home .hero-copy h1{font-size:25px!important}.family-home .hero-copy p{font-size:17px!important}.family-home .hero-eyebrow{font-size:15px!important}.family-home .primary-menu>a{padding:12px!important}.family-home .primary-menu>a>span:first-child{width:46px!important;height:48px!important}}
+
+.home-skip{position:absolute;top:-100px;left:12px;z-index:100;background:#fff;padding:12px}.home-skip:focus{top:8px}</style><meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="narrow.css?v=1"></head>
+<body style="margin:0; background:#FFF6E8" class="family-home"><a class="home-skip" href="#main-content">본문 바로가기</a><svg width="0" height="0"><defs>
+<radialgradient id="pet" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="#FF9C92"></stop><stop offset=".55" stop-color="#E5493C"></stop><stop offset="1" stop-color="#A81F18"></stop></radialgradient>
+<radialgradient id="pet2" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="#F26A5E"></stop><stop offset="1" stop-color="#8E1812"></stop></radialgradient>
+<radialgradient id="pet3" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#FFC1B8"></stop><stop offset=".6" stop-color="#EF5A4D"></stop><stop offset="1" stop-color="#B3261E"></stop></radialgradient>
+<lineargradient id="stem" x1="0" x2="1"><stop offset="0" stop-color="#2E7A3A"></stop><stop offset=".5" stop-color="#63C26F"></stop><stop offset="1" stop-color="#2E7A3A"></stop></lineargradient>
+<lineargradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8BE08F"></stop><stop offset="1" stop-color="#2E7A3A"></stop></lineargradient>
+<radialgradient id="hrt" cx=".35" cy=".25" r=".85"><stop offset="0" stop-color="#FF9A8F"></stop><stop offset=".5" stop-color="#E5493C"></stop><stop offset="1" stop-color="#9E1B15"></stop></radialgradient>
+<lineargradient id="hand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD9AE"></stop><stop offset=".6" stop-color="#F0A765"></stop><stop offset="1" stop-color="#C97A34"></stop></lineargradient>
+<lineargradient id="seal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F0584B"></stop><stop offset=".5" stop-color="#D23A2F"></stop><stop offset="1" stop-color="#A81F18"></stop></lineargradient>
+</defs></svg>
+<div style="width: 100%; max-width: 480px; margin: 0 auto; min-height: 1500px; box-sizing: border-box; background: #FFF6E8; color: #3B2314; font-family: 'Noto Sans KR', system-ui, sans-serif; display: flex; flex-direction: column" class="hyoja-shell">
+<div id="zoomBox" style="display: flex; flex-direction: column; flex: 1">
+<main style="display: flex; flex-direction: column; gap: 18px; padding: 20px 20px 24px" class="home-content" id="main-content"><div class="brand-header"><div class="brand-lockup"><img class="brand-logo" src="assets/hyoja-ruby-coral.png" width="60" height="68" alt="카네이션과 하트가 감싸는 효 로고"><div><div class="brand-name">효자 <span>용인</span></div><div class="brand-tagline">부모님을 생각하는 마음</div></div></div><span class="region-label">용인시</span></div><a href="Regions.html" style="display:block;border:1px solid #e7dbd1;background:#fff;border-radius:16px;padding:14px;color:#96344a;text-decoration:none;min-height:56px"><strong id="hj-region-summary">내 지역·부모님 지역 선택</strong><span style="display:block;font-size:16px;color:#75655e">지역 선택·저장 › · 현재 용인시 정보 제공</span></a><div style="display: flex; flex-direction: column; gap: 8px" class="home-size-tools" role="group" aria-label="글자 크기 선택">
+<div style="font-size: 17px; font-weight: 700; color: #6A4A33">글자 크기를 골라 보세요</div>
+<div style="display: flex; gap: 8px">
+<div id="sizeBtns" style="display: flex; gap: 8px; width: 100%"></div>
+</div>
+</div><details class="home-sound-settings"><summary>소리로 읽기 · 버튼 소리 설정</summary></details><a href="Emergency.html" style="background: linear-gradient(180deg,#E5493C,#B3261E); color: #FFFFFF; border-radius: 22px; padding: 12px 18px; min-height: 76px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; box-shadow: 0 6px 0 #8A1A14, 0 10px 18px rgba(138,26,20,.25)">
+<svg width="54" height="54" viewbox="0 0 80 80" role="img" aria-hidden="true" style="flex:none"><defs><lineargradient id="g13a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF9A8F"></stop><stop offset="1" stop-color="#D23A2F"></stop></lineargradient></defs><ellipse cx="40" cy="72" rx="24" ry="5" fill="#8A4B1F" opacity=".22"></ellipse><path d="M22 56V38a18 18 0 0 1 36 0v18Z" fill="url(#g13a)"></path><rect x="16" y="56" width="48" height="12" rx="5" fill="#8A4B1F"></rect><ellipse cx="32" cy="34" rx="5" ry="9" fill="#fff" opacity=".5" transform="rotate(20 32 34)"></ellipse><path d="M40 8v7M18 18l5 5M62 18l-5 5" stroke="#F2A81F" stroke-width="4" stroke-linecap="round"></path></svg>
+<span style="display: flex; flex-direction: column; gap: 2px; flex: 1"><span style="font-size: 26px; font-weight: 900">급할 때</span><span style="font-size: 17px; font-weight: 500">119, 병원, 약국</span></span>
+<span style="font-size: 30px; font-weight: 700">›</span>
+</a><section class="family-hero" aria-labelledby="family-title"><div class="hero-copy"><span class="hero-eyebrow">우리 가족의 든든한 일상</span><h1 id="family-title">사랑하는 마음,<br>언제나 곁에.</h1><p>부모님께 필요한 용인 소식,<br>효자가 다정하게 전해 드려요.</p></div><img src="assets/family-final.webp" class="family-art" width="1000" height="1000" alt="환하게 웃는 가족을 따뜻하게 그린 효자 캐릭터 일러스트" fetchpriority="high" decoding="async"></section><h2 style="font-size: 24px; font-weight: 900; margin-top: 4px" class="home-menu-title" id="menu-title">무엇을 찾으세요?</h2><div style="display: flex; flex-direction: column; gap: 14px" class="primary-menu" role="navigation" aria-labelledby="menu-title"><a href="Culture.html" style="display: flex; align-items: center; gap: 14px; min-height: 96px; box-sizing: border-box; padding: 10px 16px 10px 12px; border-radius: 28px; background: linear-gradient(180deg,#FFFFFF,#FFE9B8); border: 2px solid #fff; box-shadow: 0 11px 0 #F59A4F, 0 22px 28px rgba(120,70,20,.25), inset 0 3px 0 rgba(255,255,255,.95)">
+<span style="background: radial-gradient(circle at 35% 30%,#fff,#FFE9B8); border-radius: 50%; width: 76px; height: 76px; display:flex; align-items:center; justify-content:center; box-shadow: inset 0 -4px 8px rgba(120,70,20,.15)"><svg width="60" height="60" viewbox="0 0 80 80" role="img" aria-hidden="true" style="flex:none"><defs><radialgradient id="g14a" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#FFF0A8"></stop><stop offset=".5" stop-color="#FFC94D"></stop><stop offset="1" stop-color="#F29A1F"></stop></radialgradient></defs><ellipse cx="40" cy="72" rx="24" ry="5" fill="#8A4B1F" opacity=".22"></ellipse><circle cx="40" cy="38" r="24" fill="url(#g14a)"></circle><ellipse cx="31" cy="28" rx="9" ry="6" fill="#fff" opacity=".55" transform="rotate(-25 31 28)"></ellipse><path d="M33 42q7 8 14 0" stroke="#B4531A" stroke-width="3" fill="none" stroke-linecap="round"></path><circle cx="33" cy="35" r="2.4" fill="#7A3A12"></circle><circle cx="47" cy="35" r="2.4" fill="#7A3A12"></circle></svg></span>
+<span style="display:flex;flex-direction:column;gap:2px;flex:1"><span style="font-size: 25px; font-weight: 900">문화·나들이</span><span style="font-size: 17px; color: #6A4A33">공연, 전시, 가볼 곳</span></span>
+<span style="font-size: 30px; font-weight: 900; color: #B8501A">›</span></a><a href="Health.html" style="display: flex; align-items: center; gap: 14px; min-height: 96px; box-sizing: border-box; padding: 10px 16px 10px 12px; border-radius: 28px; background: linear-gradient(180deg,#FFFFFF,#D7F0DE); border: 2px solid #fff; box-shadow: 0 11px 0 #7CC48F, 0 22px 28px rgba(120,70,20,.25), inset 0 3px 0 rgba(255,255,255,.95)">
+<span style="background: radial-gradient(circle at 35% 30%,#fff,#D7F0DE); border-radius: 50%; width: 76px; height: 76px; display:flex; align-items:center; justify-content:center; box-shadow: inset 0 -4px 8px rgba(120,70,20,.15)"><svg width="60" height="60" viewbox="0 0 80 80" role="img" aria-hidden="true" style="flex:none"><defs><lineargradient id="g15a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FD9A6"></stop><stop offset="1" stop-color="#3E9F62"></stop></lineargradient></defs><ellipse cx="40" cy="72" rx="24" ry="5" fill="#8A4B1F" opacity=".22"></ellipse><rect x="14" y="14" width="52" height="54" rx="16" fill="url(#g15a)"></rect><rect x="34" y="26" width="12" height="30" rx="4" fill="#fff"></rect><rect x="25" y="35" width="30" height="12" rx="4" fill="#fff"></rect><ellipse cx="26" cy="21" rx="9" ry="4" fill="#fff" opacity=".5"></ellipse></svg></span>
+<span style="display:flex;flex-direction:column;gap:2px;flex:1"><span style="font-size: 25px; font-weight: 900">건강교실</span><span style="font-size: 17px; color: #6A4A33">운동, 체조, 걷기</span></span>
+<span style="font-size: 30px; font-weight: 900; color: #2F7F4B">›</span></a><a href="Jobs.html" style="display: flex; align-items: center; gap: 14px; min-height: 96px; box-sizing: border-box; padding: 10px 16px 10px 12px; border-radius: 28px; background: linear-gradient(180deg,#FFFFFF,#FFE0C2); border: 2px solid #fff; box-shadow: 0 11px 0 #F2B84B, 0 22px 28px rgba(120,70,20,.25), inset 0 3px 0 rgba(255,255,255,.95)">
+<span style="background: radial-gradient(circle at 35% 30%,#fff,#FFE0C2); border-radius: 50%; width: 76px; height: 76px; display:flex; align-items:center; justify-content:center; box-shadow: inset 0 -4px 8px rgba(120,70,20,.15)"><svg width="60" height="60" viewbox="0 0 80 80" role="img" aria-hidden="true" style="flex:none"><defs><lineargradient id="g16a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9A25F"></stop><stop offset="1" stop-color="#B8651F"></stop></lineargradient></defs><ellipse cx="40" cy="72" rx="24" ry="5" fill="#8A4B1F" opacity=".22"></ellipse><path d="M30 30v-6a6 6 0 0 1 6-6h8a6 6 0 0 1 6 6v6" stroke="#8A4B1F" stroke-width="5" fill="none"></path><rect x="12" y="28" width="56" height="40" rx="12" fill="url(#g16a)"></rect><rect x="12" y="44" width="56" height="5" fill="#8A4B1F" opacity=".25"></rect><rect x="35" y="41" width="10" height="11" rx="3" fill="#FFE2B8"></rect><ellipse cx="26" cy="35" rx="9" ry="3.5" fill="#fff" opacity=".45"></ellipse></svg></span>
+<span style="display:flex;flex-direction:column;gap:2px;flex:1"><span style="font-size: 25px; font-weight: 900">일자리</span><span style="font-size: 17px; color: #6A4A33">일자리, 봉사</span></span>
+<span style="font-size: 30px; font-weight: 900; color: #B07A12">›</span></a><a href="Welfare.html" style="display: flex; align-items: center; gap: 14px; min-height: 96px; box-sizing: border-box; padding: 10px 16px 10px 12px; border-radius: 28px; background: linear-gradient(180deg,#FFFFFF,#EADBF7); border: 2px solid #fff; box-shadow: 0 11px 0 #B792DB, 0 22px 28px rgba(120,70,20,.25), inset 0 3px 0 rgba(255,255,255,.95)">
+<span style="background: radial-gradient(circle at 35% 30%,#fff,#EADBF7); border-radius: 50%; width: 76px; height: 76px; display:flex; align-items:center; justify-content:center; box-shadow: inset 0 -4px 8px rgba(120,70,20,.15)"><svg width="60" height="60" viewbox="0 0 80 80" role="img" aria-hidden="true" style="flex:none"><defs><lineargradient id="g17a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9A5E8"></stop><stop offset="1" stop-color="#8F62C4"></stop></lineargradient></defs><ellipse cx="40" cy="72" rx="24" ry="5" fill="#8A4B1F" opacity=".22"></ellipse><rect x="14" y="32" width="52" height="36" rx="9" fill="url(#g17a)"></rect><rect x="10" y="24" width="60" height="14" rx="7" fill="#B287DB"></rect><rect x="35" y="24" width="10" height="44" fill="#FFD66B"></rect><path d="M40 24c-12-14-22-2-10 0M40 24c12-14 22-2 10 0" stroke="#F2A81F" stroke-width="5" fill="none" stroke-linecap="round"></path><ellipse cx="24" cy="30" rx="8" ry="3" fill="#fff" opacity=".45"></ellipse></svg></span>
+<span style="display:flex;flex-direction:column;gap:2px;flex:1"><span style="font-size: 25px; font-weight: 900">복지·혜택</span><span style="font-size: 17px; color: #6A4A33">받을 수 있는 도움</span></span>
+<span style="font-size: 30px; font-weight: 900; color: #6B3FA0">›</span></a><a href="Transit.html" style="display: flex; align-items: center; gap: 14px; min-height: 96px; box-sizing: border-box; padding: 10px 16px 10px 12px; border-radius: 28px; background: linear-gradient(180deg,#FFFFFF,#D9ECFA); border: 2px solid #fff; box-shadow: 0 11px 0 #6AAEE0, 0 22px 28px rgba(120,70,20,.25), inset 0 3px 0 rgba(255,255,255,.95)">
+<span style="background: radial-gradient(circle at 35% 30%,#fff,#D9ECFA); border-radius: 50%; width: 76px; height: 76px; display:flex; align-items:center; justify-content:center; box-shadow: inset 0 -4px 8px rgba(120,70,20,.15)"><svg width="60" height="60" viewbox="0 0 80 80" role="img" aria-hidden="true" style="flex:none"><defs><lineargradient id="g18a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8BC4EE"></stop><stop offset="1" stop-color="#3D86C7"></stop></lineargradient></defs><ellipse cx="40" cy="72" rx="24" ry="5" fill="#8A4B1F" opacity=".22"></ellipse><rect x="10" y="18" width="60" height="42" rx="13" fill="url(#g18a)"></rect><rect x="17" y="26" width="18" height="14" rx="4" fill="#E9F5FF"></rect><rect x="38" y="26" width="25" height="14" rx="4" fill="#E9F5FF"></rect><circle cx="24" cy="62" r="7" fill="#4A3426"></circle><circle cx="56" cy="62" r="7" fill="#4A3426"></circle><circle cx="24" cy="62" r="3" fill="#ddd"></circle><circle cx="56" cy="62" r="3" fill="#ddd"></circle><rect x="58" y="46" width="7" height="5" rx="2" fill="#FFD66B"></rect><ellipse cx="22" cy="22" rx="9" ry="3" fill="#fff" opacity=".5"></ellipse></svg></span>
+<span style="display:flex;flex-direction:column;gap:2px;flex:1"><span style="font-size: 25px; font-weight: 900">이동·교통</span><span style="font-size: 17px; color: #6A4A33">버스, 택시, 병원 가는 길</span></span>
+<span style="font-size: 30px; font-weight: 900; color: #2D6FA8">›</span></a></div><div style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 28px; padding: 18px; display: flex; align-items: center; gap: 14px; box-shadow: 0 10px 0 #E8C79B, 0 20px 28px rgba(120,70,20,.2), inset 0 3px 0 rgba(255,255,255,.95)" class="home-weather">
+<svg width="84" height="84" viewbox="0 0 80 80" role="img" aria-hidden="true" style="flex:none"><defs><radialgradient id="g3a" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#FFF0A8"></stop><stop offset=".5" stop-color="#FFC94D"></stop><stop offset="1" stop-color="#F29A1F"></stop></radialgradient></defs><ellipse cx="40" cy="72" rx="24" ry="5" fill="#8A4B1F" opacity=".22"></ellipse><circle cx="40" cy="38" r="24" fill="url(#g3a)"></circle><ellipse cx="31" cy="28" rx="9" ry="6" fill="#fff" opacity=".55" transform="rotate(-25 31 28)"></ellipse><path d="M33 42q7 8 14 0" stroke="#B4531A" stroke-width="3" fill="none" stroke-linecap="round"></path><circle cx="33" cy="35" r="2.4" fill="#7A3A12"></circle><circle cx="47" cy="35" r="2.4" fill="#7A3A12"></circle></svg>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="font-size: 29px; font-weight: 900; color: #B8501A"><span id="greet"></span></div><div style="font-size: 20px; font-weight: 700"><span id="today"></span></div><div style="font-size: 19px; line-height: 1.5; color: #6A4A33"><span id="wxLine"></span></div><div style="font-size: 19px; font-weight: 700; line-height: 1.5"><span id="dustLine"></span></div><div style="font-size: 17px; line-height: 1.4; color: #6A4A33"><span id="wxSrc"></span></div></div></div><section aria-labelledby="news-title" style="background:#FFFFFF;border:2px solid #F0D6B5;border-radius:22px;padding:18px;box-shadow:0 6px 0 #E8C79B"><h2 id="news-title" style="margin:0 0 8px;font-size:24px;font-weight:900;color:#704D42">이번 달 새 소식</h2>
+<p style="margin:0 0 16px;font-size:17px;line-height:1.6;color:#765A4D">용인문화재단 공식 안내를 확인했어요. 신청과 남은 좌석은 가시기 전에 확인해 주세요.</p>
+<div data-event-list>
+<article data-event-end="2026-10-28" style="padding:16px 0;border-top:1px solid #E9DDD1">
+<span style="display:inline-block;padding:4px 10px;border-radius:14px;background:#FBE4DA;color:#754B3D;font-size:17px;font-weight:700">무료 공연 · 10월 28일</span>
+<h3 style="margin:10px 0 8px;font-size:22px;line-height:1.45;color:#65423B">중국 전통 음악극<br>〈매화꽃 피다〉</h3>
+<p style="margin:0 0 8px;font-size:19px;line-height:1.6">오후 7시 30분 · 큰어울마당<br>약 76분 · 전체 관람 가능</p>
+<p style="margin:0 0 12px;font-size:17px;line-height:1.6;color:#765A4D">홈페이지 댓글 이벤트로 신청해요. 사전 신청과 티켓 수령 방법을 공식 안내에서 확인해 주세요.</p>
+<a href="https://www.yicf.or.kr/main/show/view.do?SHOW_IDX=16920&amp;show_type=all&amp;viewType=img" style="display:flex;min-height:52px;align-items:center;justify-content:center;padding:8px 12px;box-sizing:border-box;border-radius:24px;background:#795346;color:#FFF;font-size:19px;font-weight:700;text-align:center">공식 안내·신청 방법 보기 ›</a>
+<p style="margin:10px 0 0;font-size:16px;line-height:1.6;color:#765A4D">출처: 용인문화재단 · 확인한 날 2026년 10월 26일</p>
+</article>
+<article data-event-end="2026-10-28" style="padding:16px 0;border-top:1px solid #E9DDD1">
+<span style="display:inline-block;padding:4px 10px;border-radius:14px;background:#E3ECDD;color:#365139;font-size:17px;font-weight:700">무료 국악 · 10월 28일</span>
+<h3 style="margin:10px 0 8px;font-size:22px;line-height:1.45;color:#65423B">함께 듣는 우리집 국악소리</h3>
+<p style="margin:0 0 8px;font-size:19px;line-height:1.6">오후 7시 30분 · 마루홀<br>약 70분 · 초등학생 이상 관람</p>
+<p style="margin:0 0 12px;font-size:17px;line-height:1.6;color:#765A4D">관람 방법과 남은 좌석은 주최 측에 확인해 주세요.</p>
+<a href="https://www.yicf.or.kr/main/show/view.do?SHOW_IDX=16924&amp;menuNo=null&amp;show_type=all&amp;subMenuNo=null&amp;thirdMenuNo=null&amp;viewType=img" style="display:flex;min-height:52px;align-items:center;justify-content:center;padding:8px 12px;box-sizing:border-box;border-radius:24px;background:#795346;color:#FFF;font-size:19px;font-weight:700;text-align:center">공식 공연 안내 보기 ›</a>
+<a href="tel:07079541967" style="display:flex;min-height:52px;align-items:center;justify-content:center;padding:8px 12px;box-sizing:border-box;border-radius:24px;border:1px solid #C8AA94;font-size:18px;font-weight:700;margin-top:10px;text-align:center">관람 문의 070-7954-1967</a>
+<p style="margin:10px 0 0;font-size:16px;line-height:1.6;color:#765A4D">출처: 용인문화재단 · 확인한 날 2026년 10월 26일</p>
+</article>
+<p data-event-empty hidden style="font-size:19px;line-height:1.6;color:#765A4D">등록된 공연 일정이 지났어요. 새로 확인한 소식을 준비하고 있어요.</p>
+</div>
+<a href="Culture.html" style="display:flex;min-height:52px;align-items:center;justify-content:center;border:2px solid #D9A066;border-radius:26px;background:#FFF6E8;font-size:19px;font-weight:700;padding:8px 12px;box-sizing:border-box">문화·나들이 전체 보기 ›</a></section><div style="background: #FFFFFF; border: 2px solid #D9A066; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.18), inset 0 3px 0 rgba(255,255,255,.95)">
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="background: #6A4A33; color: #FFFFFF; font-size: 17px; font-weight: 700; padding: 3px 12px; border-radius: 14px">광고</span><span style="font-size: 17px; color: #6A4A33">용인 처인구</span></div>
+<a href="Ad2.html" style="font-size: 24px; font-weight: 900; line-height: 1.3">(주)청백종합건설 ›</a>
+<div style="font-size: 19px; font-weight: 700; line-height: 1.5; color: #B8501A">최고의 품질을 목표로 짓는 용인의 종합건설사</div>
+<div style="font-size: 19px; line-height: 1.5; color: #6A4A33">토목·건축공사 전문. 용인웨딩홀 신축공사를 시공했어요.</div>
+<a href="tel:0313387100" style="min-height: 56px; border-radius: 28px; background: linear-gradient(180deg,#E9843A,#B8501A); color: #FFFFFF; font-size: 20px; font-weight: 900; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 0 #8A3A10">전화 문의 031-338-7100</a>
+<a href="Ad2.html" style="min-height: 52px; border-radius: 26px; background: #FFFFFF; border: 2px solid #D9A066; color: #7A3510; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 0 #E8C79B">회사 정보 보기</a>
+<div style="font-size: 17px; line-height: 1.5; color: #6A4A33">광고 · 업체에서 안내한 내용이에요(받은 날 2026년 10월 23일). 이용 전에 업체에 한 번 더 확인해 주세요.</div>
+</div><div style="background: #FFF0D2; border: 2px solid #E8B56A; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 5px 0 #F0CE95">
+<div style="font-size: 18px; font-weight: 700; color: #7A3510">오늘 사기 주의</div>
+<div style="font-size: 20px; line-height: 1.5; color: #4A2300">경찰·검찰·금융감독원이라며 돈을 요구하면 사기예요. 피해를 입었다면 바로 112예요.</div>
+</div><div style="font-size: 24px; font-weight: 900; margin-top: 4px">알아 두세요</div><a href="Welfare.html" style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; padding: 14px 16px; display: flex; align-items: center; gap: 14px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.18), inset 0 3px 0 rgba(255,255,255,.95)">
+<svg width="64" height="64" viewbox="0 0 80 80" role="img" aria-hidden="true" style="flex:none"><defs><lineargradient id="g19a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9A5E8"></stop><stop offset="1" stop-color="#8F62C4"></stop></lineargradient></defs><ellipse cx="40" cy="72" rx="24" ry="5" fill="#8A4B1F" opacity=".22"></ellipse><rect x="14" y="32" width="52" height="36" rx="9" fill="url(#g19a)"></rect><rect x="10" y="24" width="60" height="14" rx="7" fill="#B287DB"></rect><rect x="35" y="24" width="10" height="44" fill="#FFD66B"></rect><path d="M40 24c-12-14-22-2-10 0M40 24c12-14 22-2 10 0" stroke="#F2A81F" stroke-width="5" fill="none" stroke-linecap="round"></path><ellipse cx="24" cy="30" rx="8" ry="3" fill="#fff" opacity=".45"></ellipse></svg>
+<div style="display: flex; flex-direction: column; gap: 6px; flex: 1"><span style="align-self: flex-start; background: #EADFF5; color: #3A1F57; font-size: 17px; font-weight: 700; padding: 3px 12px; border-radius: 16px">복지·혜택</span><span style="font-size: 22px; font-weight: 700; line-height: 1.3">월동난방비 지원</span><span style="font-size: 19px; line-height: 1.5; color: #6A4A33">수급자 어르신께 겨울 5개월, 매달 5만 원</span></div>
+</a><a href="Transit.html" style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; padding: 14px 16px; display: flex; align-items: center; gap: 14px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.18), inset 0 3px 0 rgba(255,255,255,.95)">
+<svg width="64" height="64" viewbox="0 0 80 80" role="img" aria-hidden="true" style="flex:none"><defs><lineargradient id="g20a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8BC4EE"></stop><stop offset="1" stop-color="#3D86C7"></stop></lineargradient></defs><ellipse cx="40" cy="72" rx="24" ry="5" fill="#8A4B1F" opacity=".22"></ellipse><rect x="10" y="18" width="60" height="42" rx="13" fill="url(#g20a)"></rect><rect x="17" y="26" width="18" height="14" rx="4" fill="#E9F5FF"></rect><rect x="38" y="26" width="25" height="14" rx="4" fill="#E9F5FF"></rect><circle cx="24" cy="62" r="7" fill="#4A3426"></circle><circle cx="56" cy="62" r="7" fill="#4A3426"></circle><circle cx="24" cy="62" r="3" fill="#ddd"></circle><circle cx="56" cy="62" r="3" fill="#ddd"></circle><rect x="58" y="46" width="7" height="5" rx="2" fill="#FFD66B"></rect><ellipse cx="22" cy="22" rx="9" ry="3" fill="#fff" opacity=".5"></ellipse></svg>
+<div style="display: flex; flex-direction: column; gap: 6px; flex: 1"><span style="align-self: flex-start; background: #DCEBF7; color: #12344D; font-size: 17px; font-weight: 700; padding: 3px 12px; border-radius: 16px">이동·교통</span><span style="font-size: 22px; font-weight: 700; line-height: 1.3">병원 갈 때 함께 가 드려요</span><span style="font-size: 19px; line-height: 1.5; color: #6A4A33">70세 이상, 접수·수납·약 받기까지 도와 드려요</span></div>
+</a><a href="tel:129" style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; padding: 16px; display: flex; align-items: center; gap: 14px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.18)">
+<svg width="64" height="64" viewbox="0 0 80 80" role="img" aria-hidden="true" style="flex:none"><defs><lineargradient id="g21a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC48A"></stop><stop offset="1" stop-color="#E8833A"></stop></lineargradient></defs><ellipse cx="40" cy="72" rx="24" ry="5" fill="#8A4B1F" opacity=".22"></ellipse><rect x="22" y="10" width="36" height="60" rx="11" fill="url(#g21a)"></rect><rect x="27" y="19" width="26" height="36" rx="5" fill="#FFF6E8"></rect><circle cx="40" cy="62" r="3.5" fill="#fff"></circle><path d="M33 33q7-6 14 0" stroke="#E8833A" stroke-width="3" fill="none" stroke-linecap="round"></path><path d="M36 42q4-3 8 0" stroke="#E8833A" stroke-width="3" fill="none" stroke-linecap="round"></path></svg>
+<div style="display: flex; flex-direction: column; gap: 2px"><div style="font-size: 19px; font-weight: 700">전화로 물어보고 싶으세요?</div><div style="font-size: 36px; font-weight: 900; color: #B8501A; letter-spacing: 1px">129 ☎</div><div style="font-size: 17px; color: #6A4A33">복지 상담 전화예요. 누르면 전화가 걸려요.</div></div>
+</a><button type="button" id="hj-share" style="min-height: 60px; border-radius: 30px; border: 2px solid #D9A066; background: linear-gradient(180deg,#FFFFFF,#FFEBCC); color: #7A3510; font-family: inherit; font-size: 20px; font-weight: 700; box-shadow: 0 5px 0 #E8C79B">가족에게 이 화면 보내기</button><div id="hj-share-msg" role="status" style="font-size: 17px; line-height: 1.5; color: #B8501A; font-weight: 700; display:none"></div><div style="font-size: 17px; line-height: 1.5; color: #6A4A33">용인시청 누리집에서 확인한 내용이에요. 확인한 날 2026년 10월 22~23일. 신청 전에 전화로 한 번 더 확인해 주세요.</div><div class="service-notice">복지·혜택, 일자리, 건강교실, 이동·교통은 용인시청 누리집을 보고 정리한 내용이에요. 용인시가 만든 것이 아니라 개인이 만든 안내예요.</div></main><div style="margin-top: auto; background: #FFFFFF; border-top: 2px solid #F0D6B5; padding: 8px 6px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; border-radius: 22px 22px 0 0; box-shadow: 0 -4px 14px rgba(120,70,20,.08)" class="home-nav" data-hjnav="1" role="navigation" aria-label="주요 메뉴"><a href="index.html" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 16px; font-size: 17px; font-weight: 700; background: linear-gradient(180deg,#E9843A,#B8501A); color: #FFFFFF; box-shadow: 0 3px 0 #8A3A10" aria-current="page">홈</a><a href="Culture.html" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 16px; font-size: 17px; font-weight: 700; color: #3B2314">나들이</a><a href="Health.html" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 16px; font-size: 17px; font-weight: 700; color: #3B2314">건강</a><a href="Jobs.html" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 16px; font-size: 17px; font-weight: 700; color: #3B2314">일자리</a><a href="Welfare.html" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 16px; font-size: 17px; font-weight: 700; color: #3B2314">복지</a><a href="All.html" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 16px; font-size: 17px; font-weight: 700; color: #3B2314">전체</a></div>
+</div>
+</div>
+
+<script>
+(function(){
+  var state={size:'normal',wx:'loading'};
+  var zooms={normal:1,large:1.12,xl:1.25};
+  var labels=[{key:'normal',label:'보통'},{key:'large',label:'크게'},{key:'xl',label:'아주 크게'}];
+  var $=function(id){return document.getElementById(id)};
+  function wxText(wx){
+    if(wx==='loading')return{line:'날씨를 불러오는 중이에요.',dust:'',src:''};
+    if(wx==='fail')return{line:'오늘 필요한 도움을 찾아 보세요.',dust:'',src:'날씨는 지금 불러오지 못했어요.'};
+    var c=wx.code,sky='흐려요';
+    if(c===0)sky='맑아요';else if(c<=2)sky='구름이 있어요';else if(c===45||c===48)sky='안개가 꼈어요';
+    else if((c>=51&&c<=67)||(c>=80&&c<=82))sky='비가 와요';
+    else if((c>=71&&c<=77)||c===85||c===86)sky='눈이 와요';else if(c>=95)sky='천둥·번개가 쳐요';
+    var f=wx.f,tip='';
+    if(f<=0)tip=' 매우 추워요. 따뜻하게 입고, 미끄러운 길을 조심하세요.';
+    else if(f<=10)tip=' 쌀쌀해요. 겉옷을 챙기세요.';
+    else if(f>=30)tip=' 무더워요. 물을 자주 드세요.';
+    if(/비|눈/.test(sky))tip+=' 우산을 챙기고 미끄럼을 조심하세요.';
+    var dust='';
+    if(wx.pm25!==null&&wx.pm25!==undefined){
+      var p=wx.pm25,g=p<=15?'좋음':(p<=35?'보통':(p<=75?'나쁨':'매우 나쁨'));
+      dust='초미세먼지 '+g+' ('+Math.round(p)+'㎍/㎥)';
+      if(g==='나쁨'||g==='매우 나쁨')dust+=' 마스크를 쓰세요.';
+    }
+    var hhmm=String(wx.at||'').slice(11,16);
+    return{line:'지금 '+wx.t+'도, '+sky+'.'+tip,dust:dust,src:'날씨·미세먼지: Open-Meteo(기상 예측 모델 자료), '+hhmm+' 기준'};
+  }
+  function render(){
+    var d=new Date(),days=['일','월','화','수','목','금','토'],hr=d.getHours(),wt=wxText(state.wx);
+    $('greet').textContent=hr<5?'안녕하세요':(hr<11?'좋은 아침이에요':(hr<18?'안녕하세요':'좋은 저녁이에요'));
+    $('today').textContent=(d.getMonth()+1)+'월 '+d.getDate()+'일 '+days[d.getDay()]+'요일';
+    $('wxLine').textContent=wt.line;$('dustLine').textContent=wt.dust;$('wxSrc').textContent=wt.src;
+    $('zoomBox').style.zoom=zooms[state.size];
+    $('zoomBox').classList.toggle('home-narrow',document.documentElement.clientWidth/zooms[state.size]<430);
+    var box=$('sizeBtns');box.innerHTML='';
+    labels.forEach(function(s){
+      var b=document.createElement('button');b.type='button';b.textContent=s.label;
+      var on=s.key===state.size;b.setAttribute('aria-pressed',String(on));
+      b.style.cssText='flex:1;min-height:52px;border-radius:26px;border:2px solid #D9A066;box-shadow:0 4px 0 #E8C79B;font-family:inherit;font-size:18px;font-weight:700;background:'+(on?'#B8501A':'#FFFFFF')+';color:'+(on?'#FFFFFF':'#7A3510');
+      b.onclick=function(){state.size=s.key;try{localStorage.setItem('hyoja-size',s.key)}catch(e){}render();};
+      box.appendChild(b);
+    });
+  }
+  try{var sv=localStorage.getItem('hyoja-size');if(sv&&zooms[sv])state.size=sv;}catch(e){}
+  render();
+  var lat=37.2411,lon=127.1775;
+  var w='https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=temperature_2m,apparent_temperature,weather_code&timezone=Asia%2FSeoul';
+  var a='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+lat+'&longitude='+lon+'&current=pm2_5,pm10&timezone=Asia%2FSeoul';
+  Promise.all([fetch(w).then(function(r){return r.json()}),fetch(a).then(function(r){return r.json()})]).then(function(r){
+    var c=r[0].current,d=r[1].current;
+    if(!c||typeof c.temperature_2m!=='number')throw new Error('no weather');
+    state.wx={t:Math.round(c.temperature_2m),f:Math.round(c.apparent_temperature),code:c.weather_code,pm25:d?d.pm2_5:null,pm10:d?d.pm10:null,at:c.time};render();
+  }).catch(function(){state.wx='fail';render();});
+})();
+</script>
+
+<script src="footer.js?v=20261026b37"></script>
+<script src="read.js"></script>
+<script src="sound.js"></script>
+<script>
+(function(){var b=document.getElementById('hj-share'),m=document.getElementById('hj-share-msg');if(!b)return;
+function say(t){m.textContent=t;m.style.display='block';extra();}
+function extra(){if(document.getElementById('hj-share-x'))return;
+var url=location.href.split('#')[0],box=document.createElement('div');box.id='hj-share-x';box.style.cssText='display:flex;flex-direction:column;gap:8px';
+function mk(h,t){var a=document.createElement('a');a.href=h;a.textContent=t;a.style.cssText='min-height:56px;display:flex;align-items:center;justify-content:center;border-radius:28px;border:2px solid #D9A066;background:#fff;color:#B8501A;font-size:19px;font-weight:700;text-align:center;box-sizing:border-box;padding:6px 10px';return a;}
+box.appendChild(mk('sms:?body='+encodeURIComponent('어르신께 꼭 필요한 용인 정보예요. '+url),'문자로 보내기'));
+if(/Android/i.test(navigator.userAgent)){box.appendChild(mk('intent://'+url.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;end','크롬에서 열기'));}
+m.parentNode.insertBefore(box,m.nextSibling);}
+b.addEventListener('click',function(){
+var url=location.href.split('#')[0];
+var d={title:'효자 용인',text:'어르신께 꼭 필요한 용인 정보예요. 눌러서 열어 보세요.',url:url};
+if(navigator.share){navigator.share(d).catch(function(e){if(e&&e.name!=='AbortError')say('보내지 못했어요. 주소를 길게 눌러 복사해 주세요.');});return;}
+if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(function(){say('주소를 복사했어요. 카카오톡 대화창에 붙여넣기 해 주세요.');},function(){say(url);});}
+else{say('이 주소를 복사해 보내 주세요: '+url);}
+});})();
+</script>
+<script src="events.js"></script><script>(function(){var box=document.querySelector('.home-sound-settings');if(!box)return;['hj-readbar','hj-sndbar'].forEach(function(id){var el=document.getElementById(id);if(el)box.appendChild(el);});window.addEventListener('resize',function(){var z=document.getElementById('zoomBox'),v=Number(z.style.zoom)||1;z.classList.toggle('home-narrow',document.documentElement.clientWidth/v<430);});})();</script><script src="region-core.js?v=1"></script><script src="region-profiles.js?v=1"></script><script src="region-catalog.js?v=1"></script><script src="region-ui.js?v=1"></script></body>
+</html>
