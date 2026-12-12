@@ -82,7 +82,7 @@ a:focus-visible{outline:3px solid #7E4A3D;outline-offset:4px}
 /* L-23: 119 버튼은 자기 칸 폭에 맞춰 글자를 줄임(크롬 글자최대·아주 크게·화면 확대 모두) */
 .sos{container-type:inline-size}
 @container (max-width:250px){.sos a{font-size:18px!important;line-height:1.15;white-space:nowrap}.sos a .w2{display:none}}
-@container (max-width:120px){.sos a .w1{display:none}.sos a{font-size:22px!important}}
+@container (max-width:80px){.sos a .w1{display:none}.sos a{font-size:22px!important}}
 </style>
 </head>
 <body>
@@ -91,7 +91,7 @@ a:focus-visible{outline:3px solid #7E4A3D;outline-offset:4px}
 <div class="draft">공개 후보판 · 아직 공개 전이에요</div>
 
 <div class="sos" role="region" aria-label="응급 전화">
-  <a href="tel:119" id="call119" aria-label="응급상황이면 119에 전화 걸기">119<span class="w1"> 전화</span><span class="w2"> 걸기</span></a>
+  <a href="tel:119" id="call119" aria-label="응급상황이면 119에 전화 걸기"><span class="lb">119<span class="w1"> 전화</span><span class="w2"> 걸기</span></span></a>
 </div>
 <div class="sos-note">
   <p>지금 응급상황이면 이 안내를 읽지 마시고 바로 119에 전화하세요.</p>
