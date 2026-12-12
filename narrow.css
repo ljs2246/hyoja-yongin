@@ -3,7 +3,6 @@
    2부: 화면 폭이 아주 좁을 때만(크롬 '휴대폰 글자 최대') 한 줄 배치로 바꿈 */
 form select,form input,form button,form label{max-width:100%;min-width:0;box-sizing:border-box}
 form[style*="grid"]>*{min-width:0}
-[style*="display:flex"]>*,[style*="display: flex"]>*{min-width:0}
 img,svg,video{max-width:100%;height:auto}
 
 @media (max-width:240px){
