@@ -1,6 +1,6 @@
 # 용인 응급의료기관·약국 자료를 공공데이터포털에서 받아 data/ 폴더에 저장합니다.
 # 인증키는 환경변수 DATA_GO_KR_KEY 로만 읽고, 화면·기록에 절대 출력하지 않습니다.
-import json, os, sys, time, urllib.parse, urllib.request
+import json, os, re, sys, time, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
 
@@ -57,6 +57,41 @@ def call(path, params):
         previous_page = items
     raise RuntimeError("페이지 한도를 초과하여 기존 자료를 유지합니다.")
 
+# 자유 입력 글(기타 안내·약국 설명·약도)에는 전화번호가 섞여 있을 수 있어요. 화면에서 쓰지 않는 칸이라
+# 저장 전에 번호 모양만 가려요. 「전화번호」 칸(dutyTel1)은 기관이 등록한 대표 번호라 건드리지 않아요.
+FREE_TEXT_FIELDS = ("dutyEtc", "dutyInf", "dutyMapimg")
+PHONE_RE = re.compile(r"(?<!\d)(?:\+?82[-\s.]?)?0\d{1,2}[-\s.)]?\d{3,4}[-\s.]?\d{4}(?!\d)|(?<!\d)1[5-9]\d{2}[-\s]?\d{4}(?!\d)")
+MASK = "[번호 가림]"
+
+def scrub_rows(rows):
+    for r in rows:
+        for k in FREE_TEXT_FIELDS:
+            if isinstance(r.get(k), str):
+                r[k] = PHONE_RE.sub(MASK, r[k])
+    return rows
+
+# 받아 온 자료가 이상하면 저장하지 않고 기존 자료를 그대로 둬요.
+MIN_KEEP_RATIO = 0.7      # 직전 건수의 70% 미만으로 줄면 이상으로 봄
+MAX_BAD_RATIO = 0.05      # 이름·주소 빠진 줄이 5%를 넘으면 이상으로 봄
+
+def previous_count(name):
+    try:
+        with open(os.path.join(OUT, name + ".json"), encoding="utf-8") as f:
+            return int(json.load(f).get("건수") or 0)
+    except Exception:
+        return 0
+
+def check_rows(rows, prev):
+    if not rows:
+        raise RuntimeError("0건이라 기존 자료를 유지합니다.")
+    bad = [r for r in rows if not (r.get("dutyName") or "").strip() or not (r.get("dutyAddr") or "").strip()]
+    if len(bad) > len(rows) * MAX_BAD_RATIO:
+        raise RuntimeError(f"이름·주소 빠진 자료가 {len(bad)}건이라 기존 자료를 유지합니다.")
+    good = [r for r in rows if r not in bad]
+    if prev and len(good) < prev * MIN_KEEP_RATIO:
+        raise RuntimeError(f"건수가 {prev}건에서 {len(good)}건으로 크게 줄어 기존 자료를 유지합니다.")
+    return good
+
 def fetch(path, label):
     rows = []
     for gu in GU:
@@ -67,7 +102,7 @@ def fetch(path, label):
                 break
         print(f"{label} {gu}: {len(got)}건")
         rows += got
-    return rows
+    return scrub_rows(rows)
 
 def main():
     os.makedirs(OUT, exist_ok=True)
@@ -84,9 +119,7 @@ def main():
         ("pharmacy", "ErmctInsttInfoInqireService/getParmacyListInfoInqire", "약국"),
     ]:
         try:
-            rows = fetch(path, label)
-            if not rows:
-                raise RuntimeError("0건")
+            rows = check_rows(fetch(path, label), previous_count(name))
             with open(os.path.join(OUT, name + ".json"), "w", encoding="utf-8") as f:
                 json.dump({"확인한 때": now, "건수": len(rows), "목록": rows}, f, ensure_ascii=False, indent=1)
             status[name] = {"상태": "성공", "건수": len(rows)}

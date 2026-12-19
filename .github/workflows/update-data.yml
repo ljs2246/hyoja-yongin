@@ -4,6 +4,7 @@ on:
     - cron: "30 21 * * *"   # 매일 한국시간 오전 6시 30분
   workflow_dispatch:
   push:
+    branches: [main]   # 시험 가지에 올려도 자동 실행되지 않게
     paths:
       - "scripts/fetch_data.py"
       - ".github/workflows/update-data.yml"
