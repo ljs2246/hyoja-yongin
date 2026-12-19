@@ -81,52 +81,76 @@ class MaskTests(unittest.TestCase):
 
 
 class DropTests(unittest.TestCase):
-    """HJ-010 통합: 건수 급감·빈 칸 확인 (가상 자료)"""
-    def rows(self, n):
-        return [{"dutyName": f"가상약국{i}", "dutyAddr": f"용인시 가상로 {i}", "hpid": f"T{i}"} for i in range(n)]
+    """HJ-009 v04 준비본: 건수 급감·빈 칸·기준 없음·구 통째 0건 (가상 자료)"""
+    GU = ["처인구", "기흥구", "수지구"]
+    def rows(self, n, gus=None):
+        gus = gus or self.GU
+        return [{"dutyName": f"가상약국{i}", "dutyAddr": f"경기도 용인시 {gus[i % len(gus)]} 가상로 {i}", "hpid": f"T{i}"} for i in range(n)]
 
     def test_blank_rows(self):
-        self.assertEqual(len(data.drop_blank_rows(self.rows(97) + [{"dutyName": "", "dutyAddr": "x"}] * 3)), 97)
+        kept, removed = data.drop_blank_rows(self.rows(97) + [{"dutyName": "", "dutyAddr": "x"}] * 3)
+        self.assertEqual((len(kept), removed), (97, 3))
         with self.assertRaises(RuntimeError):
             data.drop_blank_rows(self.rows(94) + [{"dutyName": "x", "dutyAddr": ""}] * 6)
 
-    def test_drop_rules(self):
-        self.assertIsNone(data.check_drop("pharmacy", 75, 100, {}))      # 25% 감소는 저장
-        self.assertIsNone(data.check_drop("pharmacy", 120, 100, {}))     # 늘어난 것은 저장
-        self.assertIsNone(data.check_drop("pharmacy", 10, 0, {}))        # 이전 자료 없음
-        h1 = data.check_drop("pharmacy", 60, 100, {})                    # 40% 감소 1번째 → 보류
-        self.assertEqual(h1[1], {"건수": 60, "횟수": 1})
-        h2 = data.check_drop("pharmacy", 61, 100, {"pharmacy": h1[1]})  # 비슷한 건수 2번째 → 보류
-        self.assertEqual(h2[1]["횟수"], 2)
-        self.assertIsNone(data.check_drop("pharmacy", 60, 100, {"pharmacy": h2[1]}))  # 3번째 → 정상 감소로 저장
-        h3 = data.check_drop("pharmacy", 30, 100, {"pharmacy": h2[1]})  # 건수가 또 다르면 다시 1번째
-        self.assertEqual(h3[1]["횟수"], 1)
+    def test_no_baseline(self):
+        self.assertIsNone(data.check_drop("pharmacy", self.rows(250), [], 0, {}))
+        r = data.check_drop("pharmacy", self.rows(50), [], 0, {})
+        self.assertIsNone(r[1])                                         # 기준 없고 적으면 사람 확인
+        self.assertIsNone(data.check_drop("emergency", self.rows(3), [], 0, {}))
 
-    def test_main_keeps_previous_data(self):
+    def test_whole_gu_missing_never_auto(self):
+        old = self.rows(300)
+        new = self.rows(290, ["처인구", "기흥구"])                         # 수지구 통째 0건
+        for _ in range(5):
+            r = data.check_drop("pharmacy", new, old, 300, {"pharmacy": {"건수": 290, "횟수": 9}})
+            self.assertIsNotNone(r); self.assertIsNone(r[1])
+            self.assertIn("수지구", r[0])
+
+    def test_drop_rules(self):
+        old = self.rows(100)
+        self.assertIsNone(data.check_drop("pharmacy", self.rows(75), old, 100, {}))    # 25% 감소는 저장
+        self.assertIsNone(data.check_drop("pharmacy", self.rows(120), old, 100, {}))   # 늘면 저장
+        h1 = data.check_drop("pharmacy", self.rows(60), old, 100, {})                   # 40% 감소 1번째 보류
+        self.assertEqual(h1[1], {"건수": 60, "횟수": 1})
+        self.assertIsNone(data.check_drop("pharmacy", self.rows(61), old, 100, {"pharmacy": h1[1]}))  # 2번째 저장
+        h2 = data.check_drop("pharmacy", self.rows(45), old, 100, {"pharmacy": {"건수": 45, "횟수": 9}})
+        self.assertIsNone(h2[1])                                         # 절반 넘게 줄면 반복돼도 자동 저장 안 함
+
+    def test_main_flow(self):
         import json, os, tempfile
         tmp = tempfile.mkdtemp()
-        json.dump({"확인한 때": "2026-12-01 19:03", "건수": 100, "목록": self.rows(100)}, open(os.path.join(tmp, "pharmacy.json"), "w", encoding="utf-8"), ensure_ascii=False)
-        json.dump({"건수": 2, "목록": self.rows(2)}, open(os.path.join(tmp, "emergency.json"), "w", encoding="utf-8"), ensure_ascii=False)
+        json.dump({"확인한 때": "2026-12-01 19:03", "건수": 300, "목록": self.rows(300)}, open(os.path.join(tmp, "pharmacy.json"), "w", encoding="utf-8"), ensure_ascii=False)
+        json.dump({"건수": 3, "목록": self.rows(3)}, open(os.path.join(tmp, "emergency.json"), "w", encoding="utf-8"), ensure_ascii=False)
         def fake(path, label):
-            return self.rows(3) if "Egyt" in path else [dict(r, dutyEtc="연락 010-0000-0000", dutyTel1="010-0000-0000") for r in self.rows(20)]
-        for run in (1, 2, 3):
+            if "Egyt" in path:
+                return self.rows(3) + [{"dutyName": "", "dutyAddr": "용인시 처인구"}] * 0
+            return [dict(r, dutyEtc="연락 010-0000-0000", dutyTel1="010-0000-0000") for r in self.rows(180)] + [{"dutyName": "", "dutyAddr": "경기도 용인시 처인구 x"}] * 5
+        for run in (1, 2):
             with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), patch.object(data, "fetch", fake):
                 with self.assertRaises(SystemExit) as e:
                     data.main()
             ph = json.load(open(os.path.join(tmp, "pharmacy.json"), encoding="utf-8"))
             st = json.load(open(os.path.join(tmp, "status.json"), encoding="utf-8"))
-            if run < 3:
+            if run == 1:
                 self.assertEqual(e.exception.code, 1)
-                self.assertEqual(ph["건수"], 100)                      # 이전 정상 자료 그대로
-                self.assertEqual(st["급감대기"]["pharmacy"]["횟수"], run)
+                self.assertEqual(ph["건수"], 300)                          # 이전 정상 자료 유지
+                self.assertEqual(st["급감대기"]["pharmacy"]["횟수"], 1)
             else:
                 self.assertEqual(e.exception.code, 0)
-                self.assertEqual(ph["건수"], 20)                       # 3번 연달아 → 정상 감소로 저장
-                self.assertNotIn("급감대기", st)
-                self.assertNotIn("dutyTel1", ph["목록"][0])           # 약국 전화번호 저장 안 함
+                self.assertEqual(ph["건수"], 180)                          # 2번째에 정상 감소로 저장
+                self.assertEqual(st["pharmacy"]["빼낸 줄"]["건수"], 5)      # 뺀 줄 수·이유 기록
+                self.assertNotIn("dutyTel1", ph["목록"][0])
                 self.assertNotIn("010", json.dumps(ph, ensure_ascii=False))
-        em = json.load(open(os.path.join(tmp, "emergency.json"), encoding="utf-8"))
-        self.assertEqual(em["건수"], 3)
+        # 구 통째 0건은 사람 확인 표시
+        def fake2(path, label):
+            return self.rows(3) if "Egyt" in path else self.rows(170, ["처인구", "기흥구"])
+        with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), patch.object(data, "fetch", fake2):
+            with self.assertRaises(SystemExit):
+                data.main()
+        st = json.load(open(os.path.join(tmp, "status.json"), encoding="utf-8"))
+        self.assertIn("pharmacy", st.get("사람확인필요", []))
+        self.assertEqual(json.load(open(os.path.join(tmp, "pharmacy.json"), encoding="utf-8"))["건수"], 180)
 
 
 if __name__ == "__main__":

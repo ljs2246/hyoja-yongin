@@ -106,13 +106,17 @@ def leftover_mobile(rows):
                 n += 1
     return n
 
-# 건수 급감·빈 칸 확인 (HJ-010을 HJ-009 v03에 통합, 2026-12-19, 작성: 클로드)
-# - 이름·주소 빠진 줄이 5%를 넘으면 수집 오류로 보고 저장하지 않는다(5% 이하면 그 줄만 뺀다).
-# - 직전 정상 자료보다 30% 넘게 줄면 '수집 오류 의심'으로 보고 이전 정상 자료를 그대로 둔다.
-#   같은 줄어든 건수(±5%)가 3번 연달아 오면 실제 폐업 등 '정상 감소'로 보고 그때 저장한다.
+# 건수 급감·빈 칸 확인 (HJ-009 v04 준비본, 2026-12-19, 작성: 클로드 — 제미나이 v03 Q2 반영)
+# - 이름·주소 빠진 줄이 5%를 넘으면 저장하지 않는다. 5% 이하면 그 줄만 빼고, 뺀 줄 수와 이유를 status.json에 남긴다.
+# - 비교 기준(직전 정상 자료)이 없으면 최소 건수(약국 200·응급 3)를 넘을 때만 저장한다. 못 넘으면 사람 확인.
+# - 직전 정상 자료에 있던 구(처인·기흥·수지)가 통째로 0건이면 수집 오류로 보고, 몇 번이 와도 자동 저장하지 않는다.
+# - 50% 넘게 줄면 같은 결과가 반복돼도 자동 저장하지 않는다(사람 확인 필요).
+# - 30∼50% 줄면 비슷한 건수(±5%)가 2번 연달아(다음 날) 올 때 정상 감소로 보고 저장한다(v03의 3번 → 2번, 지연 최대 1일).
 MIN_KEEP_RATIO = 0.7
+HARD_DROP_RATIO = 0.5
 MAX_BAD_RATIO = 0.05
-CONFIRM_RUNS = 3
+CONFIRM_RUNS = 2
+MIN_FIRST = {"pharmacy": 200, "emergency": 3}
 
 def _read_json(path):
     try:
@@ -122,21 +126,36 @@ def _read_json(path):
         return {}
 
 def drop_blank_rows(rows):
+    """(남은 줄, 뺀 줄 수)를 돌려준다."""
     bad = [r for r in rows if not (r.get("dutyName") or "").strip() or not (r.get("dutyAddr") or "").strip()]
     if len(bad) > len(rows) * MAX_BAD_RATIO:
         raise RuntimeError(f"이름·주소 빠진 자료가 {len(bad)}건이라 저장하지 않고 기존 자료를 유지합니다.")
-    return [r for r in rows if r not in bad]
+    return [r for r in rows if r not in bad], len(bad)
 
-def check_drop(name, n, prev_count, pending):
-    """저장해도 되면 None, 아니면 (이유, 새 대기 기록)을 돌려준다."""
-    if not prev_count or n >= prev_count * MIN_KEEP_RATIO:
+def gu_counts(rows):
+    return {gu: sum(1 for r in rows if gu in (r.get("dutyAddr") or "")) for gu in GU}
+
+def check_drop(name, rows, prev_rows, prev_count, pending):
+    """저장해도 되면 None, 아니면 (이유, 대기 기록 또는 None)을 돌려준다. 대기 기록이 None이면 사람 확인 필요."""
+    n = len(rows)
+    if not prev_count:
+        if n >= MIN_FIRST.get(name, 1):
+            return None
+        return (f"비교할 이전 자료가 없고 {n}건뿐이라(최소 {MIN_FIRST.get(name, 1)}건) 저장하지 않습니다. 사람 확인 필요.", None)
+    old_gu, new_gu = gu_counts(prev_rows), gu_counts(rows)
+    gone = [gu for gu in GU if old_gu.get(gu) and not new_gu.get(gu)]
+    if gone:
+        return ("{}가 통째로 0건이라 수집 오류로 보고 이전 정상 자료를 유지합니다. 사람 확인 필요.".format("·".join(gone)), None)
+    if n >= prev_count * MIN_KEEP_RATIO:
         return None
+    if n < prev_count * HARD_DROP_RATIO:
+        return (f"건수가 {prev_count}건에서 {n}건으로 절반 넘게 줄어 이전 정상 자료를 유지합니다. 사람 확인 필요.", None)
     p = pending.get(name) or {}
     same = p.get("건수") and abs(n - p["건수"]) <= max(1, p["건수"] * 0.05)
     times = (p.get("횟수", 0) + 1) if same else 1
     if times >= CONFIRM_RUNS:
         return None
-    return (f"건수가 {prev_count}건에서 {n}건으로 크게 줄어 수집 오류 의심, 이전 정상 자료를 유지합니다({times}/{CONFIRM_RUNS}번째).",
+    return (f"건수가 {prev_count}건에서 {n}건으로 줄어 수집 오류 의심, 이전 정상 자료를 유지합니다({times}/{CONFIRM_RUNS}번째).",
             {"건수": n, "횟수": times})
 
 def main():
@@ -164,15 +183,21 @@ def main():
                 raise RuntimeError("0건")
             if leftover_mobile(rows):
                 raise RuntimeError("휴대폰 번호로 보이는 값이 남아 저장하지 않고 기존 자료를 유지합니다.")
-            rows = drop_blank_rows(rows)
-            prev = int(_read_json(os.path.join(OUT, name + ".json")).get("건수") or 0)
-            held = check_drop(name, len(rows), prev, pending_old)
+            rows, removed = drop_blank_rows(rows)
+            prev_data = _read_json(os.path.join(OUT, name + ".json"))
+            prev = int(prev_data.get("건수") or 0)
+            held = check_drop(name, rows, prev_data.get("목록") or [], prev, pending_old)
             if held:
-                pending_new[name] = held[1]
+                if held[1]:
+                    pending_new[name] = held[1]
+                else:
+                    status.setdefault("사람확인필요", []).append(name)
                 raise RuntimeError(held[0])
             with open(os.path.join(OUT, name + ".json"), "w", encoding="utf-8") as f:
                 json.dump({"확인한 때": now, "건수": len(rows), "목록": rows}, f, ensure_ascii=False, indent=1)
             status[name] = {"상태": "성공", "건수": len(rows)}
+            if removed:
+                status[name]["빼낸 줄"] = {"건수": removed, "이유": "이름 또는 주소 없음"}
         except Exception as e:
             ok = False
             status[name] = {"상태": "실패", "이유": str(e)[:200]}
