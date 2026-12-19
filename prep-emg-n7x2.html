@@ -165,6 +165,7 @@ svg[role=img]{animation:bob 3.2s ease-in-out infinite, glow 3.2s ease-in-out inf
 
 
 <script src="medical-maps.js?v=20261026b37"></script>
+<script src="hj-fresh.js?v=20261218u2"></script>
 <script>
 (function(){
 var DATA=null,cur=null,shown=0,rows=[];
@@ -182,6 +183,7 @@ function activeWindow(p,n){
 function isOpen(p,n){return activeWindow(p,n)!==null;}
 function closeStr(p,n){var w=activeWindow(p,n);if(!w)return '';var m=w.end%1440;return (w.end>=1440?'내일 ':'오늘 ')+String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
 function render(){
+ if(hjStale(DATA)){hjStop();return;}
  ls.textContent='';
  var end=Math.min(shown,rows.length);
  for(var k=0;k<end;k++){var p=rows[k];
@@ -194,20 +196,24 @@ function render(){
   ls.appendChild(box);}
  more.style.display=rows.length>shown?'block':'none';
 }
+function hjStale(d){return !window.hjFresh||window.hjFresh.stale(d);}
+function hjStop(){rows=[];shown=0;ls.textContent='';more.style.display='none';if(window.hjFresh)window.hjFresh.stopNotice(st,DATA,'약국 목록');else st.textContent='약국 자료를 확인할 수 없어 약국 목록을 잠시 멈췄어요. 응급의료포털(e-gen.or.kr)에서 확인해 주세요. 응급상황에는 119로 연락해 주세요.';}
 function pick(gu){
  cur=gu;var n=kst();
+ if(hjStale(DATA)){hjStop();return;}
  rows=DATA.목록.filter(function(p){return (p.dutyAddr||'').indexOf(gu)>-1&&isOpen(p,n)===true;});
  rows.sort(function(x,y){return activeWindow(y,n).end-activeWindow(x,n).end;});
  shown=10;
- st.textContent=rows.length?('등록 시간표상 운영 예정인 '+gu+' 약국 '+rows.length+'곳이에요. 실제 운영 여부는 지도 버튼이나 응급의료포털에서 확인해 주세요.'):('등록 시간표에서 운영 예정인 '+gu+' 약국을 찾지 못했어요. 응급의료포털에서 확인해 주세요. 응급상황이면 119로 전화해 주세요.');
+ st.textContent=rows.length?('등록 시간표상 운영 예정인 '+gu+' 약국 '+rows.length+'곳이에요. 실제 운영 여부는 지도 버튼이나 응급의료포털에서 확인해 주세요.'):('등록 시간표에서 운영 예정인 '+gu+' 약국을 찾지 못했어요. 응급의료포털에서 확인해 주세요. 응급상황에는 119로 연락해 주세요.');
  render();
 }
 fetch('data/pharmacy.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(d){
  DATA=d;document.getElementById('phSrc').textContent+=' 자료 확인한 때: '+d['확인한 때']+'.';
  var bs=document.querySelectorAll('.gu');for(var i=0;i<bs.length;i++)bs[i].onclick=function(){pick(this.getAttribute('data-gu'));};
-}).catch(function(){st.textContent='지금은 약국 자료를 불러오지 못했어요. 응급의료포털에서 확인해 주세요. 응급상황이면 119로 전화해 주세요.';});
+ if(hjStale(DATA))hjStop();
+}).catch(function(){if(window.hjFresh)window.hjFresh.failNotice(st,'약국 목록');else st.textContent='지금은 약국 자료를 불러오지 못했어요. 응급의료포털(e-gen.or.kr)에서 확인해 주세요. 응급상황에는 119로 연락해 주세요.';});
 more.onclick=function(){shown+=10;render();};
-setInterval(function(){if(DATA&&cur)pick(cur);},60000);
+setInterval(function(){if(DATA&&cur)pick(cur);else if(DATA&&hjStale(DATA))hjStop();},60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&DATA&&cur)pick(cur);});
 })();
 </script>
@@ -233,6 +239,6 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden&&DAT
  }).catch(function(){});
 })();
 </script>
-<script src="region-core.js?v=1"></script><script src="region-profiles.js?v=1"></script><script src="region-catalog.js?v=1"></script><script src="region-ui.js?v=1"></script><script src="medical-search.js?v=20261026b37"></script>
+<script src="region-core.js?v=1"></script><script src="region-profiles.js?v=1"></script><script src="region-catalog.js?v=1"></script><script src="region-ui.js?v=1"></script><script src="medical-search.js?v=20261218u2"></script>
 </body>
 </html>
