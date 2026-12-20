@@ -112,6 +112,10 @@ def leftover_mobile(rows):
 # - 직전 정상 자료에 있던 구(처인·기흥·수지)가 통째로 0건이면 수집 오류로 보고, 몇 번이 와도 자동 저장하지 않는다.
 # - 50% 넘게 줄면 같은 결과가 반복돼도 자동 저장하지 않는다(사람 확인 필요).
 # - 30∼50% 줄면 비슷한 건수(±5%)가 2번 연달아(다음 날) 올 때 정상 감소로 보고 저장한다(v03의 3번 → 2번, 지연 최대 1일).
+# [v04 정식판 2026-12-20 · 클로드검수 v03 Q2 반영]
+# - 구마다도 따로 본다: 이전에 있던 구가 절반 넘게 줄면 자동 저장하지 않고(사람 확인), 30% 넘게 줄면 위의 '연달아 확인'을 거친다.
+#   (전체로는 24%만 줄어도 처인구 108곳이 통째로 빠지는 경우를 막기 위함. 0건은 이미 사람 확인.)
+# - '연달아'는 날짜가 다른 실행만 센다(같은 날 손으로 여러 번 돌려도 1번).
 MIN_KEEP_RATIO = 0.7
 HARD_DROP_RATIO = 0.5
 MAX_BAD_RATIO = 0.05
@@ -135,8 +139,12 @@ def drop_blank_rows(rows):
 def gu_counts(rows):
     return {gu: sum(1 for r in rows if gu in (r.get("dutyAddr") or "")) for gu in GU}
 
-def check_drop(name, rows, prev_rows, prev_count, pending):
+def _today():
+    return datetime.now(KST).strftime("%Y-%m-%d")
+
+def check_drop(name, rows, prev_rows, prev_count, pending, today=None):
     """저장해도 되면 None, 아니면 (이유, 대기 기록 또는 None)을 돌려준다. 대기 기록이 None이면 사람 확인 필요."""
+    today = today or _today()
     n = len(rows)
     if not prev_count:
         if n >= MIN_FIRST.get(name, 1):
@@ -146,17 +154,26 @@ def check_drop(name, rows, prev_rows, prev_count, pending):
     gone = [gu for gu in GU if old_gu.get(gu) and not new_gu.get(gu)]
     if gone:
         return ("{}가 통째로 0건이라 수집 오류로 보고 이전 정상 자료를 유지합니다. 사람 확인 필요.".format("·".join(gone)), None)
-    if n >= prev_count * MIN_KEEP_RATIO:
+    gu_hard = [gu for gu in GU if old_gu.get(gu) and new_gu.get(gu, 0) < old_gu[gu] * HARD_DROP_RATIO]
+    if gu_hard:
+        return ("{}의 건수가 절반 넘게 줄어 이전 정상 자료를 유지합니다. 사람 확인 필요.".format("·".join(
+            f"{gu}({old_gu[gu]}→{new_gu.get(gu, 0)}건)" for gu in gu_hard)), None)
+    gu_soft = [gu for gu in GU if old_gu.get(gu) and new_gu.get(gu, 0) < old_gu[gu] * MIN_KEEP_RATIO]
+    if n >= prev_count * MIN_KEEP_RATIO and not gu_soft:
         return None
     if n < prev_count * HARD_DROP_RATIO:
         return (f"건수가 {prev_count}건에서 {n}건으로 절반 넘게 줄어 이전 정상 자료를 유지합니다. 사람 확인 필요.", None)
     p = pending.get(name) or {}
     same = p.get("건수") and abs(n - p["건수"]) <= max(1, p["건수"] * 0.05)
-    times = (p.get("횟수", 0) + 1) if same else 1
+    if same and p.get("날짜") == today:
+        times = p.get("횟수", 1)          # 같은 날 다시 돌린 것은 세지 않음
+    else:
+        times = (p.get("횟수", 0) + 1) if same else 1
     if times >= CONFIRM_RUNS:
         return None
-    return (f"건수가 {prev_count}건에서 {n}건으로 줄어 수집 오류 의심, 이전 정상 자료를 유지합니다({times}/{CONFIRM_RUNS}번째).",
-            {"건수": n, "횟수": times})
+    where = (" ({} 30% 넘게 줄어듦)".format("·".join(gu_soft))) if gu_soft else ""
+    return (f"건수가 {prev_count}건에서 {n}건으로 줄어{where} 수집 오류 의심, 이전 정상 자료를 유지합니다({times}/{CONFIRM_RUNS}번째).",
+            {"건수": n, "횟수": times, "날짜": today})
 
 def main():
     os.makedirs(OUT, exist_ok=True)

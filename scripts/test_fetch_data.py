@@ -111,11 +111,42 @@ class DropTests(unittest.TestCase):
         old = self.rows(100)
         self.assertIsNone(data.check_drop("pharmacy", self.rows(75), old, 100, {}))    # 25% 감소는 저장
         self.assertIsNone(data.check_drop("pharmacy", self.rows(120), old, 100, {}))   # 늘면 저장
-        h1 = data.check_drop("pharmacy", self.rows(60), old, 100, {})                   # 40% 감소 1번째 보류
-        self.assertEqual(h1[1], {"건수": 60, "횟수": 1})
-        self.assertIsNone(data.check_drop("pharmacy", self.rows(61), old, 100, {"pharmacy": h1[1]}))  # 2번째 저장
+        h1 = data.check_drop("pharmacy", self.rows(60), old, 100, {}, today="2026-12-20")   # 40% 감소 1번째 보류
+        self.assertEqual(h1[1], {"건수": 60, "횟수": 1, "날짜": "2026-12-20"})
+        self.assertIsNone(data.check_drop("pharmacy", self.rows(61), old, 100, {"pharmacy": h1[1]}, today="2026-12-21"))  # 다음 날 2번째 저장
         h2 = data.check_drop("pharmacy", self.rows(45), old, 100, {"pharmacy": {"건수": 45, "횟수": 9}})
         self.assertIsNone(h2[1])                                         # 절반 넘게 줄면 반복돼도 자동 저장 안 함
+
+    # [v04 정식판 · 클로드검수 v03 Q2] 구별 감소·같은 날 반복
+    def mix(self, a, b, c):
+        return (self.rows(a, ["처인구"]) + [dict(r, hpid="K" + r["hpid"]) for r in self.rows(b, ["기흥구"])]
+                + [dict(r, hpid="S" + r["hpid"]) for r in self.rows(c, ["수지구"])])
+
+    def test_gu_half_drop_never_auto(self):
+        old = self.mix(108, 189, 145)                                    # 운영 자료와 같은 구 비율(442건)
+        new = self.mix(40, 189, 145)                                     # 전체 15%만 줄었지만 처인구 63% 감소
+        for k in range(3):
+            r = data.check_drop("pharmacy", new, old, 442, {"pharmacy": {"건수": 374, "횟수": 5, "날짜": "2026-12-1%d" % k}})
+            self.assertIsNotNone(r); self.assertIsNone(r[1]); self.assertIn("처인구", r[0])
+
+    def test_gu_soft_drop_needs_confirm(self):
+        old = self.mix(108, 189, 145)
+        new = self.mix(70, 189, 145)                                     # 전체 9% 감소, 처인구 35% 감소
+        h = data.check_drop("pharmacy", new, old, 442, {}, today="2026-12-20")
+        self.assertIsNotNone(h); self.assertEqual(h[1]["횟수"], 1); self.assertIn("처인구", h[0])
+        self.assertIsNone(data.check_drop("pharmacy", new, old, 442, {"pharmacy": h[1]}, today="2026-12-21"))
+
+    def test_same_day_repeat_not_counted(self):
+        old = self.rows(100)
+        p = {"pharmacy": {"건수": 60, "횟수": 1, "날짜": "2026-12-20"}}
+        for _ in range(3):                                               # 같은 날 3번 돌려도
+            r = data.check_drop("pharmacy", self.rows(60), old, 100, p, today="2026-12-20")
+            self.assertIsNotNone(r); self.assertEqual(r[1]["횟수"], 1); p = {"pharmacy": r[1]}
+        self.assertIsNone(data.check_drop("pharmacy", self.rows(60), old, 100, p, today="2026-12-21"))
+
+    def test_emergency_zero_gu_ignored(self):                            # 수지구 응급기관은 원래 0곳 → 비교 안 함
+        old = self.rows(3, ["처인구", "기흥구"])
+        self.assertIsNone(data.check_drop("emergency", self.rows(3, ["처인구", "기흥구"]), old, 3, {}))
 
     def test_main_flow(self):
         import json, os, tempfile
@@ -127,7 +158,8 @@ class DropTests(unittest.TestCase):
                 return self.rows(3) + [{"dutyName": "", "dutyAddr": "용인시 처인구"}] * 0
             return [dict(r, dutyEtc="연락 010-0000-0000", dutyTel1="010-0000-0000") for r in self.rows(180)] + [{"dutyName": "", "dutyAddr": "경기도 용인시 처인구 x"}] * 5
         for run in (1, 2):
-            with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), patch.object(data, "fetch", fake):
+            with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), patch.object(data, "fetch", fake), \
+                 patch.object(data, "_today", lambda: "2026-12-2%d" % run):          # [v04] 연달아 확인은 날짜가 다른 실행만 셈
                 with self.assertRaises(SystemExit) as e:
                     data.main()
             ph = json.load(open(os.path.join(tmp, "pharmacy.json"), encoding="utf-8"))
