@@ -1,149 +1,41 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>건강교실</title>
-
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap">
+<meta name="robots" content="noindex">
+<title>효자 용인 — 새 단장 중</title>
 <style>
-body{margin:0}
-a{color:inherit;text-decoration:none}
-button{cursor:pointer}
-a,button{transition:transform .18s ease, box-shadow .18s ease}
-a:hover{transform:perspective(700px) rotateX(5deg) translateY(-4px)}
-a:active,button:active{transform:perspective(700px) rotateX(-4deg) translateY(5px) scale(.985)}
-@keyframes bob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-6px) rotate(-3deg)}}
-@keyframes glow{0%,100%{filter:drop-shadow(0 6px 5px rgba(120,60,10,.28))}50%{filter:drop-shadow(0 12px 9px rgba(120,60,10,.18))}}
-svg[role=img]{animation:bob 3.2s ease-in-out infinite, glow 3.2s ease-in-out infinite}
-@media (prefers-reduced-motion: reduce){svg[role=img]{animation:none}a:hover{transform:none}}
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+         background: #fffaf6; color: #2b2321; font-size: 20px; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
+  main { max-width: 560px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { font-size: 1.6em; line-height: 1.3; margin: 0 0 12px; color: #8a1c1c; }
+  p { margin: 0 0 16px; }
+  .call { display: block; text-decoration: none; color: #fff; border-radius: 16px; padding: 18px 20px; margin: 14px 0;
+          font-size: 1.25em; font-weight: 700; min-height: 64px; }
+  .call small { display: block; font-size: 0.7em; font-weight: 400; opacity: .95; }
+  .c119 { background: #c62828; }
+  .c112 { background: #1f4e9c; }
+  .link { display: block; border: 2px solid #8a1c1c; color: #8a1c1c; border-radius: 16px; padding: 16px 20px;
+          margin: 14px 0; text-decoration: none; font-weight: 700; }
+  .link small { display: block; font-weight: 400; color: #4a3f3c; font-size: .8em; }
+  .note { font-size: .85em; color: #5a4f4c; border-top: 1px solid #e8dcd5; padding-top: 16px; margin-top: 28px; }
+  a:focus-visible { outline: 4px solid #f2a33a; outline-offset: 3px; }
 </style>
+</head>
+<body>
+<main>
+  <h1>효자 용인은 지금 새 단장 중이에요</h1>
+  <p>더 정확한 안내를 위해 잠시 문을 닫았어요. 다시 열면 이 주소에서 알려 드릴게요.</p>
 
-<link rel="icon" href="icon-192.png?v=44">
-<link rel="manifest" href="manifest.webmanifest?v=44">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=44">
-<meta name="theme-color" content="#B8501A">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="효자 용인">
-<link rel="stylesheet" href="theme.css"></head>
-<body style="margin:0; background:#FFF6E8" class="hj-subpage">
-<div style="width: 100%; max-width: 480px; margin: 0 auto; min-height: 1300px; box-sizing: border-box; background: #FFF6E8; color: #3B2314; font-family: 'Noto Sans KR', system-ui, sans-serif; display: flex; flex-direction: column" class="hj-page">
+  <a class="call c119" href="tel:119">119 전화하기<small>불이 났거나 몸이 많이 아플 때</small></a>
+  <a class="call c112" href="tel:112">112 전화하기<small>범죄·위험한 일이 생겼을 때</small></a>
 
-<header class="hj-brand"><a href="index.html" aria-label="효자 용인 처음 화면"><img src="assets/hyoja-ruby-coral.png" width="44" height="50" alt="카네이션과 하트가 감싸는 효 로고"><span><strong>효자 <span>용인</span></strong><small>사랑하는 마음, 언제나 곁에.</small></span></a></header><div style="background: #FFE7B5; color: #5A3300; font-size: 17px; line-height: 1.4; padding: 10px 20px; text-align: center" class="hj-notice">용인시청 누리집을 보고 정리한 내용이에요. 용인시가 만든 것이 아니라 개인이 만든 안내예요.</div>
+  <a class="link" href="https://www.e-gen.or.kr/egen/search_pharmacy.do" rel="noopener">지금 문 연 약국 찾기<small>응급의료포털(중앙응급의료센터) 누리집으로 가요. 가기 전에 약국에 전화로 꼭 확인하세요.</small></a>
 
-<div style="display: flex; flex-direction: column; gap: 18px; padding: 20px 20px 24px" class="hj-content">
-
-<a href="index.html" style="min-height: 52px; display: flex; align-items: center; font-size: 20px; font-weight: 700; color: #B8501A" class="hj-back">← 처음 화면으로</a>
-
-<div style="display: flex; align-items: center; gap: 12px"><svg width="56" height="56" viewbox="0 0 80 80" role="img" aria-hidden="true" style="flex:none"><defs><lineargradient id="tHeaa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FD9A6"></stop><stop offset="1" stop-color="#3E9F62"></stop></lineargradient></defs><ellipse cx="40" cy="72" rx="24" ry="5" fill="#8A4B1F" opacity=".22"></ellipse><rect x="14" y="14" width="52" height="54" rx="16" fill="url(#tHeaa)"></rect><rect x="34" y="26" width="12" height="30" rx="4" fill="#fff"></rect><rect x="25" y="35" width="30" height="12" rx="4" fill="#fff"></rect><ellipse cx="26" cy="21" rx="9" ry="4" fill="#fff" opacity=".5"></ellipse></svg><h1 style="font-size: 32px; font-weight: 900; letter-spacing: -0.5px; text-shadow: 0 3px 0 #F3C48E" class="hj-heading">건강교실</h1></div>
-<div style="font-size: 20px; line-height: 1.5; color: #6A4A33">몸을 움직이고 마음도 가벼워지는 교실과 모임을 모았어요.</div>
-
-<div style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.16), inset 0 3px 0 rgba(255,255,255,.95); padding: 16px; display: flex; flex-direction: column; gap: 10px" class="hj-card">
-<div style="display: flex; align-items: center; gap: 8px"><span style="background: #DDF1E4; color: #0B4A2A; font-size: 17px; font-weight: 700; padding: 4px 12px; border-radius: 16px">보건소</span></div>
-<div style="font-size: 22px; font-weight: 700; line-height: 1.35">가까운 보건소에 물어보세요</div>
-<div style="font-size: 19px; line-height: 1.6; color: #6A4A33">건강 상담과 건강 교실은 사시는 구의 보건소로 문의해 주세요. 아래 번호는 용인시 공식 안내에 실려 있으나, 현재 연결 여부는 미확인입니다. 연결되지 않으면 용인시 민원상담콜센터 1577-1122로 담당 부서 연결을 요청해 주세요.</div>
-<a href="tel:0313244911" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">처인구 031-324-4911</a>
-<a href="tel:0313246911" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">기흥구 031-324-6911</a>
-<a href="tel:0313248940" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">수지구 031-324-8940</a>
-</div>
-<p style="font-size:17px;line-height:1.5;color:#6A4A33">일반 전화 출처: <a href="https://www.yongin.go.kr/home/www/www03/www03_01/www03_01_01.jsp" target="_blank" rel="noopener noreferrer">용인시 보건소 안내</a>. 2026년 10월 26일 게재 내용 대조. 실제 통화·현재 연결 여부는 미확인.</p>
-<div style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.16), inset 0 3px 0 rgba(255,255,255,.95); padding: 16px; display: flex; flex-direction: column; gap: 10px" class="hj-card">
-<div style="display: flex; align-items: center; gap: 8px"><span style="background: #DCEBF7; color: #12344D; font-size: 17px; font-weight: 700; padding: 4px 12px; border-radius: 16px">처인노인복지관</span></div>
-<div style="font-size: 22px; font-weight: 700; line-height: 1.35">복지관에서 건강 챙기기</div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">누구에게</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">처인노인복지관을 이용하는 어르신</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">무엇을</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">복지관 공식 사업안내에 기초 건강검진, 치매예방 인지활동, 건강체조, AI 건강 체험센터가 소개돼 있습니다. 현재 운영 요일·시간과 참여 가능 여부는 미확인입니다.</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">어디서</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">처인노인복지관. 프로그램별 장소와 신청 방법은 방문 전에 확인해 주세요. 모든 프로그램이 2층에서 진행되는지는 미확인입니다.</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">준비물</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">전화로 물어보세요</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 14px">전화</span><div style="display: flex; flex-direction: column; gap: 8px">
-<a href="tel:0313249303" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">처인노인복지관 031-324-9303</a>
-</div></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">확인한 날</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">2026년 10월 26일 (운영 세부사항 미확인)</span></div>
-<p style="font-size:17px;line-height:1.5;color:#6A4A33">출처: <a href="https://www.yiswc.or.kr/Business_03.php" target="_blank" rel="noopener noreferrer">복지관 건강증진 사업안내</a>. 공식 검색 결과에서 사업명은 확인했으나 본문 접근 오류로 상세 시간·장소를 재확인하지 못했습니다. 전화는 복지관 대표번호이며 프로그램 전용 번호가 아닙니다.</p>
-</div>
-<div style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.16), inset 0 3px 0 rgba(255,255,255,.95); padding: 16px; display: flex; flex-direction: column; gap: 10px" class="hj-card">
-<div style="display: flex; align-items: center; gap: 8px"><span style="background: #FFEDC9; color: #5B3A00; font-size: 17px; font-weight: 700; padding: 4px 12px; border-radius: 16px">예방접종</span></div>
-<div style="font-size: 22px; font-weight: 700; line-height: 1.35">어르신 예방접종 안내</div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">누구에게</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">65세 이상 어르신. 대상포진 지원은 용인시 주민등록 1년 이상인 미접종자가 대상입니다. 건강 상태에 따른 접종 가능 여부는 의료진에게 확인하세요.</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">무엇을</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">대상포진 무료 지원은 2026년 75세 이상 7월 13일, 65~74세 7월 27일에 시작했습니다. 현재 접종 가능 여부는 별도 확인이 필요합니다. 폐렴구균은 2026년 기준 1961년 12월 31일 이전 출생자에게 23가 백신(PPSV23) 1회 무료 접종을 지원합니다. 65세 이상에서 이미 접종했다면 추가 지원 대상인지 반드시 확인하세요. 이전 백신 종류·접종일에 따라 간격이 달라지므로 의료진에게 접종 이력을 알려 주세요.</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">어디서</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">폐렴구균은 보건소 및 위탁의료기관, 대상포진은 지정 위탁 병·의원에서 접종합니다. 폐렴구균은 위탁기관이 아닌 곳에서 비용을 지원받을 수 없습니다. 보건소 예방접종 시간은 평일 오전 9시~11시 30분, 오후 1시~4시입니다. 방문 전 백신 재고와 접종 장소를 전화로 확인하세요.</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">준비물</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">사진이 있는 신분증 (대상포진은 주민등록초본도)</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 14px">전화</span><div style="display: flex; flex-direction: column; gap: 8px">
-<a href="tel:03161930067" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">처인구 031-6193-0067</a>
-<a href="tel:03161930316" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">기흥구 031-6193-0316</a>
-<a href="tel:03161930805" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">수지구 031-6193-0805</a>
-</div></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">확인한 날</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">2026년 10월 26일 (일부 미확인)</span></div>
-<p style="font-size:18px;line-height:1.6;color:#7A293A">수지구는 백신 소진에 따른 사업 중단 공지가 확인됐습니다. 재개 여부는 미확인입니다. 다른 구도 현재 재고는 미확인입니다. 예방접종 담당 번호 3개는 용인시 공식 안내와 대조했습니다.  <a href="https://www.yongin.go.kr/user/bbs/BD_selectBbs.do?q_bbsCode=1019&amp;q_bbscttSn=20260629164218161" target="_blank" rel="noopener noreferrer">수지구 공식 공지</a> · <a href="https://nip.kdca.go.kr/irhp/infm/goVcntInfo.do?menuCd=135&amp;menuLv=1" target="_blank" rel="noopener noreferrer">폐렴구균 국가 지원</a> · <a href="https://www.yongin.go.kr/home/health/vacntnClnic/vacntn/vacntn02.jsp" target="_blank" rel="noopener noreferrer">용인시 접종·담당 전화</a> · <a href="https://www.yongin.go.kr/user/bbs/BD_selectBbs.do?q_bbsCode=1020&amp;q_bbscttSn=20260701075454102" target="_blank" rel="noopener noreferrer">지원 대상·시작일 안내</a></p>
-</div>
-<div style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.16), inset 0 3px 0 rgba(255,255,255,.95); padding: 16px; display: flex; flex-direction: column; gap: 10px" class="hj-card">
-<div style="display: flex; align-items: center; gap: 8px"><span style="background: #EADFF5; color: #3A1F57; font-size: 17px; font-weight: 700; padding: 4px 12px; border-radius: 16px">치매 검사</span></div>
-<div style="font-size: 22px; font-weight: 700; line-height: 1.35">치매안심센터</div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">누구에게</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">기억이 걱정되시는 분</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">무엇을</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">치매 상담</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">어디서</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">가까운 치매안심센터</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">준비물</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">전화로 물어보세요</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 14px">전화</span><div style="display: flex; flex-direction: column; gap: 8px">
-<a href="tel:03161930199" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">처인구 031-6193-0199</a>
-<a href="tel:03161930408" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">기흥구 031-6193-0408</a>
-<a href="tel:03161930883" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">수지구 031-6193-0883</a>
-</div></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">확인한 날</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">2026년 10월 26일</span></div>
-</div>
-<div style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.16), inset 0 3px 0 rgba(255,255,255,.95); padding: 16px; display: flex; flex-direction: column; gap: 10px" class="hj-card">
-<div style="display: flex; align-items: center; gap: 8px"><span style="background: #FFEDC9; color: #5B3A00; font-size: 17px; font-weight: 700; padding: 4px 12px; border-radius: 16px">전국 공통</span></div>
-<div style="font-size: 22px; font-weight: 700; line-height: 1.35">임플란트·틀니 건강보험 (65세 이상)</div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">누구에게</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">만 65세 이상 건강보험 가입자·피부양자 (임플란트는 치아가 일부 남아 있는 분)</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">무엇을</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">임플란트는 평생 2개까지 건강보험이 적용돼요. 틀니는 원칙적으로 위턱·아래턱 각각 7년마다 적용되며, 구강 상태가 심하게 변한 경우 등 예외는 치과에서 확인해 주세요.<br>일반 건강보험 가입자의 본인부담은 보험이 적용되는 비용의 30%예요. 비급여는 별도이고, 차상위·의료급여 대상자는 부담률이 달라요. 금·티타늄 틀니나 똑딱이형 특수 부분틀니 등은 제외될 수 있어요.</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">어디서</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">치과 병·의원. 치과가 대상인지 확인하고 공단에 등록해 준 뒤에 시술해요.</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">준비물</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">치과에 물어보세요</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">전화</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">가시는 치과에 직접 물어보세요</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">확인한 날</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">2026년 10월 26일</span></div>
-<a href="https://www.nhis.or.kr/static/html/wbma/c/wbmac0217.html" target="_blank" rel="noopener noreferrer" style="min-height:48px;display:flex;align-items:center;font-size:18px;text-decoration:underline">건강보험공단 틀니 급여 안내 ›</a>
-</div>
-<div style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.16), inset 0 3px 0 rgba(255,255,255,.95); padding: 16px; display: flex; flex-direction: column; gap: 10px" class="hj-card">
-<div style="display: flex; align-items: center; gap: 8px"><span style="background: #EADFF5; color: #3A1F57; font-size: 17px; font-weight: 700; padding: 4px 12px; border-radius: 16px">용인시 기준</span></div>
-<div style="font-size: 22px; font-weight: 700; line-height: 1.35">치매 치료비 지원</div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">누구에게</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">용인시 치매안심센터에서 대상 여부를 확인해요. 원칙적으로 60세 이상이며, 치매 진단·치료약 처방·기준 중위소득 140% 이하 조건을 함께 충족해야 해요. 60세 미만 초로기 치매도 선정될 수 있어요.</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">무엇을</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">월 3만 원(연 36만 원) 한도에서 치매 치료약과 그 약을 처방받은 날 진료의 보험급여 본인부담금을 지원해요. 비급여는 제외돼요. 다른 의료비 지원과 겹치면 환수될 수 있으니 신청할 때 알려 주세요.</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">어디서</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">가까운 치매안심센터</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">준비물</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">신청서, 대상자·보호자 신분증, 통장 사본, 질병코드와 치매치료제가 적힌 처방전, 주민등록등본. 등본상 분리된 가족은 가족관계증명서 등 추가 서류를 센터에 확인해 주세요.</span></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 14px">전화</span><div style="display: flex; flex-direction: column; gap: 8px">
-<a href="tel:03161930192" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">처인구 치료비 031-6193-0192</a>
-<a href="tel:03161930415" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">기흥구 치료비 031-6193-0415</a>
-<a href="tel:03161930888" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">수지구 치료비 031-6193-0888</a>
-</div></div>
-<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">확인한 날</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">2026년 10월 26일</span></div>
-</div>
-<div style="font-size: 17px; line-height: 1.5; color: #6A4A33">출처: 국민건강보험공단 틀니·임플란트 급여 안내, 용인시 보건소 치매예방관리 안내. 확인한 날 2026년 10월 26일. <a href="https://www.yongin.go.kr/home/health/healthSvc/imbcltyMng.jsp" target="_blank" rel="noopener noreferrer" style="text-decoration:underline">용인시 공식 대상·서류·담당 전화 확인 ›</a></div>
-<div style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.16), inset 0 3px 0 rgba(255,255,255,.95); padding: 16px; display: flex; flex-direction: column; gap: 10px" class="hj-card">
-<div style="display: flex; align-items: center; gap: 8px"><span style="background: #DDF1E4; color: #0B4A2A; font-size: 17px; font-weight: 700; padding: 4px 12px; border-radius: 16px">건강검진</span></div>
-<div style="font-size: 22px; font-weight: 700; line-height: 1.35">건강검진 병원 찾는 방법</div>
-<div style="font-size: 19px; line-height: 1.7; color: #6A4A33">1. 인터넷에서 '국민건강보험 검진기관 찾기'를 검색해 열어요.<br>2. 경기도, 용인시와 사시는 동네를 골라요.<br>3. 받을 검진을 골라 '검색'을 눌러요. 우수 기관만 보려면 '우수 검진기관 조회'도 골라요.<br>4. 나온 병원에 전화로 예약해요.</div>
-<div style="font-size: 18px; line-height: 1.6; color: #6A4A33">병원 정보는 실제와 다를 수 있다고 안내돼 있어요. 가시기 전에 꼭 전화로 확인하세요. 폐기능검사는 56세·66세 대상 항목입니다. 본인의 검진 대상 여부와 해당 검사를 받을 수 있는지 예약 전에 확인하세요.<br>컴퓨터가 어려우시면 가까운 보건소에 전화하세요.</div>
-</div>
-<div style="font-size: 17px; line-height: 1.5; color: #6A4A33">출처: 국민건강보험 건강모아 '검진기관 찾기', <a href="https://www.nrc.go.kr/checkup/html/content.do?depth=nc&amp;menu_cd=03_01" target="_blank" rel="noopener noreferrer">국립재활원 국가건강검진 항목</a>. 폐기능검사 대상 연령 확인: 2026년 10월 26일. 병원 순위는 우리가 매기지 않아요.</div>
-<div style="font-size: 17px; line-height: 1.5; color: #6A4A33">출처: 용인시청 누리집(yongin.go.kr) · 확인한 날 2026년 10월 22일. 신청하기 전에 전화로 한 번 더 확인해 주세요. 요일과 시간은 전화로 알려 드려요. 아픈 곳이 있으면 병원이나 보건소에서 꼭 상담해 보세요.</div>
-
-</div>
-
-<div style="margin-top: auto; background: #FFFFFF; border-top: 2px solid #F0D6B5; padding: 8px 6px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px">
-<a href="index.html" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 26px; color: #3B2314; font-size: 17px; font-weight: 700">홈</a>
-<a href="Culture.html" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 26px; color: #3B2314; font-size: 17px; font-weight: 700">나들이</a>
-<a href="Health.html" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 17px; font-weight: 700" class="hj-warm-action">건강</a>
-<a href="Jobs.html" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 26px; color: #3B2314; font-size: 17px; font-weight: 700">일자리</a>
-<a href="Welfare.html" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 26px; color: #3B2314; font-size: 17px; font-weight: 700">복지</a>
-<a href="All.html" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 26px; color: #3B2314; font-size: 17px; font-weight: 700">전체</a>
-</div>
-
-</div>
-
-
-<script src="site.js?v=20261026b37"></script>
-<script src="footer.js?v=20261026b37"></script>
-<script src="read.js"></script>
-<script src="sound.js"></script>
-<script src="places.js"></script>
+  <p class="note">효자 용인(개인 운영) · 이 화면은 정보를 받지 않아요.</p>
+</main>
 </body>
 </html>

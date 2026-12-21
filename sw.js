@@ -1,14 +1,29 @@
-const V='hyoja-v45';
-const CORE=['./','index.html','Emergency.html','All.html','Centers.html','Culture.html','Guide.html','Health.html','Jobs.html','Transit.html','Welfare.html','Ad.html','Ad2.html','site.js','theme.css','events.js','Regions.html','region-core.js','region-profiles.js','region-catalog.js','region-ui.js','medical-maps.js','medical-search.js','assets/family-final.webp','assets/hyoja-ruby-coral.png','footer.js','read.js','places.js','sound.js','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png','data/pharmacy.json','data/emergency.json'];
-/* 응급 화면 필수 파일: 하나라도 못 받으면 새 저장본을 켜지 않고(설치 실패) 반쪽 저장본을 지움 — 다음 접속 때 다시 시도 (2026-12-02 피트 J9 보완) */
-const MUST=['Emergency.html','medical-maps.js','medical-search.js'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(MUST).then(()=>Promise.all(CORE.filter(u=>!MUST.includes(u)).map(u=>c.add(u).catch(()=>{}))))).then(()=>self.skipWaiting()).catch(err=>caches.delete(V).then(()=>{throw err;})));});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));});
-function nf(req){return new Promise(res=>{let done=false;
-  const t=setTimeout(async()=>{const m=await caches.match(req,{ignoreSearch:true});if(m&&!done){done=true;res(m);}},4000);
-  fetch(req,{cache:'no-cache'}).then(r=>{clearTimeout(t);if(r&&r.ok){const c=r.clone();caches.open(V).then(x=>x.put(req,c));}if(!done){done=true;res(r);}})
-   .catch(async()=>{clearTimeout(t);const m=await caches.match(req,{ignoreSearch:true});if(!done){done=true;res(m||Response.error());}});});}
-self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;e.respondWith(nf(r));});
-
-
-
+/* 효자 용인 새 단장 기간 저장 장치 (2026-12-21, 대표 승인 가안)
+   예전 저장본(옛 약국 자료·광고 포함)을 모두 지우고, 안내 화면 한 장만 저장한다.
+   화면은 항상 인터넷에서 새로 받고, 인터넷이 끊기면 저장한 안내 화면(119·112)을 보여 준다.
+   정식 공개판이 나오면 그 판의 sw.js로 바뀐다. */
+const V = 'hyoja-maintenance-20261221';
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(V).then(c => c.add(new Request('index.html', { cache: 'reload' }))).catch(() => {}).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => k !== V).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({ type: 'window' }))
+      .then(list => Promise.all(list.map(c => c.navigate(c.url).catch(() => {}))))
+  );
+});
+self.addEventListener('fetch', e => {
+  const r = e.request;
+  if (r.method !== 'GET') return;
+  const u = new URL(r.url);
+  if (u.origin !== location.origin) return;
+  e.respondWith(
+    fetch(r, { cache: 'no-store' }).catch(() =>
+      r.mode === 'navigate'
+        ? caches.match('index.html').then(m => m || Response.error())
+        : Response.error())
+  );
+});
