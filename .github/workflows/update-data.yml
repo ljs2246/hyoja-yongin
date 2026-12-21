@@ -28,12 +28,14 @@ jobs:
           git config user.name "자동 갱신"
           git config user.email "actions@users.noreply.github.com"
           git add data/pharmacy.json data/emergency.json data/status.json
+          test -z "$(git status --porcelain | grep -v -E '^ ?M  ?data/(pharmacy|emergency|status)\.json$')" || { echo "지정 3파일 밖의 변경이 있어 저장하지 않음"; exit 1; }
           git diff --cached --quiet || (git commit -m "자동 갱신: 병원·약국 자료" && git pull --rebase -q && git push)
       - name: 상태만 저장(실패했을 때 — 자료 파일은 바꾸지 않음)
         if: failure() && steps.fetch.conclusion == 'failure'
         run: |
           git config user.name "자동 갱신"
           git config user.email "actions@users.noreply.github.com"
-          git checkout -- data/pharmacy.json data/emergency.json 2>/dev/null || true
+          git checkout -- data/pharmacy.json data/emergency.json
+          git diff --quiet -- data/pharmacy.json data/emergency.json || { echo "자료 파일 복구 실패 — 아무것도 저장하지 않음"; exit 1; }   # [v07 · 피트 v06 P3] 복구 실패를 무시하지 않음
           git add data/status.json
           git diff --cached --quiet || (git commit -m "자동 갱신: 상태 기록(실패·보류)" && git pull --rebase -q && git push)

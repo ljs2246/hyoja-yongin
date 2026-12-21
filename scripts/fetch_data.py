@@ -78,8 +78,9 @@ def fetch(path, label):
 import unicodedata
 import hashlib
 _SEP = r"[\s\-.()/\u2010-\u2015\u2212\u00b7\u30fb~_,:]*"
-_MOB = re.compile(r"(?<![0-9])(?<![0-9]\.)(?:(?:\+|00)?82" + _SEP + r"(?:0" + _SEP + r")?|0)1[016789]" + _SEP + r"\d{3,4}" + _SEP + r"\d{4}(?![0-9])")
-_MOB_WIDE = re.compile(r"(?<![0-9])(?<![0-9]\.)(?:\+?82\D{0,4}0?|0)\D{0,3}1[016789](?:\D{0,3}\d){7,8}(?![0-9])")
+_MOB = re.compile(r"(?<![0-9])(?:(?:\+|00)?82" + _SEP + r"(?:0" + _SEP + r")?|0)1[016789]" + _SEP + r"\d{3,4}" + _SEP + r"\d{4}(?![0-9])")
+_MOB_WIDE = re.compile(r"(?<![0-9])(?:\+?82\D{0,4}0?|0)\D{0,3}1[016789](?:\D{0,3}\d){7,8}(?![0-9])")
+# [v07 2026-12-21 · 피트 v06 P2] "숫자+마침표 뒤는 번호 아님" 예외를 뺌 — 좌표 칸은 _SAFE로 번호 검사에서 빠지고 따로 모양·범위를 검사하므로, 이름·주소 같은 글자 칸에는 예외를 두지 않음
 _SAFE = {"wgs84Lat", "wgs84Lon", "hpid", "phpid", "rnum", "postCdn1", "postCdn2"}
 _SPACES = re.compile("[\u00a0\u1680\u2000-\u200b\u202f\u205f\u3000\ufeff]")
 PHARMACY_FIELDS = {"dutyName", "dutyAddr", "wgs84Lat", "wgs84Lon", "hpid"} | {f"dutyTime{d}{x}" for d in range(1, 9) for x in "sc"}
@@ -164,6 +165,50 @@ def write_json_atomic(path, obj):
             os.remove(tmp)                # 우리가 방금 만든 임시 파일만 치움(기존 자료 파일은 손대지 않음)
         raise
 
+def write_bundle(items):
+    """[v07 · 피트 v06 P3] 여러 파일(약국·응급·상태)을 한 묶음으로 교체.
+    1) 모두 임시 파일에 먼저 쓰고(하나라도 실패하면 아무것도 안 바꿈) 2) 차례로 교체하다 오류가 나면 이미 바꾼 파일을 원래 내용으로 되돌림.
+    되돌리기도 실패하면 '복구 실패'로 알려 저장을 멈추게 함(워크플로가 커밋하지 않음)."""
+    backups, tmps = {}, []
+    try:
+        for path, obj in items:
+            backups[path] = open(path, "rb").read() if os.path.exists(path) else None
+            tmp = path + ".bundle.tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(obj, f, ensure_ascii=False, indent=1)
+                f.flush()
+                os.fsync(f.fileno())
+            tmps.append((tmp, path))
+    except Exception:
+        for tmp, _ in tmps:
+            if os.path.exists(tmp):
+                os.remove(tmp)            # 방금 만든 임시 파일만 치움
+        raise
+    done = []
+    try:
+        for tmp, path in tmps:
+            os.replace(tmp, path)
+            done.append(path)
+    except Exception as e:
+        bad = []
+        for path in done:
+            try:
+                if backups[path] is None:
+                    os.remove(path)       # 이번 실행에서 처음 만든 파일이면 원래대로(없는 상태로)
+                else:
+                    rtmp = path + ".restore.tmp"
+                    with open(rtmp, "wb") as f:
+                        f.write(backups[path]); f.flush(); os.fsync(f.fileno())
+                    os.replace(rtmp, path)
+            except Exception:
+                bad.append(os.path.basename(path))
+        for tmp, _ in tmps:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        if bad:
+            raise RuntimeError("자료 파일 교체 중 오류가 났고 되돌리기도 실패(복구 실패: " + ", ".join(bad) + "). 저장하지 않습니다. 사람 확인 필요.") from e
+        raise RuntimeError("자료 파일 교체 중 오류가 나서 바꾼 파일을 원래대로 되돌렸습니다.") from e
+
 def _norm(v):
     return _SPACES.sub(" ", unicodedata.normalize("NFKC", v))
 
@@ -236,6 +281,13 @@ def _read_prev(path, allowed=None):
     except Exception:
         return {}, "손상"
     return d, "정상"
+
+def check_required(rows):
+    """[v07 · 피트 v06 P1] 모든 줄에 기관 코드(hpid)가 있어야 함 — 화면(HJ-008)과 기준 자료 검사가 기관 코드 없는 자료를 통째로 거부하므로 받기 단계에서 먼저 막음(저장 안 함)."""
+    miss = sum(1 for r in rows if not isinstance(r.get("hpid"), str) or not r.get("hpid").strip())
+    if miss:
+        raise RuntimeError(f"기관 코드가 없는 줄이 {miss}건 있어 저장하지 않고 기존 자료를 유지합니다.")
+    return rows
 
 def drop_blank_rows(rows):
     """(남은 줄, 뺀 줄 수)를 돌려준다."""
@@ -358,6 +410,7 @@ def main():
             if leftover_mobile(rows):
                 raise RuntimeError("휴대폰 번호로 보이는 값이 남아 저장하지 않고 기존 자료를 유지합니다.")
             rows, removed = drop_blank_rows(rows)
+            check_required(rows)
             # [v06 · 피트 v05 F2] 주소에서 구를 정확히 하나 뽑지 못한 줄(용인 3개 구 밖·모양 이상)이 있으면 저장하지 않음
             outside = sum(1 for r in rows if gu_of(r.get("dutyAddr")) is None)
             if outside:
@@ -396,17 +449,34 @@ def main():
             status[name] = {"상태": "실패", "반영": "아니오", "이유": str(e)[:200]}
             print(label, "실패:", str(e)[:200])
     # [v06 · 피트 v05 F4] 두 자료가 모두 통과했을 때만 함께 반영(하나라도 실패하면 아무 자료도 바꾸지 않음 → 상태 표시와 실제 게시 파일이 늘 같음)
-    for name, rows in ready.items():
+    for name in ready:
         if ok:
-            write_json_atomic(os.path.join(OUT, name + ".json"), {"확인한 때": now, "건수": len(rows), "목록": rows})
             status[name]["상태"], status[name]["반영"] = "성공", "예"
         else:
             status[name]["반영"] = "아니오"
             status[name]["이유"] = "다른 자료가 실패해 함께 반영하지 않음(기존 게시 자료 유지)"
     if pending_new:
         status["급감대기"] = pending_new
+    if ok:
+        # [v07 · 피트 v06 P3] 약국·응급·상태 세 파일을 한 묶음으로 교체(중간 오류 시 모두 원래대로)
+        try:
+            write_bundle([(os.path.join(OUT, n + ".json"), {"확인한 때": now, "건수": len(r), "목록": r}) for n, r in ready.items()]
+                         + [(os.path.join(OUT, "status.json"), status)])
+        except Exception as e:
+            fail = {"확인한 때": now, "상태": "실패", "이유": str(e)[:200]}
+            for n in ready:
+                fail[n] = {"상태": "실패", "반영": "아니오", "이유": "묶음 저장 실패"}
+            if "복구 실패" in str(e):
+                fail["사람확인필요"] = list(ready)
+            try:
+                write_json_atomic(os.path.join(OUT, "status.json"), fail)
+            except Exception:
+                pass
+            print("저장 실패:", str(e)[:200])
+            sys.exit(1)
+        sys.exit(0)
     write_json_atomic(os.path.join(OUT, "status.json"), status)
-    sys.exit(0 if ok else 1)
+    sys.exit(1)
 
 if __name__ == "__main__":
     main()

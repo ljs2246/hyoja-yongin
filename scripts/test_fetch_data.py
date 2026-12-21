@@ -55,7 +55,7 @@ class MaskTests(unittest.TestCase):
               "010,1234,5678", "010:1234:5678", "tel.010-1234-5678", "전화.010-1234-5678", "전화.010.1234.5678", "문의. 010-1234-5678"]
     KEEP = ["031-321-1234", "031)321-1234", "1588-1234", "02-123-4567", "070-1234-5678", "0505-123-4567",
             "2026-12-18 21:00", "0900", "경기도 용인시 처인구 금령로 1", "C1234567",
-            "37.0101234567", "127.01012345678", "031-010-1234"]
+            "031-010-1234"]   # [v07 · 피트 v06 P2] 좌표 모양 값은 좌표 칸에서만 지킴(아래 좌표 칸 검사). 글자 칸의 '숫자.010…'은 이제 번호로 봄
 
     def test_masks_mobile_forms(self):
         for v in self.MOBILE:
@@ -300,6 +300,95 @@ class DropTests(unittest.TestCase):
                 data.main()
         st = json.load(open(os.path.join(tmp, "status.json"), encoding="utf-8"))
         self.assertIn("pharmacy", st.get("사람확인필요", []))
+
+    # ===== [v07 2026-12-21 · 피트 v06 P1~P3] =====
+    def _env(self, prev_ph=300):
+        import json
+        tmp = tempfile.mkdtemp()
+        json.dump({"확인한 때": "2026-12-01 19:03", "건수": prev_ph, "목록": self.rows(prev_ph)}, open(os.path.join(tmp, "pharmacy.json"), "w", encoding="utf-8"), ensure_ascii=False)
+        json.dump({"건수": 3, "목록": self.rows(3)}, open(os.path.join(tmp, "emergency.json"), "w", encoding="utf-8"), ensure_ascii=False)
+        snap = {n: open(os.path.join(tmp, n), encoding="utf-8").read() for n in ("pharmacy.json", "emergency.json")}
+        return tmp, snap
+
+    def _run(self, tmp, fake, **extra):
+        with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), patch.object(data, "fetch", fake):
+            ctx = [patch.object(data.os, "replace", extra["replace"])] if "replace" in extra else []
+            for c in ctx: c.start()
+            try:
+                with self.assertRaises(SystemExit) as e:
+                    data.main()
+            finally:
+                for c in ctx: c.stop()
+        import json
+        return e.exception.code, json.load(open(os.path.join(tmp, "status.json"), encoding="utf-8"))
+
+    def test_v07_missing_hpid_fails(self):                     # 피트 P1: 기관 코드 없는 한 줄 → 저장 안 함, 두 파일 그대로
+        for bad in ({"hpid": None}, {"hpid": ""}, {"hpid": "  "}, "drop"):
+            tmp, snap = self._env()
+            def fake(path, label, bad=bad):
+                if "Egyt" in path:
+                    return self.rows(3)
+                rows = [dict(r) for r in self.rows(300)]
+                if bad == "drop":
+                    del rows[5]["hpid"]
+                else:
+                    rows[5].update(bad)
+                return rows
+            code, st = self._run(tmp, fake)
+            self.assertEqual(code, 1); self.assertEqual(st["pharmacy"]["상태"], "실패")
+            self.assertTrue("기관 코드" in st["pharmacy"]["이유"] or "'hpid'" in st["pharmacy"]["이유"], st["pharmacy"]["이유"])
+            for n in snap:
+                self.assertEqual(open(os.path.join(tmp, n), encoding="utf-8").read(), snap[n])
+
+    def test_v07_mobile_after_dot_detected(self):              # 피트 P2: '가상 1.010-0000-0000'도 번호로 봄(좌표 칸은 따로 검사)
+        rows = [{"dutyName": "가상 1.010-0000-0000", "dutyAddr": "경기도 용인시 처인구 1", "hpid": "C0000001", "wgs84Lat": "37.0101234567", "wgs84Lon": "127.0101234567"}]
+        self.assertEqual(data.leftover_mobile(rows), 1)
+        data.mask_mobile(rows)
+        self.assertEqual(rows[0]["dutyName"], "가상 1.[번호 가림]")
+        self.assertEqual((rows[0]["wgs84Lat"], rows[0]["wgs84Lon"]), ("37.0101234567", "127.0101234567"))
+        self.assertEqual(data.leftover_mobile(rows), 0)
+
+    def _flaky_replace(self, fail_at, fail_restore=False):
+        real = os.replace; n = [0]
+        def rep(a, b):
+            n[0] += 1
+            if n[0] == fail_at or (fail_restore and a.endswith(".restore.tmp")):
+                raise OSError("가상 교체 실패")
+            return real(a, b)
+        return rep
+
+    def test_v07_bundle_second_replace_fails_restores(self):   # 피트 P3: 두 번째 파일 교체 실패 → 첫 파일도 원래대로
+        tmp, snap = self._env()
+        fake = lambda path, label: self.rows(3) if "Egyt" in path else self.rows(290)
+        code, st = self._run(tmp, fake, replace=self._flaky_replace(2))
+        self.assertEqual(code, 1); self.assertEqual(st["상태"], "실패"); self.assertIn("원래대로", st["이유"])
+        for n in snap:
+            self.assertEqual(open(os.path.join(tmp, n), encoding="utf-8").read(), snap[n])
+        self.assertFalse([f for f in os.listdir(tmp) if f.endswith(".tmp")])
+
+    def test_v07_status_write_fails_restores_data(self):      # 상태 파일 교체 실패(세 번째) → 자료 두 파일 원래대로
+        tmp, snap = self._env()
+        fake = lambda path, label: self.rows(3) if "Egyt" in path else self.rows(290)
+        code, st = self._run(tmp, fake, replace=self._flaky_replace(3))
+        self.assertEqual(code, 1)
+        for n in snap:
+            self.assertEqual(open(os.path.join(tmp, n), encoding="utf-8").read(), snap[n])
+
+    def test_v07_restore_failure_reported(self):               # 되돌리기도 실패 → '복구 실패'·사람 확인으로 남김
+        tmp, snap = self._env()
+        fake = lambda path, label: self.rows(3) if "Egyt" in path else self.rows(290)
+        with self.assertRaises(RuntimeError) as e:
+            with patch.object(data.os, "replace", self._flaky_replace(2, fail_restore=True)):
+                data.write_bundle([(os.path.join(tmp, "emergency.json"), {"a": 1}), (os.path.join(tmp, "pharmacy.json"), {"b": 2})])
+        self.assertIn("복구 실패", str(e.exception))
+
+    def test_v07_bundle_success_all_written(self):
+        tmp, snap = self._env()
+        fake = lambda path, label: self.rows(3) if "Egyt" in path else self.rows(290)
+        code, st = self._run(tmp, fake)
+        import json
+        self.assertEqual(code, 0); self.assertEqual(st["pharmacy"]["반영"], "예")
+        self.assertEqual(json.load(open(os.path.join(tmp, "pharmacy.json"), encoding="utf-8"))["건수"], 290)
 
     def test_main_flow(self):
         import json, os, tempfile
