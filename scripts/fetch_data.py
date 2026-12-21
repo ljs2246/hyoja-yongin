@@ -76,6 +76,7 @@ def fetch(path, label):
 #    'tel.010-…'처럼 글자+마침표 뒤의 번호도 가린다. 숫자+마침표 뒤(소수·좌표)는 건드리지 않는다. 긴 줄표·가운뎃점 등 구분 글자도 처리 (v02 2차 손질, 2026-12-19, 클로드검수 v01 Q1).
 # 3) 저장 직전에 더 넓은 탐지식으로 다시 검사해 하나라도 남으면 저장하지 않고 기존 파일을 유지한다.
 import unicodedata
+import hashlib
 _SEP = r"[\s\-.()/\u2010-\u2015\u2212\u00b7\u30fb~_,:]*"
 _MOB = re.compile(r"(?<![0-9])(?<![0-9]\.)(?:(?:\+|00)?82" + _SEP + r"(?:0" + _SEP + r")?|0)1[016789]" + _SEP + r"\d{3,4}" + _SEP + r"\d{4}(?![0-9])")
 _MOB_WIDE = re.compile(r"(?<![0-9])(?<![0-9]\.)(?:\+?82\D{0,4}0?|0)\D{0,3}1[016789](?:\D{0,3}\d){7,8}(?![0-9])")
@@ -86,19 +87,40 @@ PHARMACY_FIELDS = {"dutyName", "dutyAddr", "wgs84Lat", "wgs84Lon", "hpid"} | {f"
 EMERGENCY_FIELDS = {"dutyName", "dutyAddr", "dutyEmcls", "dutyEmclsName", "dutyTel1", "dutyTel3", "hpid", "phpid", "rnum", "wgs84Lat", "wgs84Lon"}
 # _SAFE 칸(번호 검사에서 빠지는 칸)은 값 모양을 따로 검사: 모양이 다르면 저장하지 않음(휴대폰 번호가 숨어 들어오는 길 막기)
 _SAFE_FORMAT = {
-    "hpid": re.compile(r"^[A-Z][0-9A-Z]{0,14}$"), "phpid": re.compile(r"^[A-Z][0-9A-Z]{0,14}$"),
+    "hpid": re.compile(r"^[A-Z][0-9]{7}$"), "phpid": re.compile(r"^[A-Z][0-9]{7}$"),          # [v06 · 피트 v05 F3] 실제 기관 코드 모양(영문 1자+숫자 7자리)만
     "rnum": re.compile(r"^[0-9]{1,6}$"), "postCdn1": re.compile(r"^[0-9]{1,3}$"), "postCdn2": re.compile(r"^[0-9]{1,3}$"),
 }
 _LAT, _LON = (33.0, 39.0), (124.0, 132.0)
+# [v06 2026-12-21 · 피트 v05 F3] 칸마다 모양 검사 — 숫자형 값은 좌표 칸만 글자로 바꿔 검사하고, 다른 칸은 글자가 아니면 거부.
+#  전화 칸은 지역번호·대표번호 모양만(휴대폰 01X는 거부), 운영 시각은 4자리(HHMM, 시 0~25·분 0~59 — 2500은 화면에서 '보류').
+_TEL = re.compile(r"^0(?:2|[3-6][1-5]|70|80)-\d{3,4}-\d{4}$|^1[5-9]\d{2}-\d{4}$")
+_FIELD_FORMAT = {
+    "dutyTel1": _TEL, "dutyTel3": _TEL,
+    "dutyEmcls": re.compile(r"^[A-Z0-9]{1,10}$"), "dutyEmclsName": re.compile(r"^[가-힣A-Za-z0-9() ]{1,40}$"),
+}
+_TIME = re.compile(r"^([0-9]{2})([0-9]{2})$")
+_CTRL = re.compile(r"[\x00-\x1f\x7f]")
 
 def check_values(rows):
-    """값 모양 검사: 글자·숫자가 아닌 값(목록·묶음), 식별값 모양 이상, 좌표 범위 밖이면 RuntimeError. 원래 값은 기록에 쓰지 않음."""
+    """값 모양 검사: 글자가 아닌 값(목록·묶음·숫자형), 식별값·전화·운영 시각 모양 이상, 좌표 범위 밖이면 RuntimeError. 원래 값은 기록에 쓰지 않음."""
     for r in rows:
-        for k, v in r.items():
-            if not isinstance(v, (str, int, float)) or isinstance(v, bool):
-                raise RuntimeError(f"'{k}' 칸에 글자·숫자가 아닌 값이 있어 저장하지 않습니다.")
-            if k in _SAFE_FORMAT and not _SAFE_FORMAT[k].match(str(v)):
+        for k, v in list(r.items()):
+            if k in ("wgs84Lat", "wgs84Lon") and isinstance(v, (int, float)) and not isinstance(v, bool):
+                v = r[k] = repr(float(v))
+            if not isinstance(v, str):
+                raise RuntimeError(f"'{k}' 칸에 글자가 아닌 값이 있어 저장하지 않습니다.")
+            if _CTRL.search(v):
+                raise RuntimeError(f"'{k}' 칸에 보이지 않는 조절 문자가 있어 저장하지 않습니다.")
+            if k in _SAFE_FORMAT and not _SAFE_FORMAT[k].match(v):
                 raise RuntimeError(f"'{k}' 칸의 값 모양이 식별값과 달라 저장하지 않습니다.")
+            if k in _FIELD_FORMAT and not _FIELD_FORMAT[k].match(v):
+                raise RuntimeError(f"'{k}' 칸의 값 모양이 정해진 모양과 달라 저장하지 않습니다.")
+            if k.startswith("dutyTime"):
+                m = _TIME.match(v)
+                if not m or int(m.group(1)) > 25 or int(m.group(2)) > 59:
+                    raise RuntimeError(f"'{k}' 칸이 운영 시각(4자리) 모양이 아니라 저장하지 않습니다.")
+            if k in ("dutyName", "dutyAddr") and len(v) > 200:          # 빈 이름·주소 줄은 drop_blank_rows가 세어 뺌(5% 넘으면 저장 안 함)
+                raise RuntimeError(f"'{k}' 칸이 너무 길어 저장하지 않습니다.")
             if k in ("wgs84Lat", "wgs84Lon"):
                 lo, hi = _LAT if k == "wgs84Lat" else _LON
                 try:
@@ -119,6 +141,14 @@ def dedupe(rows):
         seen.add(key)
         out.append(r)
     return out, len(rows) - len(out)
+
+def code_conflicts(rows):
+    """[v06 · 피트 v05 F2] 이름+주소가 같은데 기관 코드가 다른 줄의 수(같은 곳이 두 코드로 들어온 의심)."""
+    by = {}
+    for r in rows:
+        k = (re.sub(r"\s+", "", r.get("dutyName") or ""), re.sub(r"\s+", "", r.get("dutyAddr") or ""))
+        by.setdefault(k, set()).add(r.get("hpid") or "")
+    return sum(len(v) - 1 for v in by.values() if len(v) > 1)
 
 def write_json_atomic(path, obj):
     """임시 파일에 다 쓴 뒤 한 번에 바꿈 — 중간에 실패해도 기존 파일은 그대로."""
@@ -174,6 +204,7 @@ CONFIRM_RUNS = 2
 MIN_FIRST = {"pharmacy": 200, "emergency": 3}
 MIN_GU_FIRST = {"pharmacy": 30}     # [v05 · 피트 v04 P2] 첫 기준 자료: 약국은 세 구 모두 30곳 이상이어야 함
 MAX_DUP_RATIO = 0.05                # [v05] 같은 기관이 5% 넘게 겹치면 수집 이상으로 보고 저장 안 함
+MISSING_OVERLAP = 0.9               # [v06 · 피트 v05 F1] 이틀 동안 빠진 기관이 90% 이상 같아야 '같은 감소'
 
 def _read_json(path):
     try:
@@ -182,12 +213,27 @@ def _read_json(path):
     except Exception:
         return {}
 
-def _read_prev(path):
-    """(자료, 상태) — 상태: '없음' / '정상' / '손상'(파일은 있는데 못 읽거나 모양이 다름)"""
+def _read_prev(path, allowed=None):
+    """(자료, 상태) — 상태: '없음' / '정상' / '손상'(못 읽음·모양 다름·건수 불일치·빈 목록·값 검사 실패·용인 3개 구 밖 주소)
+    [v06 · 피트 v05 F2] 기준 파일도 새 자료와 같은 기준으로 엄격하게 검사."""
     if not os.path.exists(path):
         return {}, "없음"
     d = _read_json(path)
-    if not isinstance(d, dict) or not isinstance(d.get("목록"), list) or not isinstance(d.get("건수"), int):
+    try:
+        L, n = d["목록"], d["건수"]
+        if not isinstance(L, list) or not L or type(n) is not int or n <= 0 or n != len(L):
+            return {}, "손상"
+        if not all(isinstance(r, dict) for r in L):
+            return {}, "손상"
+        if allowed is not None:            # 예전 받기 프로그램이 남긴 칸(전화·우편번호 등)은 비교에 쓰지 않으므로 허용 칸만 남겨 검사
+            L = keep_fields([dict(r) for r in L], allowed)
+            d = dict(d, 목록=L)
+        check_values([dict(r) for r in L])
+        if any(gu_of(r.get("dutyAddr")) is None or not r.get("hpid") or not (r.get("dutyName") or "").strip() for r in L):
+            return {}, "손상"
+        if len({r["hpid"] for r in L}) != len(L):
+            return {}, "손상"
+    except Exception:
         return {}, "손상"
     return d, "정상"
 
@@ -198,8 +244,27 @@ def drop_blank_rows(rows):
         raise RuntimeError(f"이름·주소 빠진 자료가 {len(bad)}건이라 저장하지 않고 기존 자료를 유지합니다.")
     return [r for r in rows if r not in bad], len(bad)
 
+_GU_RE = re.compile(r"^경기도\s*용인시\s*(처인구|기흥구|수지구)(?=\s|,|\(|$)")
+
+def gu_of(addr):
+    """[v06 · 피트 v05 F2] 주소 맨 앞 '경기도 용인시 ○○구'에서 구를 정확히 하나만 뽑음(본문에 다른 구 이름이 있어도 세지 않음). 없으면 None."""
+    m = _GU_RE.match(addr or "") if isinstance(addr, str) else None
+    return m.group(1) if m else None
+
 def gu_counts(rows):
-    return {gu: sum(1 for r in rows if gu in (r.get("dutyAddr") or "")) for gu in GU}
+    c = {gu: 0 for gu in GU}
+    for r in rows:
+        g = gu_of(r.get("dutyAddr"))
+        if g:
+            c[g] += 1
+    return c
+
+def _fp(items):
+    return hashlib.sha256("\n".join(sorted(items)).encode("utf-8")).hexdigest()[:16]
+
+def _overlap(a, b):
+    a, b = set(a), set(b)
+    return 1.0 if not a and not b else len(a & b) / len(a | b)
 
 def _today():
     return datetime.now(KST).strftime("%Y-%m-%d")
@@ -244,7 +309,13 @@ def check_drop(name, rows, prev_rows, prev_count, pending, today=None):
     g_new = {gu: new_gu.get(gu, 0) for gu in GU}
     def close(a, b):
         return abs(a - b) <= max(1, b * 0.05)
+    # [v06 · 피트 v05 F1] 건수만이 아니라 '내용'도 같아야 함: 기준 자료의 기관 코드 지문이 같고, 빠진 기관이 90% 이상 겹쳐야 연달아로 인정.
+    #  (같은 숫자로 다른 기관 목록이 오거나, 기준 자료가 건수는 같은데 내용이 바뀐 경우는 1번부터 다시)
+    base_fp = _fp(r.get("hpid") or "" for r in prev_rows)
+    missing = sorted({r.get("hpid") for r in prev_rows} - {r.get("hpid") for r in rows})
     same = (bool(p.get("건수")) and close(n, p["건수"]) and p.get("기준건수") == prev_count
+            and p.get("기준지문") == base_fp
+            and _overlap(missing, p.get("빠진 기관") or []) >= MISSING_OVERLAP
             and sorted(p.get("줄어든 구") or []) == sorted(gu_soft)
             and all(close(g_new[gu], (p.get("구별") or {}).get(gu, -999)) for gu in GU))
     if same and p.get("날짜") == today:
@@ -257,7 +328,8 @@ def check_drop(name, rows, prev_rows, prev_count, pending, today=None):
         return None
     where = (" ({} 30% 넘게 줄어듦)".format("·".join(gu_soft))) if gu_soft else ""
     return (f"건수가 {prev_count}건에서 {n}건으로 줄어{where} 수집 오류 의심, 이전 정상 자료를 유지합니다({times}/{CONFIRM_RUNS}번째).",
-            {"건수": n, "횟수": times, "날짜": today, "기준건수": prev_count, "줄어든 구": sorted(gu_soft), "구별": g_new})
+            {"건수": n, "횟수": times, "날짜": today, "기준건수": prev_count, "기준지문": base_fp, "빠진 기관": missing,
+             "줄어든 구": sorted(gu_soft), "구별": g_new})
 
 def main():
     os.makedirs(OUT, exist_ok=True)
@@ -270,13 +342,15 @@ def main():
     pending_old = _read_json(os.path.join(OUT, "status.json")).get("급감대기") or {}
     pending_new = {}
     ok = True
+    ready = {}
     for name, path, label in [
         ("emergency", "ErmctInfoInqireService/getEgytListInfoInqire", "응급의료기관"),
         ("pharmacy", "ErmctInsttInfoInqireService/getParmacyListInfoInqire", "약국"),
     ]:
+        allowed = PHARMACY_FIELDS if name == "pharmacy" else EMERGENCY_FIELDS
         try:
             rows = fetch(path, label)
-            rows = keep_fields(rows, PHARMACY_FIELDS if name == "pharmacy" else EMERGENCY_FIELDS)
+            rows = keep_fields(rows, allowed)
             check_values(rows)
             rows = mask_mobile(rows)
             if not rows:
@@ -284,14 +358,23 @@ def main():
             if leftover_mobile(rows):
                 raise RuntimeError("휴대폰 번호로 보이는 값이 남아 저장하지 않고 기존 자료를 유지합니다.")
             rows, removed = drop_blank_rows(rows)
+            # [v06 · 피트 v05 F2] 주소에서 구를 정확히 하나 뽑지 못한 줄(용인 3개 구 밖·모양 이상)이 있으면 저장하지 않음
+            outside = sum(1 for r in rows if gu_of(r.get("dutyAddr")) is None)
+            if outside:
+                status.setdefault("사람확인필요", []).append(name)
+                raise RuntimeError(f"주소에서 용인시 구를 찾지 못한 줄이 {outside}건 있어 저장하지 않습니다. 사람 확인 필요.")
             n0 = len(rows)
             rows, dup = dedupe(rows)
             if dup > n0 * MAX_DUP_RATIO:
                 raise RuntimeError(f"같은 기관이 {dup}건 겹쳐 수집 이상으로 보고 저장하지 않습니다.")
-            prev_data, prev_state = _read_prev(os.path.join(OUT, name + ".json"))
+            cc = code_conflicts(rows)       # 실제 운영 자료에도 6건(1.4%) 있음 → 기록하고, 5% 넘을 때만 수집 이상으로 봄(화면은 이름·주소가 겹치는 약국을 이미 '보류'로 숨김)
+            if cc > len(rows) * MAX_DUP_RATIO:
+                status.setdefault("사람확인필요", []).append(name)
+                raise RuntimeError(f"이름·주소가 같은데 기관 코드가 다른 줄이 {cc}건으로 많아 저장하지 않습니다. 사람 확인 필요.")
+            prev_data, prev_state = _read_prev(os.path.join(OUT, name + ".json"), allowed)
             if prev_state == "손상":
                 status.setdefault("사람확인필요", []).append(name)
-                raise RuntimeError("이전 자료 파일을 읽지 못해(손상) 비교할 수 없어 저장하지 않습니다. 사람 확인 필요.")
+                raise RuntimeError("이전 자료 파일이 손상됐거나 검사를 통과하지 못해 비교할 수 없어 저장하지 않습니다. 사람 확인 필요.")
             prev = int(prev_data.get("건수") or 0)
             held = check_drop(name, rows, prev_data.get("목록") or [], prev, pending_old)
             if held:
@@ -300,16 +383,26 @@ def main():
                 else:
                     status.setdefault("사람확인필요", []).append(name)
                 raise RuntimeError(held[0])
-            write_json_atomic(os.path.join(OUT, name + ".json"), {"확인한 때": now, "건수": len(rows), "목록": rows})
-            status[name] = {"상태": "성공", "건수": len(rows), "구별": gu_counts(rows)}
+            ready[name] = rows
+            status[name] = {"상태": "수집 성공", "건수": len(rows), "구별": gu_counts(rows)}
             if dup:
                 status[name]["겹친 줄"] = dup
+            if cc:
+                status[name]["코드 다른 같은 기관"] = cc
             if removed:
                 status[name]["빼낸 줄"] = {"건수": removed, "이유": "이름 또는 주소 없음"}
         except Exception as e:
             ok = False
-            status[name] = {"상태": "실패", "이유": str(e)[:200]}
+            status[name] = {"상태": "실패", "반영": "아니오", "이유": str(e)[:200]}
             print(label, "실패:", str(e)[:200])
+    # [v06 · 피트 v05 F4] 두 자료가 모두 통과했을 때만 함께 반영(하나라도 실패하면 아무 자료도 바꾸지 않음 → 상태 표시와 실제 게시 파일이 늘 같음)
+    for name, rows in ready.items():
+        if ok:
+            write_json_atomic(os.path.join(OUT, name + ".json"), {"확인한 때": now, "건수": len(rows), "목록": rows})
+            status[name]["상태"], status[name]["반영"] = "성공", "예"
+        else:
+            status[name]["반영"] = "아니오"
+            status[name]["이유"] = "다른 자료가 실패해 함께 반영하지 않음(기존 게시 자료 유지)"
     if pending_new:
         status["급감대기"] = pending_new
     write_json_atomic(os.path.join(OUT, "status.json"), status)

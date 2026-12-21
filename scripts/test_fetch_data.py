@@ -85,7 +85,7 @@ class DropTests(unittest.TestCase):
     GU = ["처인구", "기흥구", "수지구"]
     def rows(self, n, gus=None):
         gus = gus or self.GU
-        return [{"dutyName": f"가상약국{i}", "dutyAddr": f"경기도 용인시 {gus[i % len(gus)]} 가상로 {i}", "hpid": f"T{i}"} for i in range(n)]
+        return [{"dutyName": f"가상약국{i}", "dutyAddr": f"경기도 용인시 {gus[i % len(gus)]} 가상로 {i}", "hpid": f"C{i:07d}"} for i in range(n)]   # [v06] 기관 코드는 실제 모양(영문 1자+숫자 7자리)
 
     def test_blank_rows(self):
         kept, removed = data.drop_blank_rows(self.rows(97) + [{"dutyName": "", "dutyAddr": "x"}] * 3)
@@ -119,8 +119,8 @@ class DropTests(unittest.TestCase):
 
     # [v04 정식판 · 클로드검수 v03 Q2] 구별 감소·같은 날 반복
     def mix(self, a, b, c):
-        return (self.rows(a, ["처인구"]) + [dict(r, hpid="K" + r["hpid"]) for r in self.rows(b, ["기흥구"])]
-                + [dict(r, hpid="S" + r["hpid"]) for r in self.rows(c, ["수지구"])])
+        return (self.rows(a, ["처인구"]) + [dict(r, hpid="K" + r["hpid"][1:]) for r in self.rows(b, ["기흥구"])]
+                + [dict(r, hpid="S" + r["hpid"][1:]) for r in self.rows(c, ["수지구"])])
 
     def test_gu_half_drop_never_auto(self):
         old = self.mix(108, 189, 145)                                    # 운영 자료와 같은 구 비율(442건)
@@ -216,6 +216,91 @@ class DropTests(unittest.TestCase):
             open(path, "w").write('{"건수": "많음", "목록": []}')
             self.assertEqual(data._read_prev(path)[1], "손상")
 
+    # ===== [v06 2026-12-21 · 피트 v05 F1~F4] =====
+    def test_v06_same_counts_other_institutions_reset(self):   # 피트 F1 재현: 같은 숫자지만 다른 기관 목록
+        old = self.tri(100, 100, 100)
+        h = data.check_drop("pharmacy", self.tri(60, 100, 100), old, 300, {}, today="2026-12-20")
+        shifted = [dict(r, hpid="C%07d" % (int(r["hpid"][1:]) + 40)) for r in self.rows(60, ["처인구"])] + old[100:]
+        r = data.check_drop("pharmacy", shifted, old, 300, {"pharmacy": h[1]}, today="2026-12-21")
+        self.assertIsNotNone(r); self.assertEqual(r[1]["횟수"], 1)
+
+    def test_v06_baseline_content_changed_same_total_reset(self):   # 피트 F1 재현: 기준 101/99/100(총 300) → 이어지지 않음
+        old = self.tri(100, 100, 100)
+        h = data.check_drop("pharmacy", self.tri(60, 100, 100), old, 300, {}, today="2026-12-20")
+        old2 = self.tri(101, 99, 100)
+        r = data.check_drop("pharmacy", self.tri(60, 99, 100), old2, 300, {"pharmacy": h[1]}, today="2026-12-21")
+        self.assertIsNotNone(r); self.assertEqual(r[1]["횟수"], 1)
+
+    def test_v06_prev_strict(self):                           # 피트 F2 재현: 건수 300/빈 목록, True/빈 목록, -1/빈 목록 → 손상
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "pharmacy.json")
+            for bad in ({"건수": 300, "목록": []}, {"건수": True, "목록": []}, {"건수": -1, "목록": []},
+                        {"건수": 2, "목록": self.rows(3)}, {"건수": 1, "목록": [dict(self.rows(1)[0], dutyAddr="서울시 강남구 x")]},
+                        {"건수": 2, "목록": self.rows(1) * 2}, {"건수": 1, "목록": [dict(self.rows(1)[0], wgs84Lat="99.1")]},
+                        {"건수": 1, "목록": [dict(self.rows(1)[0], dutyName=" ")]}):
+                json.dump(bad, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+                self.assertEqual(data._read_prev(path, data.PHARMACY_FIELDS)[1], "손상", str(bad)[:60])
+            json.dump({"건수": 3, "목록": self.rows(3)}, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+            self.assertEqual(data._read_prev(path, data.PHARMACY_FIELDS)[1], "정상")
+            json.dump({"건수": 1, "목록": [dict(self.rows(1)[0], dutyTel1="옛 칸 아무 값", dutyEtc="옛 칸")]}, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+            self.assertEqual(data._read_prev(path, data.PHARMACY_FIELDS)[1], "정상")    # 예전 파일의 비교에 안 쓰는 칸은 무시(실제 운영 파일 대응)
+
+    def test_v06_gu_exactly_one(self):                         # 피트 F2 재현: 한 줄에 세 구 이름 → 한 구로만 셈
+        rows = [{"dutyName": f"가상{i}", "dutyAddr": "경기도 용인시 처인구 기흥구로 수지구빌딩 %d" % i, "hpid": "C%07d" % i} for i in range(200)]
+        self.assertEqual(data.gu_counts(rows), {"처인구": 200, "기흥구": 0, "수지구": 0})
+        r = data.check_drop("pharmacy", rows, [], 0, {})
+        self.assertIsNotNone(r); self.assertIsNone(r[1])
+        self.assertIsNone(data.gu_of("용인시 처인구 x")); self.assertIsNone(data.gu_of("경기도 용인시처인구x"))
+        self.assertEqual(data.gu_of("경기도 용인시 수지구 풍덕천로 1"), "수지구")
+
+    def test_v06_field_formats(self):                          # 피트 F3 재현: 숫자형 국제 휴대폰 모양·전화·운영 시각 칸
+        base = dict(self.rows(1)[0])
+        for k, v in (("dutyTime1s", 821012345678), ("dutyTime1s", "01012345678"), ("dutyTime1s", "2560"), ("dutyTime1s", "930"),
+                     ("dutyTel1", "010-1234-5678"), ("dutyTel1", 3133701140), ("dutyTel1", "+82-10-1234-5678"),
+                     ("hpid", "A01012345678"), ("hpid", "A2100019X"), ("rnum", 1), ("dutyName", "가" * 201), ("dutyAddr", "x\x00y")):
+            r = dict(base); r[k] = v
+            with self.assertRaises(RuntimeError, msg=f"{k}={v!r}"):
+                data.check_values([r])
+        ok = dict(base, dutyTime1s="0900", dutyTime1c="2500", dutyTel1="031-337-0114", dutyTel3="1899-1004", wgs84Lat=37.24, wgs84Lon="127.17")
+        data.check_values([ok]); self.assertEqual(ok["wgs84Lat"], "37.24")   # 좌표 숫자형은 글자로 바꿔 검사
+
+    def test_v06_code_conflict(self):                          # 같은 이름·주소에 다른 기관 코드
+        rows = self.rows(10) + [dict(self.rows(1)[0], hpid="C9999999")]
+        self.assertEqual(data.code_conflicts(rows), 1)
+        import json
+        tmp = tempfile.mkdtemp()
+        def fake(path, label):                                 # 100곳 중 10곳이 코드만 다른 같은 기관(10%) → 사람 확인
+            return self.rows(3) if "Egyt" in path else self.rows(300) + [dict(r, hpid="D%07d" % i) for i, r in enumerate(self.rows(30))]
+        with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), patch.object(data, "fetch", fake):
+            with self.assertRaises(SystemExit):
+                data.main()
+        st = json.load(open(os.path.join(tmp, "status.json"), encoding="utf-8"))
+        self.assertIn("pharmacy", st.get("사람확인필요", []))
+
+    def test_v06_all_or_nothing(self):                         # 피트 F4: 한 자료만 성공하면 아무것도 반영하지 않고 상태에 '반영 아니오'
+        import json
+        tmp = tempfile.mkdtemp()
+        json.dump({"건수": 300, "목록": self.rows(300)}, open(os.path.join(tmp, "pharmacy.json"), "w", encoding="utf-8"), ensure_ascii=False)
+        json.dump({"건수": 3, "목록": self.rows(3)}, open(os.path.join(tmp, "emergency.json"), "w", encoding="utf-8"), ensure_ascii=False)
+        before = open(os.path.join(tmp, "emergency.json"), encoding="utf-8").read()
+        def fake(path, label):
+            return self.rows(4) if "Egyt" in path else self.rows(120)          # 응급은 정상(4곳), 약국은 60% 감소(사람 확인)
+        with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), patch.object(data, "fetch", fake):
+            with self.assertRaises(SystemExit) as e:
+                data.main()
+        st = json.load(open(os.path.join(tmp, "status.json"), encoding="utf-8"))
+        self.assertEqual(e.exception.code, 1)
+        self.assertEqual(open(os.path.join(tmp, "emergency.json"), encoding="utf-8").read(), before)
+        self.assertEqual(st["emergency"]["반영"], "아니오"); self.assertEqual(st["pharmacy"]["반영"], "아니오")
+        def fake_out(path, label):
+            return self.rows(3) if "Egyt" in path else self.rows(299) + [{"dutyName": "가상", "dutyAddr": "서울시 강남구 1", "hpid": "C8888888"}]
+        with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), patch.object(data, "fetch", fake_out):
+            with self.assertRaises(SystemExit):
+                data.main()
+        st = json.load(open(os.path.join(tmp, "status.json"), encoding="utf-8"))
+        self.assertIn("pharmacy", st.get("사람확인필요", []))
+
     def test_main_flow(self):
         import json, os, tempfile
         tmp = tempfile.mkdtemp()
@@ -241,7 +326,8 @@ class DropTests(unittest.TestCase):
                 self.assertEqual(ph["건수"], 180)                          # 2번째에 정상 감소로 저장
                 self.assertEqual(st["pharmacy"]["빼낸 줄"]["건수"], 5)      # 뺀 줄 수·이유 기록
                 self.assertNotIn("dutyTel1", ph["목록"][0])
-                self.assertNotIn("010", json.dumps(ph, ensure_ascii=False))
+                self.assertNotIn("010-0000-0000", json.dumps(ph, ensure_ascii=False))   # [v06] 기관 코드(C0000100 등)의 숫자와 헷갈리지 않게 번호 자체로 검사
+                self.assertFalse(data.leftover_mobile(ph["목록"]))
         # 구 통째 0건은 사람 확인 표시
         def fake2(path, label):
             return self.rows(3) if "Egyt" in path else self.rows(170, ["처인구", "기흥구"])
