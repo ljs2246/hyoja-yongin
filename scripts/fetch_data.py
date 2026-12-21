@@ -82,6 +82,57 @@ _MOB_WIDE = re.compile(r"(?<![0-9])(?<![0-9]\.)(?:\+?82\D{0,4}0?|0)\D{0,3}1[0167
 _SAFE = {"wgs84Lat", "wgs84Lon", "hpid", "phpid", "rnum", "postCdn1", "postCdn2"}
 _SPACES = re.compile("[\u00a0\u1680\u2000-\u200b\u202f\u205f\u3000\ufeff]")
 PHARMACY_FIELDS = {"dutyName", "dutyAddr", "wgs84Lat", "wgs84Lon", "hpid"} | {f"dutyTime{d}{x}" for d in range(1, 9) for x in "sc"}
+# [v05 2026-12-21 · 피트 v04 P3] 응급 자료도 허용 칸만 남김(지금 운영 자료의 11칸)
+EMERGENCY_FIELDS = {"dutyName", "dutyAddr", "dutyEmcls", "dutyEmclsName", "dutyTel1", "dutyTel3", "hpid", "phpid", "rnum", "wgs84Lat", "wgs84Lon"}
+# _SAFE 칸(번호 검사에서 빠지는 칸)은 값 모양을 따로 검사: 모양이 다르면 저장하지 않음(휴대폰 번호가 숨어 들어오는 길 막기)
+_SAFE_FORMAT = {
+    "hpid": re.compile(r"^[A-Z][0-9A-Z]{0,14}$"), "phpid": re.compile(r"^[A-Z][0-9A-Z]{0,14}$"),
+    "rnum": re.compile(r"^[0-9]{1,6}$"), "postCdn1": re.compile(r"^[0-9]{1,3}$"), "postCdn2": re.compile(r"^[0-9]{1,3}$"),
+}
+_LAT, _LON = (33.0, 39.0), (124.0, 132.0)
+
+def check_values(rows):
+    """값 모양 검사: 글자·숫자가 아닌 값(목록·묶음), 식별값 모양 이상, 좌표 범위 밖이면 RuntimeError. 원래 값은 기록에 쓰지 않음."""
+    for r in rows:
+        for k, v in r.items():
+            if not isinstance(v, (str, int, float)) or isinstance(v, bool):
+                raise RuntimeError(f"'{k}' 칸에 글자·숫자가 아닌 값이 있어 저장하지 않습니다.")
+            if k in _SAFE_FORMAT and not _SAFE_FORMAT[k].match(str(v)):
+                raise RuntimeError(f"'{k}' 칸의 값 모양이 식별값과 달라 저장하지 않습니다.")
+            if k in ("wgs84Lat", "wgs84Lon"):
+                lo, hi = _LAT if k == "wgs84Lat" else _LON
+                try:
+                    f = float(v)
+                except (TypeError, ValueError):
+                    raise RuntimeError(f"'{k}' 칸이 숫자가 아니라 저장하지 않습니다.")
+                if not (lo <= f <= hi):
+                    raise RuntimeError(f"'{k}' 칸이 우리나라 범위 밖이라 저장하지 않습니다.")
+    return rows
+
+def dedupe(rows):
+    """같은 기관이 두 번 들어오면 한 번만 남김(기관 코드, 없으면 이름+주소). (남은 줄, 뺀 수)"""
+    seen, out = set(), []
+    for r in rows:
+        key = r.get("hpid") or ((r.get("dutyName") or "").strip(), (r.get("dutyAddr") or "").strip())
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(r)
+    return out, len(rows) - len(out)
+
+def write_json_atomic(path, obj):
+    """임시 파일에 다 쓴 뒤 한 번에 바꿈 — 중간에 실패해도 기존 파일은 그대로."""
+    tmp = path + ".tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except Exception:
+        if os.path.exists(tmp):
+            os.remove(tmp)                # 우리가 방금 만든 임시 파일만 치움(기존 자료 파일은 손대지 않음)
+        raise
 
 def _norm(v):
     return _SPACES.sub(" ", unicodedata.normalize("NFKC", v))
@@ -121,6 +172,8 @@ HARD_DROP_RATIO = 0.5
 MAX_BAD_RATIO = 0.05
 CONFIRM_RUNS = 2
 MIN_FIRST = {"pharmacy": 200, "emergency": 3}
+MIN_GU_FIRST = {"pharmacy": 30}     # [v05 · 피트 v04 P2] 첫 기준 자료: 약국은 세 구 모두 30곳 이상이어야 함
+MAX_DUP_RATIO = 0.05                # [v05] 같은 기관이 5% 넘게 겹치면 수집 이상으로 보고 저장 안 함
 
 def _read_json(path):
     try:
@@ -128,6 +181,15 @@ def _read_json(path):
             return json.load(f)
     except Exception:
         return {}
+
+def _read_prev(path):
+    """(자료, 상태) — 상태: '없음' / '정상' / '손상'(파일은 있는데 못 읽거나 모양이 다름)"""
+    if not os.path.exists(path):
+        return {}, "없음"
+    d = _read_json(path)
+    if not isinstance(d, dict) or not isinstance(d.get("목록"), list) or not isinstance(d.get("건수"), int):
+        return {}, "손상"
+    return d, "정상"
 
 def drop_blank_rows(rows):
     """(남은 줄, 뺀 줄 수)를 돌려준다."""
@@ -142,14 +204,27 @@ def gu_counts(rows):
 def _today():
     return datetime.now(KST).strftime("%Y-%m-%d")
 
+def _next_day(a, b):
+    """b가 a의 정확히 다음 날(한국 날짜)인가"""
+    try:
+        return (datetime.strptime(b, "%Y-%m-%d") - datetime.strptime(a, "%Y-%m-%d")).days == 1
+    except Exception:
+        return False
+
 def check_drop(name, rows, prev_rows, prev_count, pending, today=None):
     """저장해도 되면 None, 아니면 (이유, 대기 기록 또는 None)을 돌려준다. 대기 기록이 None이면 사람 확인 필요."""
     today = today or _today()
     n = len(rows)
     if not prev_count:
-        if n >= MIN_FIRST.get(name, 1):
-            return None
-        return (f"비교할 이전 자료가 없고 {n}건뿐이라(최소 {MIN_FIRST.get(name, 1)}건) 저장하지 않습니다. 사람 확인 필요.", None)
+        if n < MIN_FIRST.get(name, 1):
+            return (f"비교할 이전 자료가 없고 {n}건뿐이라(최소 {MIN_FIRST.get(name, 1)}건) 저장하지 않습니다. 사람 확인 필요.", None)
+        need = MIN_GU_FIRST.get(name)
+        if need:
+            g = gu_counts(rows)
+            few = [gu for gu in GU if g.get(gu, 0) < need]
+            if few:
+                return ("비교할 이전 자료가 없는데 {}가 {}곳 미만이라 저장하지 않습니다. 사람 확인 필요.".format("·".join(few), need), None)
+        return None
     old_gu, new_gu = gu_counts(prev_rows), gu_counts(rows)
     gone = [gu for gu in GU if old_gu.get(gu) and not new_gu.get(gu)]
     if gone:
@@ -163,24 +238,32 @@ def check_drop(name, rows, prev_rows, prev_count, pending, today=None):
         return None
     if n < prev_count * HARD_DROP_RATIO:
         return (f"건수가 {prev_count}건에서 {n}건으로 절반 넘게 줄어 이전 정상 자료를 유지합니다. 사람 확인 필요.", None)
+    # [v05 · 피트 v04 P1 · 클로드검수 v04 Q2] '연달아 확인'은 같은 기준 자료·같은 구가 같은 만큼 줄어든 결과가 정확히 다음 날 다시 올 때만 셈.
+    #  다른 구가 줄었거나, 구별 건수가 5% 넘게 다르거나, 날짜가 건너뛰었거나 거꾸로면 1번부터 다시.
     p = pending.get(name) or {}
-    same = p.get("건수") and abs(n - p["건수"]) <= max(1, p["건수"] * 0.05)
+    g_new = {gu: new_gu.get(gu, 0) for gu in GU}
+    def close(a, b):
+        return abs(a - b) <= max(1, b * 0.05)
+    same = (bool(p.get("건수")) and close(n, p["건수"]) and p.get("기준건수") == prev_count
+            and sorted(p.get("줄어든 구") or []) == sorted(gu_soft)
+            and all(close(g_new[gu], (p.get("구별") or {}).get(gu, -999)) for gu in GU))
     if same and p.get("날짜") == today:
         times = p.get("횟수", 1)          # 같은 날 다시 돌린 것은 세지 않음
+    elif same and _next_day(p.get("날짜", ""), today):
+        times = p.get("횟수", 0) + 1
     else:
-        times = (p.get("횟수", 0) + 1) if same else 1
+        times = 1
     if times >= CONFIRM_RUNS:
         return None
     where = (" ({} 30% 넘게 줄어듦)".format("·".join(gu_soft))) if gu_soft else ""
     return (f"건수가 {prev_count}건에서 {n}건으로 줄어{where} 수집 오류 의심, 이전 정상 자료를 유지합니다({times}/{CONFIRM_RUNS}번째).",
-            {"건수": n, "횟수": times, "날짜": today})
+            {"건수": n, "횟수": times, "날짜": today, "기준건수": prev_count, "줄어든 구": sorted(gu_soft), "구별": g_new})
 
 def main():
     os.makedirs(OUT, exist_ok=True)
     if not KEY:
         print("DATA_GO_KR_KEY 가 비어 있습니다.")
-        with open(os.path.join(OUT, "status.json"), "w", encoding="utf-8") as f:
-            json.dump({"상태": "실패", "이유": "인증키(DATA_GO_KR_KEY)를 찾지 못함"}, f, ensure_ascii=False, indent=1)
+        write_json_atomic(os.path.join(OUT, "status.json"), {"상태": "실패", "이유": "인증키(DATA_GO_KR_KEY)를 찾지 못함"})
         sys.exit(1)
     now = datetime.now(KST).strftime("%Y-%m-%d %H:%M")
     status = {"확인한 때": now, "출처": "국립중앙의료원(공공데이터포털)"}
@@ -193,15 +276,22 @@ def main():
     ]:
         try:
             rows = fetch(path, label)
-            if name == "pharmacy":
-                rows = keep_fields(rows, PHARMACY_FIELDS)
+            rows = keep_fields(rows, PHARMACY_FIELDS if name == "pharmacy" else EMERGENCY_FIELDS)
+            check_values(rows)
             rows = mask_mobile(rows)
             if not rows:
                 raise RuntimeError("0건")
             if leftover_mobile(rows):
                 raise RuntimeError("휴대폰 번호로 보이는 값이 남아 저장하지 않고 기존 자료를 유지합니다.")
             rows, removed = drop_blank_rows(rows)
-            prev_data = _read_json(os.path.join(OUT, name + ".json"))
+            n0 = len(rows)
+            rows, dup = dedupe(rows)
+            if dup > n0 * MAX_DUP_RATIO:
+                raise RuntimeError(f"같은 기관이 {dup}건 겹쳐 수집 이상으로 보고 저장하지 않습니다.")
+            prev_data, prev_state = _read_prev(os.path.join(OUT, name + ".json"))
+            if prev_state == "손상":
+                status.setdefault("사람확인필요", []).append(name)
+                raise RuntimeError("이전 자료 파일을 읽지 못해(손상) 비교할 수 없어 저장하지 않습니다. 사람 확인 필요.")
             prev = int(prev_data.get("건수") or 0)
             held = check_drop(name, rows, prev_data.get("목록") or [], prev, pending_old)
             if held:
@@ -210,9 +300,10 @@ def main():
                 else:
                     status.setdefault("사람확인필요", []).append(name)
                 raise RuntimeError(held[0])
-            with open(os.path.join(OUT, name + ".json"), "w", encoding="utf-8") as f:
-                json.dump({"확인한 때": now, "건수": len(rows), "목록": rows}, f, ensure_ascii=False, indent=1)
-            status[name] = {"상태": "성공", "건수": len(rows)}
+            write_json_atomic(os.path.join(OUT, name + ".json"), {"확인한 때": now, "건수": len(rows), "목록": rows})
+            status[name] = {"상태": "성공", "건수": len(rows), "구별": gu_counts(rows)}
+            if dup:
+                status[name]["겹친 줄"] = dup
             if removed:
                 status[name]["빼낸 줄"] = {"건수": removed, "이유": "이름 또는 주소 없음"}
         except Exception as e:
@@ -221,8 +312,7 @@ def main():
             print(label, "실패:", str(e)[:200])
     if pending_new:
         status["급감대기"] = pending_new
-    with open(os.path.join(OUT, "status.json"), "w", encoding="utf-8") as f:
-        json.dump(status, f, ensure_ascii=False, indent=1)
+    write_json_atomic(os.path.join(OUT, "status.json"), status)
     sys.exit(0 if ok else 1)
 
 if __name__ == "__main__":

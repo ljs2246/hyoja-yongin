@@ -1,5 +1,5 @@
 import importlib.util
-import unittest
+import unittest, tempfile, os
 from unittest.mock import patch
 from urllib.error import URLError
 
@@ -112,7 +112,7 @@ class DropTests(unittest.TestCase):
         self.assertIsNone(data.check_drop("pharmacy", self.rows(75), old, 100, {}))    # 25% 감소는 저장
         self.assertIsNone(data.check_drop("pharmacy", self.rows(120), old, 100, {}))   # 늘면 저장
         h1 = data.check_drop("pharmacy", self.rows(60), old, 100, {}, today="2026-12-20")   # 40% 감소 1번째 보류
-        self.assertEqual(h1[1], {"건수": 60, "횟수": 1, "날짜": "2026-12-20"})
+        self.assertEqual({k: h1[1][k] for k in ("건수", "횟수", "날짜")}, {"건수": 60, "횟수": 1, "날짜": "2026-12-20"})
         self.assertIsNone(data.check_drop("pharmacy", self.rows(61), old, 100, {"pharmacy": h1[1]}, today="2026-12-21"))  # 다음 날 2번째 저장
         h2 = data.check_drop("pharmacy", self.rows(45), old, 100, {"pharmacy": {"건수": 45, "횟수": 9}})
         self.assertIsNone(h2[1])                                         # 절반 넘게 줄면 반복돼도 자동 저장 안 함
@@ -147,6 +147,74 @@ class DropTests(unittest.TestCase):
     def test_emergency_zero_gu_ignored(self):                            # 수지구 응급기관은 원래 0곳 → 비교 안 함
         old = self.rows(3, ["처인구", "기흥구"])
         self.assertIsNone(data.check_drop("emergency", self.rows(3, ["처인구", "기흥구"]), old, 3, {}))
+
+    # ===== [v05 2026-12-21 · 피트 v04 P1~P3 · 클로드검수 v04 Q2] =====
+    def tri(self, a, b, c):
+        return self.mix(a, b, c)
+
+    def test_v05_other_gu_does_not_confirm(self):           # 피트 P1 재현: 1일째 처인 감소, 2일째 기흥 감소 → 저장 안 됨
+        old = self.tri(100, 100, 100)
+        h = data.check_drop("pharmacy", self.tri(60, 100, 100), old, 300, {}, today="2026-12-20")
+        self.assertEqual(h[1]["횟수"], 1)
+        r = data.check_drop("pharmacy", self.tri(100, 60, 100), old, 300, {"pharmacy": h[1]}, today="2026-12-21")
+        self.assertIsNotNone(r); self.assertEqual(r[1]["횟수"], 1)
+
+    def test_v05_same_drop_next_day_confirms(self):
+        old = self.tri(100, 100, 100)
+        h = data.check_drop("pharmacy", self.tri(60, 100, 100), old, 300, {}, today="2026-12-20")
+        self.assertIsNone(data.check_drop("pharmacy", self.tri(61, 100, 100), old, 300, {"pharmacy": h[1]}, today="2026-12-21"))
+
+    def test_v05_gap_or_reverse_date_resets(self):
+        old = self.tri(100, 100, 100)
+        h = data.check_drop("pharmacy", self.tri(60, 100, 100), old, 300, {}, today="2026-12-20")
+        for day in ("2026-12-22", "2026-12-27", "2026-12-19"):  # 하루 건너뜀·6일 뒤·거꾸로
+            r = data.check_drop("pharmacy", self.tri(60, 100, 100), old, 300, {"pharmacy": h[1]}, today=day)
+            self.assertIsNotNone(r, day); self.assertEqual(r[1]["횟수"], 1, day)
+
+    def test_v05_baseline_changed_resets(self):              # 기준 자료가 바뀌면 이전 대기는 이어지지 않음
+        old = self.tri(100, 100, 100)
+        h = data.check_drop("pharmacy", self.tri(60, 100, 100), old, 300, {}, today="2026-12-20")
+        old2 = self.tri(100, 100, 110)
+        r = data.check_drop("pharmacy", self.tri(60, 100, 110), old2, 310, {"pharmacy": h[1]}, today="2026-12-21")
+        self.assertIsNotNone(r); self.assertEqual(r[1]["횟수"], 1)
+
+    def test_v05_first_baseline_needs_all_gu(self):          # 피트 P2: 첫 기준 200곳이 한 구에만 몰리면 사람 확인
+        r = data.check_drop("pharmacy", self.rows(200, ["처인구"]), [], 0, {})
+        self.assertIsNotNone(r); self.assertIsNone(r[1]); self.assertIn("기흥구", r[0])
+        self.assertIsNone(data.check_drop("pharmacy", self.tri(80, 80, 80), [], 0, {}))
+
+    def test_v05_dedupe(self):                               # 피트 P2: 같은 기관 반복으로 부풀린 자료
+        rows = self.rows(100)
+        doubled = rows + [dict(r) for r in rows[:50]]
+        out, dup = data.dedupe(doubled)
+        self.assertEqual((len(out), dup), (100, 50))
+
+    def test_v05_safe_fields_checked(self):                  # 피트 P3: 식별값 칸에 휴대폰 번호·묶음·범위 밖 좌표
+        base_row = dict(self.rows(1)[0])
+        for k, v in (("hpid", "01012345678"), ("hpid", "C1234 010-1234-5678"), ("rnum", "010 1234 5678"),
+                     ("wgs84Lat", "010.1234"), ("wgs84Lon", "200"), ("dutyName", {"x": 1}), ("hpid", ["C1"])):
+            r = dict(base_row); r[k] = v
+            with self.assertRaises(RuntimeError, msg=f"{k}={v}"):
+                data.check_values([r])
+        data.check_values([base_row])                          # 정상 줄은 통과
+
+    def test_v05_atomic_write_keeps_old(self):               # 피트 P3: 쓰다 실패해도 기존 파일 그대로
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "pharmacy.json")
+            data.write_json_atomic(path, {"건수": 1, "목록": [{"a": 1}]})
+            before = open(path, encoding="utf-8").read()
+            with self.assertRaises(TypeError):
+                data.write_json_atomic(path, {"건수": 2, "목록": [object()]})
+            self.assertEqual(open(path, encoding="utf-8").read(), before)
+
+    def test_v05_broken_prev_is_flagged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "pharmacy.json")
+            self.assertEqual(data._read_prev(path)[1], "없음")
+            open(path, "w").write("{깨짐")
+            self.assertEqual(data._read_prev(path)[1], "손상")
+            open(path, "w").write('{"건수": "많음", "목록": []}')
+            self.assertEqual(data._read_prev(path)[1], "손상")
 
     def test_main_flow(self):
         import json, os, tempfile
