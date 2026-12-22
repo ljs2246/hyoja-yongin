@@ -1,41 +1,135 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>효자 용인 — 새 단장 중</title>
+<title>이동·교통</title>
+
+<link rel="stylesheet" href="fonts/noto-sans-kr.css">
 <style>
-  :root { color-scheme: light; }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
-         background: #fffaf6; color: #2b2321; font-size: 20px; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
-  main { max-width: 560px; margin: 0 auto; padding: 32px 20px 48px; }
-  h1 { font-size: 1.6em; line-height: 1.3; margin: 0 0 12px; color: #8a1c1c; }
-  p { margin: 0 0 16px; }
-  .call { display: block; text-decoration: none; color: #fff; border-radius: 16px; padding: 18px 20px; margin: 14px 0;
-          font-size: 1.25em; font-weight: 700; min-height: 64px; }
-  .call small { display: block; font-size: 0.7em; font-weight: 400; opacity: .95; }
-  .c119 { background: #c62828; }
-  .c112 { background: #1f4e9c; }
-  .link { display: block; border: 2px solid #8a1c1c; color: #8a1c1c; border-radius: 16px; padding: 16px 20px;
-          margin: 14px 0; text-decoration: none; font-weight: 700; }
-  .link small { display: block; font-weight: 400; color: #4a3f3c; font-size: .8em; }
-  .note { font-size: .85em; color: #5a4f4c; border-top: 1px solid #e8dcd5; padding-top: 16px; margin-top: 28px; }
-  a:focus-visible { outline: 4px solid #f2a33a; outline-offset: 3px; }
+body{margin:0}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer}
+a,button{transition:transform .18s ease, box-shadow .18s ease}
+a:hover{transform:perspective(700px) rotateX(5deg) translateY(-4px)}
+a:active,button:active{transform:perspective(700px) rotateX(-4deg) translateY(5px) scale(.985)}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-6px) rotate(-3deg)}}
+@keyframes glow{0%,100%{filter:drop-shadow(0 6px 5px rgba(120,60,10,.28))}50%{filter:drop-shadow(0 12px 9px rgba(120,60,10,.18))}}
+svg[role=img]{animation:bob 3.2s ease-in-out infinite, glow 3.2s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){svg[role=img]{animation:none}a:hover{transform:none}}
 </style>
-</head>
-<body>
-<main>
-  <h1>효자 용인은 지금 새 단장 중이에요</h1>
-  <p>더 정확한 안내를 위해 잠시 문을 닫았어요. 다시 열면 이 주소에서 알려 드릴게요.</p>
 
-  <a class="call c119" href="tel:119">119 전화하기<small>불이 났거나 몸이 많이 아플 때</small></a>
-  <a class="call c112" href="tel:112">112 전화하기<small>범죄·위험한 일이 생겼을 때</small></a>
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#B8501A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="효자 용인">
+<link rel="stylesheet" href="theme.css"></head>
+<body style="margin:0; background:#FFF6E8" class="hj-subpage"><a class="home-skip" href="#main-content">본문 바로가기</a>
+<div style="width: 100%; max-width: 480px; margin: 0 auto; min-height: 1300px; box-sizing: border-box; background: #FFF6E8; color: #3B2314; font-family: 'Noto Sans KR', system-ui, sans-serif; display: flex; flex-direction: column" class="hj-page">
 
-  <a class="link" href="https://www.e-gen.or.kr/egen/search_pharmacy.do" rel="noopener">지금 문 연 약국 찾기<small>응급의료포털(중앙응급의료센터) 누리집으로 가요. 가기 전에 약국에 전화로 꼭 확인하세요.</small></a>
+<header class="hj-brand"><a href="index.html" aria-label="효자 용인 처음 화면"><img src="assets/hyoja-ruby-coral.png" width="44" height="50" alt="카네이션과 하트가 감싸는 효 로고"><span><strong>효자 <span>용인</span></strong><small>사랑하는 마음, 언제나 곁에.</small></span></a></header><div style="background: #FFE7B5; color: #5A3300; font-size: 17px; line-height: 1.4; padding: 10px 20px; text-align: center" class="hj-notice">용인시청 누리집을 보고 정리한 내용이에요. 용인시가 만든 것이 아니라 개인이 만든 안내예요.</div>
 
-  <p class="note">효자 용인(개인 운영) · 이 화면은 정보를 받지 않아요.</p>
-</main>
+<div style="display: flex; flex-direction: column; gap: 18px; padding: 20px 20px 24px" class="hj-content" role="main" id="main-content">
+
+<a href="index.html" style="min-height: 52px; display: flex; align-items: center; font-size: 20px; font-weight: 700; color: #B8501A" class="hj-back">← 처음 화면으로</a>
+
+<div style="display: flex; align-items: center; gap: 12px"><svg width="56" height="56" viewbox="0 0 80 80" role="img" aria-hidden="true" style="flex:none"><defs><lineargradient id="tTraa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8BC4EE"></stop><stop offset="1" stop-color="#3D86C7"></stop></lineargradient></defs><ellipse cx="40" cy="72" rx="24" ry="5" fill="#8A4B1F" opacity=".22"></ellipse><rect x="10" y="18" width="60" height="42" rx="13" fill="url(#tTraa)"></rect><rect x="17" y="26" width="18" height="14" rx="4" fill="#E9F5FF"></rect><rect x="38" y="26" width="25" height="14" rx="4" fill="#E9F5FF"></rect><circle cx="24" cy="62" r="7" fill="#4A3426"></circle><circle cx="56" cy="62" r="7" fill="#4A3426"></circle><circle cx="24" cy="62" r="3" fill="#ddd"></circle><circle cx="56" cy="62" r="3" fill="#ddd"></circle><rect x="58" y="46" width="7" height="5" rx="2" fill="#FFD66B"></rect><ellipse cx="22" cy="22" rx="9" ry="3" fill="#fff" opacity=".5"></ellipse></svg><h1 style="font-size: 32px; font-weight: 900; letter-spacing: -0.5px; text-shadow: 0 3px 0 #F3C48E" class="hj-heading">이동·교통</h1></div>
+<div style="font-size: 20px; line-height: 1.5; color: #6A4A33">병원 가는 길, 시장 가는 길이 편해지도록 도와 드려요.</div>
+<div data-hj-notice="기준일" style="box-sizing:border-box;max-width:100%;overflow-wrap:anywhere;font-size:17px;line-height:1.6;color:#6A4A33;background:#FFF6E0;border:2px solid #F0D6B5;border-radius:14px;padding:10px 14px;margin:10px 0">전화번호는 <b>2026년 12월 17일</b>에 용인시·각 구청 등 공식 홈페이지와 다시 맞춰 본 번호예요. 운영 시간이나 내용은 바뀔 수 있으니, 가시기 전에 전화로 한 번 더 확인해 주세요.</div>
+<div style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.16), inset 0 3px 0 rgba(255,255,255,.95); padding: 16px; display: flex; flex-direction: column; gap: 10px" class="hj-card">
+<div style="display: flex; align-items: center; gap: 8px"><span style="background: #EADFF5; color: #3A1F57; font-size: 17px; font-weight: 700; padding: 4px 12px; border-radius: 16px">병원 동행</span></div>
+<div style="font-size: 22px; font-weight: 700; line-height: 1.35">병원 갈 때 함께 가 드려요</div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">누구에게</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">용인시에 주소를 둔 70세 이상 노인가구. 비응급 병원 동행 서비스예요. 장기요양 등 돌봄서비스 대상자는 기존 서비스를 먼저 이용해 주세요.</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">무엇을</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">병원 접수·수납·약품 수령 등을 도와 드려요. 단순 이동이나 일상 동행은 제외돼요. 연 6회·총 12시간 한도이며, 차량 이용은 예약 가능 여부를 확인해 주세요. 기본 요금은 2시간 2만 원, 3시간 2만 5천 원, 4시간 3만 원이에요. 왕복 20km 기준으로 거리·시간 초과, 시간 외 이용 등에는 추가 비용이 생길 수 있어요. 예약 전에 총요금·이용 범위·취소 조건을 확인해 주세요.</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">어디서</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">다봄에 전화로 이용 가능 여부·접수 방법을 먼저 확인해 주세요.</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">준비물</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">신청서, 신분증, 병원 진료예약증 등</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 14px">전화</span><div style="display: flex; flex-direction: column; gap: 8px">
+<a data-hj-src="http://www.yongin.go.kr/home/www/www18/www18_02/www18_02_06.jsp" data-hj-checked-prev="2026-10-30" data-hj-checked="2026-12-17" href="tel:07082110390" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">다봄센터 070-8211-0390</a><a href="https://www.dabomdolbom.com/yongin-service" target="_blank" rel="noopener" style="display:flex;align-items:center;min-height:48px;font-size:17px;color:#96344a;text-decoration:underline">다봄 이용 안내 · 12월 18일 조건 대조 ›</a>
+</div></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">확인한 날</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">2026년 12월 18일</span></div>
+</div>
+<div style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.16), inset 0 3px 0 rgba(255,255,255,.95); padding: 16px; display: flex; flex-direction: column; gap: 10px" class="hj-card">
+<div style="display: flex; align-items: center; gap: 8px"><span style="background: #DCEBF7; color: #12344D; font-size: 17px; font-weight: 700; padding: 4px 12px; border-radius: 16px">경전철</span></div>
+<div style="font-size: 22px; font-weight: 700; line-height: 1.35">용인 에버라인</div>
+<div style="font-size: 19px; line-height: 1.6; color: #6A4A33">기흥역(백남준아트센터)에서 전대·에버랜드역까지 가는 경전철이에요. 시청·용인대, 김량장, 용인중앙시장역에도 서요.<br>기존 안내: 첫차 오전 5시 30분, 막차 밤 11시 30분. 최신 역별 시간표는 미확인으로, 이용일의 공식 시간표를 확인해 주세요.<br>평일 낮 6분 간격으로 안내됐으나 현재 시간대별 간격은 미확인입니다.</div>
+<a data-hj-src="https://ever-line.co.kr/" data-hj-checked-prev="2026-10-30" data-hj-checked="2026-12-17" href="tel:0313293500" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">에버라인 031-329-3500</a>
+</div>
+<div style="font-size: 17px; line-height: 1.5; color: #6A4A33; overflow-wrap: anywhere">출처: 용인경전철 여객운송약관(ever-line.co.kr). 확인한 날 2026년 12월 18일.</div>
+<div style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.16), inset 0 3px 0 rgba(255,255,255,.95); padding: 16px; display: flex; flex-direction: column; gap: 10px" class="hj-card">
+<div style="display: flex; align-items: center; gap: 8px"><span style="background: #DCEBF7; color: #12344D; font-size: 17px; font-weight: 700; padding: 4px 12px; border-radius: 16px">복지관 셔틀</span></div>
+<div style="font-size: 22px; font-weight: 700; line-height: 1.35">처인노인복지관 셔틀버스</div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">누구에게</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">처인노인복지관에 다니시는 어르신 (운행 지역은 복지관에 확인)</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">무엇을</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">처인노인복지관 가는 셔틀버스. 운행 요일·시간·정류장은 바뀔 수 있어서 효자 용인에 적지 않았어요. 복지관에 전화로 물어보세요.</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">어디서</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">복지관에 정류장을 물어보세요</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">준비물</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">전화로 물어보세요</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 14px">전화</span><div style="display: flex; flex-direction: column; gap: 8px">
+<a data-hj-src="http://www.yiswc.or.kr/About_YISWC_08.php" data-hj-checked-prev="2026-10-30" data-hj-checked="2026-12-17" href="tel:0313249303" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">복지관 셔틀 문의 031-324-9303</a>
+</div></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">확인한 날</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">전화번호 2026년 12월 17일 · 운행 시간은 복지관에 확인</span></div>
+</div>
+<div style="font-size: 17px; line-height: 1.5; color: #6A4A33">2026년 12월 18일에는 복지관 누리집이 열리지 않아 시간표를 다시 확인하지 못했어요. 그래서 시간표는 내렸어요.</div>
+<div style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.16), inset 0 3px 0 rgba(255,255,255,.95); padding: 16px; display: flex; flex-direction: column; gap: 10px" class="hj-card">
+<div style="display: flex; align-items: center; gap: 8px"><span style="background: #DCEBF7; color: #12344D; font-size: 17px; font-weight: 700; padding: 4px 12px; border-radius: 16px">경전철 요금</span></div>
+<div style="font-size: 22px; font-weight: 700; line-height: 1.35">에버라인 요금과 어르신 무료</div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">누구에게</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">만 65세 이상 경로우대 대상자 등. 장애인·보훈대상자의 무임 자격은 공식 안내를 확인해 주세요.</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">무엇을</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">만 65세 이상 경로우대 대상은 무임 이용할 수 있어요. 일반 어른 교통카드 기본요금은 1,550원이에요. 조조할인은 첫차~오전 6시 30분 선·후불 교통카드 승차 시 기본운임의 20%이며, 다른 교통수단에서 환승해 타는 경우는 제외돼요.<a href="https://www.ever-line.co.kr/page/?M2_IDX=28981" target="_blank" rel="noopener" style="display:flex;align-items:center;min-height:48px;font-size:17px;color:#96344a;text-decoration:underline">에버라인 공식 운임 안내 · 12월 18일 조건 대조 ›</a></span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">어디서</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">역에서 증명서나 우대용 교통카드를 보여 주세요</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">준비물</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">증명서 또는 우대용 교통카드</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 14px">전화</span><div style="display: flex; flex-direction: column; gap: 8px">
+<a data-hj-src="https://ever-line.co.kr/" data-hj-checked-prev="2026-10-30" data-hj-checked="2026-12-17" href="tel:0313293500" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">에버라인 031-329-3500</a>
+</div></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">확인한 날</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">2026년 12월 18일</span></div>
+</div>
+<div style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.16), inset 0 3px 0 rgba(255,255,255,.95); padding: 16px; display: flex; flex-direction: column; gap: 10px" class="hj-card">
+<div style="display: flex; align-items: center; gap: 8px"><span style="background: #EADFF5; color: #3A1F57; font-size: 17px; font-weight: 700; padding: 4px 12px; border-radius: 16px">장애인 이동</span></div>
+<div style="font-size: 22px; font-weight: 700; line-height: 1.35">장애인 특별교통수단 (콜택시)</div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">누구에게</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">중증 보행 장애인, 또는 종합병원급 진단서를 낸 휠체어 이용자</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">무엇을</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">휠체어 차량. 서울·인천·경기 전역, 24시간. 기본 1,700원(10km까지), 초과 거리는 5km마다 100원 추가예요. 고속도로 통행료는 지원하지만 인천대교는 제외돼요.</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">어디서</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">처음 이용하려면 용인시 교통약자 이동지원센터에서 먼저 등록해요</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">준비물</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">이용신청서, 장애인증명서(복지카드 사본), 휠체어 이용자는 진단서</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 14px">전화</span><div style="display: flex; flex-direction: column; gap: 8px">
+<a data-hj-src="https://ggsts.gg.go.kr/" data-hj-checked-prev="2026-10-30" data-hj-checked="2026-12-17" href="tel:16660420" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">특별교통수단 (광역콜센터) 1666-0420</a>
+<a data-hj-src="https://www.yonginnuri.or.kr/" data-hj-checked-prev="2026-10-30" data-hj-checked="2026-12-17" href="tel:0315267755" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">용인 바우처택시 031-526-7755</a>
+</div></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">확인한 날</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">2026년 12월 18일</span></div>
+</div>
+<div style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.16), inset 0 3px 0 rgba(255,255,255,.95); padding: 16px; display: flex; flex-direction: column; gap: 10px" class="hj-card">
+<div style="display: flex; align-items: center; gap: 8px"><span style="background: #EADFF5; color: #3A1F57; font-size: 17px; font-weight: 700; padding: 4px 12px; border-radius: 16px">바우처택시</span></div>
+<div style="font-size: 22px; font-weight: 700; line-height: 1.35">바우처택시 (휠체어를 타지 않는 분)</div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">누구에게</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">휠체어를 쓰지 않는 중증 보행 장애인 등 등록 대상자와 임산부. 임산부는 임신확인서의 임신 확인일부터 출산 후 6개월까지 이용할 수 있어요.</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">무엇을</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">택시 요금 1,700원 (거리 제한 없음). 용인시 안과 이웃 시·군 경계까지 병원 갈 때 쓸 수 있어요. 2026년 10월 12일부터 12월 31일까지는 한 사람이 한 달에 30번, 하루 3번까지만 탈 수 있어요(편도 한 번이 1번). 경기도 예산에 따라 바뀔 수 있어요.</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">어디서</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">먼저 등록하고, 이용 당일 오전 6시~밤 10시에 전화로 예약해요</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">준비물</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">대상별 서류를 확인해 주세요. 임산부는 등록신청서·임신확인서·주민등록등본이 필요해요.</span></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 14px">전화</span><div style="display: flex; flex-direction: column; gap: 8px">
+<a data-hj-src="https://www.yonginnuri.or.kr/" data-hj-checked-prev="2026-10-30" data-hj-checked="2026-12-17" href="tel:0315267755" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">바우처택시 031-526-7755</a>
+</div></div>
+<div style="display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start"><span style="font-size: 17px; font-weight: 700; color: #B8501A; padding-top: 2px">확인한 날</span><span style="font-size: 19px; line-height: 1.55; color: #3B2314; word-break: keep-all">2026년 12월 18일</span></div>
+</div>
+<div style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.16), inset 0 3px 0 rgba(255,255,255,.95); padding: 16px; display: flex; flex-direction: column; gap: 10px" class="hj-card" id="senior-bus-support">
+<div style="display: flex; align-items: center; gap: 8px"><span style="background: #FFEDC9; color: #5B3A00; font-size: 17px; font-weight: 700; padding: 4px 12px; border-radius: 16px">어르신 버스비</span></div>
+<div style="font-size: 22px; font-weight: 700; line-height: 1.35">어르신 버스비, 시행 여부를 먼저 확인해 주세요</div>
+<div style="font-size:19px;line-height:1.65;color:#6A4A33">용인시는 2026년 3월, 70세 이상 시민에게 버스비를 연간 최대 36만 원 지원하는 계획을 입법예고했어요. 이는 당시 계획이며, 확정된 지급 안내는 아니에요.<p style="margin:10px 0 0">2026년 12월 18일 확인한 시의회 의안검색에는 7월 23일 상정된 조례안의 처리 결과가 ‘보류’로 표시돼 있어요. 현재 신청 가능한지, 언제 시작하는지는 대중교통과에 먼저 확인해 주세요.</p></div><a data-hj-src="https://www.yongin.go.kr/user/bbs/BD_selectBbs.do?q_bbsCode=1020&q_bbscttSn=20260327101726830" data-hj-checked-prev="2026-10-30" data-hj-checked="2026-12-17" href="tel:03161933336" style="min-height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 28px; background: linear-gradient(180deg,#D2691E,#A8470F); color: #FFFFFF; box-shadow: 0 5px 0 #7A3510; font-size: 19px; font-weight: 700" class="hj-warm-action">용인시 대중교통과 031-6193-3336</a>
+<p style="margin:0;font-size:17px;line-height:1.65;color:#765A4D">출처: <a href="https://www.yongin.go.kr/user/bbs/BD_selectBbs.do?q_bbsCode=1020&amp;q_bbscttSn=20260327101726830" style="text-decoration:underline">용인시 입법예고 보도자료</a> · <a href="https://council.yongin.go.kr/kr/billview.do?flag=all&amp;page=1&amp;uid=3231" style="text-decoration:underline">시의회 조례안 처리 현황</a><br>자료 확인한 날: 2026년 12월 18일</p></div>
+<div style="font-size: 17px; line-height: 1.5; color: #6A4A33">특별교통수단의 통행료 예외와 바우처택시 임산부 이용 기간·서류는 이동지원센터 공식 안내·공지(2026년 10월 6일 게시)와 2026년 12월 18일 대조했어요. 횟수 제한은 12월 31일까지이고, 그 뒤 기준은 이용 전에 센터에 확인해 주세요.<a href="https://www.yonginnuri.or.kr/EgovPageLink.do?link=main/guide/iomGG_GuideInfo" target="_blank" rel="noopener" style="display:flex;align-items:center;min-height:48px;font-size:17px;color:#96344a;text-decoration:underline">이동지원센터 공식 이용 안내 ›</a></div>
+
+<div style="font-size: 17px; line-height: 1.5; color: #6A4A33">병원 동행 추가 출처: <a href="https://www.yongin.go.kr/home/www/www18/www18_02/www18_02_06.jsp" target="_blank" rel="noopener noreferrer" style="display:inline;padding:11px 0">용인시 공식 대상·제외·요금 안내</a>. 2026년 3월 16일 신청 건부터 연 6회·최대 12시간 기준 적용, 이전 이용실적은 소급 미적용. 12월 18일 원문 대조. 예약·취소 조건과 실제 총요금은 미확인입니다.<br>출처: 용인시청 누리집(yongin.go.kr) · 나머지 항목 확인한 날 2026년 12월 18일. 신청하기 전에 전화로 한 번 더 확인해 주세요. 병원 동행: 노인복지과 031-6193-2466</div>
+
+</div>
+
+<div class="home-nav" data-hjnav="1" role="navigation" aria-label="주요 메뉴">
+<a href="index.html"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/></svg><span>홈</span></a><a href="All.html"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>메뉴</span></a><a href="index.html#family"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.4A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>가족</span></a>
+</div>
+
+</div>
+
+
+<script src="site.js?v=20261030m1"></script>
+<script src="footer.js?v=20261106a"></script>
+<script src="read.js"></script>
+<script src="say.js"></script>
+<script src="sound.js"></script>
 </body>
 </html>
