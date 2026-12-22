@@ -430,3 +430,26 @@ class DropTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CoordV08Tests(unittest.TestCase):
+    """[v08 2026-12-22 · 취합 v04 ④1] 좌표 모양을 화면(okField)·저장 장치와 같게: float()만 통과하는 모양 거부"""
+    def test_bad_coord_shapes_rejected(self):
+        for v in ["37e0", " 37.1 ", "37.5e0", "3_7.5", "37", "37.", ".5", "37.1234567890123456", "+37.5", "037.5"]:
+            with self.assertRaises(RuntimeError, msg=v):
+                data.check_values([{"wgs84Lat": v}])
+        for v in ["127e0", " 127.1", "127", "1_27.5"]:
+            with self.assertRaises(RuntimeError, msg=v):
+                data.check_values([{"wgs84Lon": v}])
+
+    def test_good_coord_and_numeric_pass(self):
+        r = data.check_values([{"wgs84Lat": "37.234567890123456", "wgs84Lon": "127.1"}])
+        self.assertEqual(r[0]["wgs84Lat"], "37.234567890123456")
+        r = data.check_values([{"wgs84Lat": 37.5, "wgs84Lon": 127.25}])
+        self.assertEqual((r[0]["wgs84Lat"], r[0]["wgs84Lon"]), ("37.5", "127.25"))
+
+    def test_main_does_not_save_bad_coord(self):
+        rows = [{"dutyName": "가상약국%d" % i, "dutyAddr": "경기도 용인시 처인구 가상로 %d" % i, "hpid": "C%07d" % i,
+                 "wgs84Lat": "37e0" if i == 0 else "37.2", "wgs84Lon": "127.2"} for i in range(3)]
+        with self.assertRaises(RuntimeError):
+            data.check_values(rows)

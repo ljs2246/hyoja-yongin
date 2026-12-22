@@ -92,6 +92,8 @@ _SAFE_FORMAT = {
     "rnum": re.compile(r"^[0-9]{1,6}$"), "postCdn1": re.compile(r"^[0-9]{1,3}$"), "postCdn2": re.compile(r"^[0-9]{1,3}$"),
 }
 _LAT, _LON = (33.0, 39.0), (124.0, 132.0)
+_COORD_LAT = re.compile(r"^[0-9]{2}\.[0-9]{1,15}$")   # [v08] 화면·저장 장치와 같은 좌표 모양(소수 자리 1~15, 실제 자료 최대 15)
+_COORD_LON = re.compile(r"^[0-9]{3}\.[0-9]{1,15}$")
 # [v06 2026-12-21 · 피트 v05 F3] 칸마다 모양 검사 — 숫자형 값은 좌표 칸만 글자로 바꿔 검사하고, 다른 칸은 글자가 아니면 거부.
 #  전화 칸은 지역번호·대표번호 모양만(휴대폰 01X는 거부), 운영 시각은 4자리(HHMM, 시 0~25·분 0~59 — 2500은 화면에서 '보류').
 _TEL = re.compile(r"^0(?:2|[3-6][1-5]|70|80)-\d{3,4}-\d{4}$|^1[5-9]\d{2}-\d{4}$")
@@ -107,7 +109,7 @@ def check_values(rows):
     for r in rows:
         for k, v in list(r.items()):
             if k in ("wgs84Lat", "wgs84Lon") and isinstance(v, (int, float)) and not isinstance(v, bool):
-                v = r[k] = repr(float(v))
+                v = r[k] = repr(float(v))   # 예: 37.5 → '37.5' (아래 좌표 모양 검사를 그대로 거침)
             if not isinstance(v, str):
                 raise RuntimeError(f"'{k}' 칸에 글자가 아닌 값이 있어 저장하지 않습니다.")
             if _CTRL.search(v):
@@ -124,10 +126,11 @@ def check_values(rows):
                 raise RuntimeError(f"'{k}' 칸이 너무 길어 저장하지 않습니다.")
             if k in ("wgs84Lat", "wgs84Lon"):
                 lo, hi = _LAT if k == "wgs84Lat" else _LON
-                try:
-                    f = float(v)
-                except (TypeError, ValueError):
-                    raise RuntimeError(f"'{k}' 칸이 숫자가 아니라 저장하지 않습니다.")
+                # [v08 2026-12-22 · 취합 v04 ④1] 화면(medical-maps.js okField)·저장 장치와 같은 모양만: 위도 '숫자2.숫자1~15', 경도 '숫자3.숫자1~15'
+                #  ('37e0'·' 37.1 '·'3_7.5'·'37'처럼 float()만 통과하는 모양은 화면이 약국 자료 전체를 거부하므로 여기서 먼저 막음)
+                if not (_COORD_LAT if k == "wgs84Lat" else _COORD_LON).match(v):
+                    raise RuntimeError(f"'{k}' 칸이 좌표 모양(소수)이 아니라 저장하지 않습니다.")
+                f = float(v)
                 if not (lo <= f <= hi):
                     raise RuntimeError(f"'{k}' 칸이 우리나라 범위 밖이라 저장하지 않습니다.")
     return rows
@@ -202,6 +205,11 @@ def write_bundle(items):
                     os.replace(rtmp, path)
             except Exception:
                 bad.append(os.path.basename(path))
+                try:                       # [v08 · 클로드검수 v07 권고] 되돌리기 실패 때 남은 .restore.tmp 정리(원래 파일·복구 실패 기록은 그대로)
+                    if os.path.exists(path + ".restore.tmp"):
+                        os.remove(path + ".restore.tmp")
+                except Exception:
+                    pass
         for tmp, _ in tmps:
             if os.path.exists(tmp):
                 os.remove(tmp)
