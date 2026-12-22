@@ -1,5 +1,5 @@
 import importlib.util
-import unittest, tempfile, os
+import unittest, tempfile, os, json
 from unittest.mock import patch
 from urllib.error import URLError
 
@@ -7,6 +7,26 @@ spec = importlib.util.spec_from_file_location("fetch_data", __file__.replace("te
 data = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(data)
 
+
+
+def _rd(p):   # [v09 · 제미나이 v08 권고] 파일을 열면 늘 닫기(ResourceWarning 없앰)
+    with open(p, encoding="utf-8") as f:
+        return f.read()
+
+
+def _jl(p):
+    with open(p, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _jd(obj, p):
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False)
+
+
+def _wr(p, text):
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(text)
 
 class FetchTests(unittest.TestCase):
     def test_collects_all_pages(self):
@@ -202,18 +222,18 @@ class DropTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "pharmacy.json")
             data.write_json_atomic(path, {"건수": 1, "목록": [{"a": 1}]})
-            before = open(path, encoding="utf-8").read()
+            before = _rd(path)
             with self.assertRaises(TypeError):
                 data.write_json_atomic(path, {"건수": 2, "목록": [object()]})
-            self.assertEqual(open(path, encoding="utf-8").read(), before)
+            self.assertEqual(_rd(path), before)
 
     def test_v05_broken_prev_is_flagged(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "pharmacy.json")
             self.assertEqual(data._read_prev(path)[1], "없음")
-            open(path, "w").write("{깨짐")
+            _wr(path, "{깨짐")
             self.assertEqual(data._read_prev(path)[1], "손상")
-            open(path, "w").write('{"건수": "많음", "목록": []}')
+            _wr(path, '{"건수": "많음", "목록": []}')
             self.assertEqual(data._read_prev(path)[1], "손상")
 
     # ===== [v06 2026-12-21 · 피트 v05 F1~F4] =====
@@ -239,11 +259,11 @@ class DropTests(unittest.TestCase):
                         {"건수": 2, "목록": self.rows(3)}, {"건수": 1, "목록": [dict(self.rows(1)[0], dutyAddr="서울시 강남구 x")]},
                         {"건수": 2, "목록": self.rows(1) * 2}, {"건수": 1, "목록": [dict(self.rows(1)[0], wgs84Lat="99.1")]},
                         {"건수": 1, "목록": [dict(self.rows(1)[0], dutyName=" ")]}):
-                json.dump(bad, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+                _jd(bad, path)
                 self.assertEqual(data._read_prev(path, data.PHARMACY_FIELDS)[1], "손상", str(bad)[:60])
-            json.dump({"건수": 3, "목록": self.rows(3)}, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+            _jd({"건수": 3, "목록": self.rows(3)}, path)
             self.assertEqual(data._read_prev(path, data.PHARMACY_FIELDS)[1], "정상")
-            json.dump({"건수": 1, "목록": [dict(self.rows(1)[0], dutyTel1="옛 칸 아무 값", dutyEtc="옛 칸")]}, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+            _jd({"건수": 1, "목록": [dict(self.rows(1)[0], dutyTel1="옛 칸 아무 값", dutyEtc="옛 칸")]}, path)
             self.assertEqual(data._read_prev(path, data.PHARMACY_FIELDS)[1], "정상")    # 예전 파일의 비교에 안 쓰는 칸은 무시(실제 운영 파일 대응)
 
     def test_v06_gu_exactly_one(self):                         # 피트 F2 재현: 한 줄에 세 구 이름 → 한 구로만 셈
@@ -275,39 +295,39 @@ class DropTests(unittest.TestCase):
         with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), patch.object(data, "fetch", fake):
             with self.assertRaises(SystemExit):
                 data.main()
-        st = json.load(open(os.path.join(tmp, "status.json"), encoding="utf-8"))
+        st = _jl(os.path.join(tmp, "status.json"))
         self.assertIn("pharmacy", st.get("사람확인필요", []))
 
     def test_v06_all_or_nothing(self):                         # 피트 F4: 한 자료만 성공하면 아무것도 반영하지 않고 상태에 '반영 아니오'
         import json
         tmp = tempfile.mkdtemp()
-        json.dump({"건수": 300, "목록": self.rows(300)}, open(os.path.join(tmp, "pharmacy.json"), "w", encoding="utf-8"), ensure_ascii=False)
-        json.dump({"건수": 3, "목록": self.rows(3)}, open(os.path.join(tmp, "emergency.json"), "w", encoding="utf-8"), ensure_ascii=False)
-        before = open(os.path.join(tmp, "emergency.json"), encoding="utf-8").read()
+        _jd({"건수": 300, "목록": self.rows(300)}, os.path.join(tmp, "pharmacy.json"))
+        _jd({"건수": 3, "목록": self.rows(3)}, os.path.join(tmp, "emergency.json"))
+        before = _rd(os.path.join(tmp, "emergency.json"))
         def fake(path, label):
             return self.rows(4) if "Egyt" in path else self.rows(120)          # 응급은 정상(4곳), 약국은 60% 감소(사람 확인)
         with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), patch.object(data, "fetch", fake):
             with self.assertRaises(SystemExit) as e:
                 data.main()
-        st = json.load(open(os.path.join(tmp, "status.json"), encoding="utf-8"))
+        st = _jl(os.path.join(tmp, "status.json"))
         self.assertEqual(e.exception.code, 1)
-        self.assertEqual(open(os.path.join(tmp, "emergency.json"), encoding="utf-8").read(), before)
+        self.assertEqual(_rd(os.path.join(tmp, "emergency.json")), before)
         self.assertEqual(st["emergency"]["반영"], "아니오"); self.assertEqual(st["pharmacy"]["반영"], "아니오")
         def fake_out(path, label):
             return self.rows(3) if "Egyt" in path else self.rows(299) + [{"dutyName": "가상", "dutyAddr": "서울시 강남구 1", "hpid": "C8888888"}]
         with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), patch.object(data, "fetch", fake_out):
             with self.assertRaises(SystemExit):
                 data.main()
-        st = json.load(open(os.path.join(tmp, "status.json"), encoding="utf-8"))
+        st = _jl(os.path.join(tmp, "status.json"))
         self.assertIn("pharmacy", st.get("사람확인필요", []))
 
     # ===== [v07 2026-12-21 · 피트 v06 P1~P3] =====
     def _env(self, prev_ph=300):
         import json
         tmp = tempfile.mkdtemp()
-        json.dump({"확인한 때": "2026-12-01 19:03", "건수": prev_ph, "목록": self.rows(prev_ph)}, open(os.path.join(tmp, "pharmacy.json"), "w", encoding="utf-8"), ensure_ascii=False)
-        json.dump({"건수": 3, "목록": self.rows(3)}, open(os.path.join(tmp, "emergency.json"), "w", encoding="utf-8"), ensure_ascii=False)
-        snap = {n: open(os.path.join(tmp, n), encoding="utf-8").read() for n in ("pharmacy.json", "emergency.json")}
+        _jd({"확인한 때": "2026-12-01 19:03", "건수": prev_ph, "목록": self.rows(prev_ph)}, os.path.join(tmp, "pharmacy.json"))
+        _jd({"건수": 3, "목록": self.rows(3)}, os.path.join(tmp, "emergency.json"))
+        snap = {n: _rd(os.path.join(tmp, n)) for n in ("pharmacy.json", "emergency.json")}
         return tmp, snap
 
     def _run(self, tmp, fake, **extra):
@@ -320,7 +340,7 @@ class DropTests(unittest.TestCase):
             finally:
                 for c in ctx: c.stop()
         import json
-        return e.exception.code, json.load(open(os.path.join(tmp, "status.json"), encoding="utf-8"))
+        return e.exception.code, _jl(os.path.join(tmp, "status.json"))
 
     def test_v07_missing_hpid_fails(self):                     # 피트 P1: 기관 코드 없는 한 줄 → 저장 안 함, 두 파일 그대로
         for bad in ({"hpid": None}, {"hpid": ""}, {"hpid": "  "}, "drop"):
@@ -338,7 +358,7 @@ class DropTests(unittest.TestCase):
             self.assertEqual(code, 1); self.assertEqual(st["pharmacy"]["상태"], "실패")
             self.assertTrue("기관 코드" in st["pharmacy"]["이유"] or "'hpid'" in st["pharmacy"]["이유"], st["pharmacy"]["이유"])
             for n in snap:
-                self.assertEqual(open(os.path.join(tmp, n), encoding="utf-8").read(), snap[n])
+                self.assertEqual(_rd(os.path.join(tmp, n)), snap[n])
 
     def test_v07_mobile_after_dot_detected(self):              # 피트 P2: '가상 1.010-0000-0000'도 번호로 봄(좌표 칸은 따로 검사)
         rows = [{"dutyName": "가상 1.010-0000-0000", "dutyAddr": "경기도 용인시 처인구 1", "hpid": "C0000001", "wgs84Lat": "37.0101234567", "wgs84Lon": "127.0101234567"}]
@@ -363,7 +383,7 @@ class DropTests(unittest.TestCase):
         code, st = self._run(tmp, fake, replace=self._flaky_replace(2))
         self.assertEqual(code, 1); self.assertEqual(st["상태"], "실패"); self.assertIn("원래대로", st["이유"])
         for n in snap:
-            self.assertEqual(open(os.path.join(tmp, n), encoding="utf-8").read(), snap[n])
+            self.assertEqual(_rd(os.path.join(tmp, n)), snap[n])
         self.assertFalse([f for f in os.listdir(tmp) if f.endswith(".tmp")])
 
     def test_v07_status_write_fails_restores_data(self):      # 상태 파일 교체 실패(세 번째) → 자료 두 파일 원래대로
@@ -372,7 +392,7 @@ class DropTests(unittest.TestCase):
         code, st = self._run(tmp, fake, replace=self._flaky_replace(3))
         self.assertEqual(code, 1)
         for n in snap:
-            self.assertEqual(open(os.path.join(tmp, n), encoding="utf-8").read(), snap[n])
+            self.assertEqual(_rd(os.path.join(tmp, n)), snap[n])
 
     def test_v07_restore_failure_reported(self):               # 되돌리기도 실패 → '복구 실패'·사람 확인으로 남김
         tmp, snap = self._env()
@@ -388,13 +408,13 @@ class DropTests(unittest.TestCase):
         code, st = self._run(tmp, fake)
         import json
         self.assertEqual(code, 0); self.assertEqual(st["pharmacy"]["반영"], "예")
-        self.assertEqual(json.load(open(os.path.join(tmp, "pharmacy.json"), encoding="utf-8"))["건수"], 290)
+        self.assertEqual(_jl(os.path.join(tmp, "pharmacy.json"))["건수"], 290)
 
     def test_main_flow(self):
         import json, os, tempfile
         tmp = tempfile.mkdtemp()
-        json.dump({"확인한 때": "2026-12-01 19:03", "건수": 300, "목록": self.rows(300)}, open(os.path.join(tmp, "pharmacy.json"), "w", encoding="utf-8"), ensure_ascii=False)
-        json.dump({"건수": 3, "목록": self.rows(3)}, open(os.path.join(tmp, "emergency.json"), "w", encoding="utf-8"), ensure_ascii=False)
+        _jd({"확인한 때": "2026-12-01 19:03", "건수": 300, "목록": self.rows(300)}, os.path.join(tmp, "pharmacy.json"))
+        _jd({"건수": 3, "목록": self.rows(3)}, os.path.join(tmp, "emergency.json"))
         def fake(path, label):
             if "Egyt" in path:
                 return self.rows(3) + [{"dutyName": "", "dutyAddr": "용인시 처인구"}] * 0
@@ -404,8 +424,8 @@ class DropTests(unittest.TestCase):
                  patch.object(data, "_today", lambda: "2026-12-2%d" % run):          # [v04] 연달아 확인은 날짜가 다른 실행만 셈
                 with self.assertRaises(SystemExit) as e:
                     data.main()
-            ph = json.load(open(os.path.join(tmp, "pharmacy.json"), encoding="utf-8"))
-            st = json.load(open(os.path.join(tmp, "status.json"), encoding="utf-8"))
+            ph = _jl(os.path.join(tmp, "pharmacy.json"))
+            st = _jl(os.path.join(tmp, "status.json"))
             if run == 1:
                 self.assertEqual(e.exception.code, 1)
                 self.assertEqual(ph["건수"], 300)                          # 이전 정상 자료 유지
@@ -423,13 +443,11 @@ class DropTests(unittest.TestCase):
         with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), patch.object(data, "fetch", fake2):
             with self.assertRaises(SystemExit):
                 data.main()
-        st = json.load(open(os.path.join(tmp, "status.json"), encoding="utf-8"))
+        st = _jl(os.path.join(tmp, "status.json"))
         self.assertIn("pharmacy", st.get("사람확인필요", []))
-        self.assertEqual(json.load(open(os.path.join(tmp, "pharmacy.json"), encoding="utf-8"))["건수"], 180)
+        self.assertEqual(_jl(os.path.join(tmp, "pharmacy.json"))["건수"], 180)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class CoordV08Tests(unittest.TestCase):
@@ -453,3 +471,6 @@ class CoordV08Tests(unittest.TestCase):
                  "wgs84Lat": "37e0" if i == 0 else "37.2", "wgs84Lon": "127.2"} for i in range(3)]
         with self.assertRaises(RuntimeError):
             data.check_values(rows)
+
+if __name__ == "__main__":
+    unittest.main()

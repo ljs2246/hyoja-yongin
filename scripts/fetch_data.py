@@ -168,6 +168,11 @@ def write_json_atomic(path, obj):
             os.remove(tmp)                # 우리가 방금 만든 임시 파일만 치움(기존 자료 파일은 손대지 않음)
         raise
 
+
+def _read_bytes(path):
+    with open(path, "rb") as f:
+        return f.read()
+
 def write_bundle(items):
     """[v07 · 피트 v06 P3] 여러 파일(약국·응급·상태)을 한 묶음으로 교체.
     1) 모두 임시 파일에 먼저 쓰고(하나라도 실패하면 아무것도 안 바꿈) 2) 차례로 교체하다 오류가 나면 이미 바꾼 파일을 원래 내용으로 되돌림.
@@ -175,7 +180,7 @@ def write_bundle(items):
     backups, tmps = {}, []
     try:
         for path, obj in items:
-            backups[path] = open(path, "rb").read() if os.path.exists(path) else None
+            backups[path] = _read_bytes(path) if os.path.exists(path) else None   # [v09 · 제미나이 v08 권고] 파일 닫기
             tmp = path + ".bundle.tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(obj, f, ensure_ascii=False, indent=1)
