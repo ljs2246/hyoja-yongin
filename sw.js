@@ -1,11 +1,11 @@
-const V='hyoja-v73-20261222c';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
+const V='hyoja-v74-20261223a';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
 const PREFIX='hyoja-v';
 const MAINT='hyoja-maintenance-20261221';   // [v72 대표 결정 12-22 B] 「새 단장 안내」 판 저장 공간 — 정확히 이 이름만 지움(다른 서비스 저장 공간은 건드리지 않음)
 const CORE=["home.html", "Emergency.html", "All.html", "Centers.html", "Culture.html", "Guide.html", "Info.html", "Health.html", "Jobs.html", "Transit.html", "Welfare.html", "site.js", "theme.css", "events.js", "family.js", "Regions.html", "region-core.js", "region-profiles.js", "region-catalog.js", "region-ui.js", "medical-maps.js", "medical-search.js", "assets/family-final.webp", "assets/hero-father-daughter-temp.webp", "assets/hyoja-ruby-coral.png", "footer.js", "read.js", "say.js", "places.js", "sound.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "data/emergency.json", "fonts/noto-sans-kr.css", "fonts/noto-sans-kr-a.woff"];
 const OPTIONAL=["./", "index.html"];  // 지문 검사 없이 내용 검사만 하고, 실패해도 설치를 막지 않음
 // 필수 파일 지문(SHA-256). 이 판에 들어갈 파일과 한 글자라도 다르면 설치하지 않아요(피트 L3).
 const HASH={
-"home.html": "f7d31520ce2acc99d1868a41e71121c7dc40a97b12725c885412839e9ecc3ddb",
+"home.html": "23128b4fd08edbf75cd7fad91b90494b1766146ace6102b74362c053b33a8284",
 "Emergency.html": "4d54b3ba04291c8518aa89f50155c4b79004c3e7eb925f7f59e001c7a8f70817",
 "All.html": "9b06fe939fc0dc36048b2035acae39cb8f47bac165d74eaa70b37f4669210024",
 "Centers.html": "f32d33860536997dfa9db26ad902fe41186467dfe6147a8647630c44316abc4d",
@@ -14,7 +14,7 @@ const HASH={
 "Info.html": "e112220cf10deeb97b8782c9a707d93161849c0f98a4a87a67a9f077b5630c9d",
 "Health.html": "3bc2e4dfeee12725b2e60cb20360e13d41a655b8e2c0376629db228231db7b6e",
 "Jobs.html": "8cda217623bd6107cac06c068c6891186094b736a1bbd74163be1955028bf753",
-"Transit.html": "11773bec89b68d3f20c8084f81ce92c0d89c20b778389a6cd2ca6a0b9502bd93",
+"Transit.html": "d006bb8ef6498e501e1c8f6ce0fbd7b8050c7095921baa606e11b0bda168a3f9",
 "Welfare.html": "7b293b474504b4fcefca7e67362981d507aff3e1f673c5c45f5ac7bdc72ba80f",
 "site.js": "2656d18c049d3e106b2b48b019a5d286a06f92fbadf0f013ffb5334f2e5c2c8f",
 "theme.css": "a7a7a328023ac66316ab3f07041d9633fc5cb4f908db2873bad9daa6a1aa3aaf",
@@ -30,7 +30,7 @@ const HASH={
 "assets/family-final.webp": "03f5aef5902dbdd246b74a9b178f1726a70194a377a9bdc174352ef6f07a4c6f",
 "assets/hero-father-daughter-temp.webp": "0647fb28ba6bd7a282618dd0863738321c24b4492ee5d2b0d41ddd1b040f85a8",
 "assets/hyoja-ruby-coral.png": "d6e72fe1c1cb53e3cef874a9bb673d98e56c88ab355fb826b199ebaeec62202c",
-"footer.js": "c16229c234542f97e8476f4812da91b9d93519c4ad029cd4661c395129c752a7",
+"footer.js": "710309f39160a2b68f135bdac73425e0c9ea3c4d2b3a04661793247d7507a3d6",
 "read.js": "2fdccd2beff9180f6c8cc85604ed3b0a798205a1aaaea5eabab93d117d04e848",
 "say.js": "c60eddf5946ecd6c573de4ca8863fc88628682ebd261bc4a5ee41773a9918ef4",
 "places.js": "94b38a629d06382be67cf3cb8edba52f00857b7fdf0253b4ac228aafc9593c48",
