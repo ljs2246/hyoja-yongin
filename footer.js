@@ -1,4 +1,4 @@
-window.HJ_BUILD='hyoja-v75-20261223b';
+window.HJ_BUILD='hyoja-v76-20261223c';
 (function(){
   var kids=document.body.children,wrap=null;
   for(var i=0;i<kids.length;i++){if(kids[i].tagName==='DIV'){wrap=kids[i];break;}}
@@ -13,7 +13,7 @@ window.HJ_BUILD='hyoja-v75-20261223b';
   var m=document.createElement('a');m.href='mailto:'+u;m.appendChild(document.createTextNode(u.split('@')[0]+'@'));m.appendChild(document.createElement('wbr'));m.appendChild(document.createTextNode(u.split('@')[1]));m.style.cssText='color:#B8501A;text-decoration:underline;overflow-wrap:normal;word-break:keep-all;display:block;padding:10px 0;min-height:44px';
   c.appendChild(m);
   var fb=document.createElement('a');fb.href='mailto:'+u+'?subject='+encodeURIComponent('효자 용인 의견');fb.textContent='의견 보내기';
-  fb.style.cssText='display:flex;align-items:center;justify-content:center;margin-top:10px;min-height:48px;border-radius:24px;border:2px solid #D9A066;background:#fff;color:#B8501A;font-size:18px;font-weight:700;text-decoration:none';
+  fb.style.cssText='display:flex;align-items:center;justify-content:center;margin-top:10px;min-height:48px;border-radius:24px;border:2px solid #D9A066;background:#fff;color:#B8501A;font-size:18px;font-weight:700;text-decoration:none;box-sizing:border-box;max-width:100%;padding:8px 16px;text-align:center;line-height:1.3;white-space:normal;word-break:keep-all;overflow-wrap:anywhere';/* [v76 공개 뒤 F1] 가장 큰 글씨에서 넘침 방지 */
   f.appendChild(a);f.appendChild(b);f.appendChild(c);f.appendChild(fb);
   var nav=wrap.querySelector('div[data-hjnav],div[style*="repeat(6"]');
   if(nav&&nav.parentNode)nav.parentNode.insertBefore(f,nav);else wrap.appendChild(f);

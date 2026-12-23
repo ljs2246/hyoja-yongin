@@ -136,7 +136,7 @@ svg[role=img]{animation:bob 3.2s ease-in-out infinite, glow 3.2s ease-in-out inf
 </div>
 <div style="background: #FFFFFF; border: 2px solid #F0D6B5; border-radius: 22px; box-shadow: 0 8px 0 #E8C79B, 0 16px 22px rgba(120,70,20,.16), inset 0 3px 0 rgba(255,255,255,.95); padding: 16px; display: flex; flex-direction: column; gap: 10px" class="hj-card">
 <div style="font-size: 22px; font-weight: 700">약국 운영시간 확인</div>
-<div style="font-size: 18px; line-height: 1.5; color: #6A4A33">사시는 구를 눌러 주세요. 실제 영업 여부를 실시간으로 확인한 목록은 아니에요.</div>
+<div data-hj-gu-hint="1" style="font-size: 18px; line-height: 1.5; color: #6A4A33">사시는 구를 눌러 주세요. 실제 영업 여부를 실시간으로 확인한 목록은 아니에요.</div>
 <div data-hj-gubox="1" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
 <button class="gu" data-gu="처인구" style="min-height:52px;border-radius:26px;border:2px solid #D9A066;background:#fff;color:#B8501A;font-size:19px;font-weight:700;font-family:inherit">처인구</button>
 <button class="gu" data-gu="기흥구" style="min-height:52px;border-radius:26px;border:2px solid #D9A066;background:#fff;color:#B8501A;font-size:19px;font-weight:700;font-family:inherit">기흥구</button>
@@ -200,7 +200,7 @@ function phHold(d){var when=String((d&&d['확인한 때'])||''),m=/^(\d{4})-(\d{
  var fut=m&&(m[1]+'-'+m[2]+'-'+m[3])>new Date(nowMs()+9*3600000).toISOString().slice(0,10);
  if(cur)pendingGu=cur;DATA=null;cur=null;rows=[];shown=0;ls.textContent='';more.style.display='none';
 window.__hjPharmacyHeld=when||'날짜 없음';
-   var wrap=document.getElementById('phList'),guBox=document.querySelector('[data-hj-gubox]');if(guBox&&guBox.style.display!=='none'){guBox.style.display='none';guBox.setAttribute('data-hj-held-hide','1');}
+   var wrap=document.getElementById('phList'),guBox=document.querySelector('[data-hj-gubox]');if(guBox&&guBox.style.display!=='none'){guBox.style.display='none';guBox.setAttribute('data-hj-held-hide','1');}var guHint=document.querySelector('[data-hj-gu-hint]');if(guHint)guHint.style.display='none';/* [v76 공개 뒤 F4] 구 단추가 숨으면 「구를 눌러 주세요」 안내도 숨김 */
    st.setAttribute('role','note');st.setAttribute('data-hj-ph-held','1');
    st.textContent=clockBad()?clockText():'지금 가진 약국 자료가 '+(fut?'날짜가 맞지 않는':(m?(+m[2])+'월 '+(+m[3])+'일':'날짜를 알 수 없는'))+' 자료라서 목록을 잠시 멈췄어요. 문 연 약국은 응급의료포털에서 확인해 주세요. 응급상황에는 119로 연락해 주세요.';if(wrap&&!wrap.querySelector('[data-hj-eg]')){var eg=document.createElement('a');eg.setAttribute('data-hj-eg','1');eg.href='https://www.e-gen.or.kr/egen/search_pharmacy.do';eg.target='_blank';eg.rel='noopener';eg.textContent='응급의료포털에서 문 연 약국 찾기 ›';eg.style.cssText='display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:26px;border:2px solid #D9A066;background:#fff;color:#B8501A;font-size:19px;font-weight:700;text-decoration:none;padding:8px 12px;text-align:center';wrap.appendChild(eg);}
 
@@ -216,7 +216,7 @@ function phResume(){if(DATA||resuming)return false;resuming=true;
   var d=(window.hjMedicalMaps&&window.hjMedicalMaps.cleanData)?(window.hjMedicalMaps.cleanData(d0,'pharmacy')||null):null;
   if(!d||phHeld(d0)){if(clockBad())st.textContent=clockText();return;}
   RAW=d;DATA=d;DUP=null;phDate(d);st.removeAttribute('data-hj-ph-held');st.removeAttribute('role');st.textContent='';window.__hjPharmacyHeld=null;
-  var g=document.querySelector('[data-hj-gubox][data-hj-held-hide]');if(g){g.style.display='';g.removeAttribute('data-hj-held-hide');}
+  var g=document.querySelector('[data-hj-gubox][data-hj-held-hide]');if(g){g.style.display='';g.removeAttribute('data-hj-held-hide');}var gh=document.querySelector('[data-hj-gu-hint]');if(gh)gh.style.display='';
   var e=document.querySelector('#phList [data-hj-eg]');if(e){var w=e.parentNode&&e.parentNode.parentNode===ls?e.parentNode:e;w.remove();}
   phEnable();
  }).catch(function(){resuming=false;});
