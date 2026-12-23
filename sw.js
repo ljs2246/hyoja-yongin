@@ -5,7 +5,7 @@ const CORE=["home.html", "Emergency.html", "All.html", "Centers.html", "Culture.
 const OPTIONAL=["./", "index.html"];  // 지문 검사 없이 내용 검사만 하고, 실패해도 설치를 막지 않음
 // 필수 파일 지문(SHA-256). 이 판에 들어갈 파일과 한 글자라도 다르면 설치하지 않아요(피트 L3).
 const HASH={
-"home.html": "4c6b9c16c85fec740de8544da2af1464026724567fb30affaba9d9eea2f6a57e",
+"home.html": "8a31177b72e08c44313fc05828a90a87cbffaa78d1822074037816f6351c44c7",
 "Emergency.html": "c9d12cd0c14b489cd053c06004140f806c96fd038f765680e2d064ed1717ce93",
 "All.html": "9b06fe939fc0dc36048b2035acae39cb8f47bac165d74eaa70b37f4669210024",
 "Centers.html": "f32d33860536997dfa9db26ad902fe41186467dfe6147a8647630c44316abc4d",
