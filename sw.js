@@ -1,26 +1,26 @@
-const V='hyoja-v75-20261223b';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
+const V='hyoja-v75s-20261224a';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
 const PREFIX='hyoja-v';
 const MAINT='hyoja-maintenance-20261221';   // [v72 대표 결정 12-22 B] 「새 단장 안내」 판 저장 공간 — 정확히 이 이름만 지움(다른 서비스 저장 공간은 건드리지 않음)
 const CORE=["home.html", "Emergency.html", "All.html", "Centers.html", "Culture.html", "Guide.html", "Info.html", "Health.html", "Jobs.html", "Transit.html", "Welfare.html", "site.js", "theme.css", "events.js", "family.js", "Regions.html", "region-core.js", "region-profiles.js", "region-catalog.js", "region-ui.js", "medical-maps.js", "medical-search.js", "assets/family-final.webp", "assets/hero-father-daughter-temp.webp", "assets/hyoja-ruby-coral.png", "footer.js", "read.js", "say.js", "places.js", "sound.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "data/emergency.json", "fonts/noto-sans-kr.css", "fonts/noto-sans-kr-a.woff"];
 const OPTIONAL=["./", "index.html"];  // 지문 검사 없이 내용 검사만 하고, 실패해도 설치를 막지 않음
 // 필수 파일 지문(SHA-256). 이 판에 들어갈 파일과 한 글자라도 다르면 설치하지 않아요(피트 L3).
 const HASH={
-"home.html": "4c6b9c16c85fec740de8544da2af1464026724567fb30affaba9d9eea2f6a57e",
-"Emergency.html": "4d54b3ba04291c8518aa89f50155c4b79004c3e7eb925f7f59e001c7a8f70817",
-"All.html": "9b06fe939fc0dc36048b2035acae39cb8f47bac165d74eaa70b37f4669210024",
-"Centers.html": "f32d33860536997dfa9db26ad902fe41186467dfe6147a8647630c44316abc4d",
-"Culture.html": "2a6d0d8c9e30f9cab08c6547d5b2bc4d1b4338e6f7eb6f550708139c62fcdc4c",
-"Guide.html": "bd919f9fb6d27b1a7e5794cf770fe3d3f16b6f82d97dd3730ef8224a039c9bba",
-"Info.html": "e112220cf10deeb97b8782c9a707d93161849c0f98a4a87a67a9f077b5630c9d",
-"Health.html": "3bc2e4dfeee12725b2e60cb20360e13d41a655b8e2c0376629db228231db7b6e",
-"Jobs.html": "8cda217623bd6107cac06c068c6891186094b736a1bbd74163be1955028bf753",
-"Transit.html": "d006bb8ef6498e501e1c8f6ce0fbd7b8050c7095921baa606e11b0bda168a3f9",
-"Welfare.html": "7b293b474504b4fcefca7e67362981d507aff3e1f673c5c45f5ac7bdc72ba80f",
+"home.html": "7ad45a783c4645a7b42b09db6308f2026ca34dc05927fba1619364431254b8b0",
+"Emergency.html": "8c43e8724e09c4520234b4312dbdf094b06f490300947c6e2135b2abb235e23e",
+"All.html": "44ed457432a3c4ffacf4c71364c4134c726c90ca56040a76e406e1b9d3a01df7",
+"Centers.html": "a2a0d9ad4a46fc5622a452d2ba0ddb3f4d4f372ef61a3a8fbf2b4aba90f66634",
+"Culture.html": "258f8e413e5d0cbedf8ddc673ceb393c1c7d5c37bc846ce5bfd23fbf429489f7",
+"Guide.html": "8cc875e795e24a0e339e7f7bdc55c05d5f449eb2d7fadd681b9e017e6755cf19",
+"Info.html": "a24669b5b43e9d9e294f010d0023f40544f320bcc46b8bb80da105e71a2e4523",
+"Health.html": "90517db573215b4e174e7d3bffe59b8dccaec2cceb9e33104c35fdc13ad1f27d",
+"Jobs.html": "dd5d6e520015f8822f93dd86f4b6f46c8dcd76006ee06eb0e66bda65e4a4aa4e",
+"Transit.html": "208c1aa33b0699fbb47287de0c903e70fbe6767386b0d63c1214a2562cea779f",
+"Welfare.html": "8a24a8e7403d30b9446004909eb4a8df2a6efd142bf1ee6563a76acd15569eb4",
 "site.js": "2656d18c049d3e106b2b48b019a5d286a06f92fbadf0f013ffb5334f2e5c2c8f",
 "theme.css": "a7a7a328023ac66316ab3f07041d9633fc5cb4f908db2873bad9daa6a1aa3aaf",
 "events.js": "ea1cf416dc9c3a2196b53164ed1fc17d78dd6c7fba1253faa19094faf9e571b0",
 "family.js": "3e18cd81a5b7cbf2dc23b28a639529458e68279199ed35475863830f4f6e44a8",
-"Regions.html": "2e916576eb9dcb776681dc8624c2a86da0d0929b66ecbedb6d647367b4077dfa",
+"Regions.html": "e637b1e6f636d727fa4735d339a6f8a2aa776657ee9ec2ccbd3cee0638ccf106",
 "region-core.js": "992dd173aa14086b997ba0f014d8a123e2efbcab524730e11cdf146368b6eece",
 "region-profiles.js": "32a244c5f199d7ffcd28abfb7ac7c815f94f39932539b9a7929cf32544f151ae",
 "region-catalog.js": "43a723dee26d72f78166dda5a05c9ec94d564f239b818c506258dfdd30ed0321",
@@ -30,7 +30,7 @@ const HASH={
 "assets/family-final.webp": "03f5aef5902dbdd246b74a9b178f1726a70194a377a9bdc174352ef6f07a4c6f",
 "assets/hero-father-daughter-temp.webp": "0647fb28ba6bd7a282618dd0863738321c24b4492ee5d2b0d41ddd1b040f85a8",
 "assets/hyoja-ruby-coral.png": "d6e72fe1c1cb53e3cef874a9bb673d98e56c88ab355fb826b199ebaeec62202c",
-"footer.js": "b177de620bb7b5be17349625109c34a262a99e7b06d4c065c0fc3cce903a2276",
+"footer.js": "cd2575114a16ab811ce290d8e9d19f27db0dfee72b7771e66a8b9f757811e5fd",
 "read.js": "2fdccd2beff9180f6c8cc85604ed3b0a798205a1aaaea5eabab93d117d04e848",
 "say.js": "c60eddf5946ecd6c573de4ca8863fc88628682ebd261bc4a5ee41773a9918ef4",
 "places.js": "94b38a629d06382be67cf3cb8edba52f00857b7fdf0253b4ac228aafc9593c48",

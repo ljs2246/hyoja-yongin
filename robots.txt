@@ -1,0 +1,9 @@
+# 효자 용인 — 검색 로봇 안내
+User-agent: *
+Allow: /
+Disallow: /docs/
+Disallow: /design_pack/
+Disallow: /scripts/
+Disallow: /data/
+
+Sitemap: https://hyoja-yongin.com/sitemap.xml
