@@ -17,27 +17,29 @@
     return 'pc';
   }
 
+  /* 기기별 안내(v1-2, HJ-014 피트 P3 — Apple·Google 한국어 공식 안내 표현 기준, 삼성·카카오 메뉴 이름은 실기기 확인 전) */
   var STEPS = {
     inapp: ['지금은 카카오톡 같은 앱 안에서 열려 있어 바로 설치가 안 돼요.',
-      '① 화면 오른쪽 위(또는 아래)의 점 세 개 ⋮ 를 누르세요.',
-      '② 「다른 브라우저로 열기」를 누르세요.',
+      '① 화면 위나 아래의 점 세 개 ⋮ (또는 공유 단추)를 누르세요.',
+      '② 「다른 브라우저로 열기」를 누르세요. 없으면 「주소 복사」를 누른 뒤 크롬·삼성 인터넷·사파리에 붙여 넣으세요.',
       '③ 새로 열린 화면에서 이 단추를 다시 눌러 주세요.'],
     ios: ['아이폰은 사파리에서 이렇게 해 주세요.',
-      '① 화면 아래 가운데의 공유 단추(네모에 위쪽 화살표)를 누르세요.',
-      '② 아래로 내려 「홈 화면에 추가」를 누르세요.',
-      '③ 오른쪽 위 「추가」를 누르면 효자 아이콘이 생겨요.'],
-    samsung: ['삼성 인터넷에서는 이렇게 해 주세요.',
-      '① 화면 아래 오른쪽의 줄 세 개 ≡ 단추를 누르세요.',
-      '② 「현재 페이지 추가」를 누르세요.',
+      '① 화면의 공유 단추(네모에 위쪽 화살표)를 누르세요. 안 보이면 주소창 옆 「…」(페이지 메뉴)를 먼저 누르세요.',
+      '② 「홈 화면에 추가」를 누르세요. 안 보이면 목록 맨 아래 「동작 편집」에서 추가할 수 있어요.',
+      '③ 「웹 앱으로 열기」가 보이면 켜 두고, 「추가」를 누르면 효자 아이콘이 생겨요.'],
+    samsung: ['삼성 인터넷에서는 이렇게 해 주세요(휴대폰마다 이름이 조금 다를 수 있어요).',
+      '① 화면 아래의 줄 세 개 ≡ 단추를 누르세요.',
+      '② 「현재 페이지 추가」(또는 「페이지 추가」)를 누르세요.',
       '③ 「홈 화면」을 고르면 효자 아이콘이 생겨요.'],
     android: ['크롬에서는 이렇게 해 주세요.',
       '① 화면 오른쪽 위의 점 세 개 ⋮ 를 누르세요.',
-      '② 「홈 화면에 추가」 또는 「앱 설치」를 누르세요.',
-      '③ 「설치」(또는 「추가」)를 누르면 효자 아이콘이 생겨요.'],
+      '② 「설치 및 바로가기 만들기」를 누르세요. 예전 크롬은 「앱 설치」 또는 「홈 화면에 추가」로 보여요.',
+      '③ 「설치」를 누르면 효자 아이콘이 생겨요.'],
     pc: ['컴퓨터에서는 휴대폰으로 이 주소를 열어 설치해 주세요.',
       '주소: hyoja-yongin.com',
-      '가족에게 보내 드리려면 첫 화면 아래 「가족에게 보내기」를 이용하세요.']
+      '가족에게 알려 드리려면 첫 화면 아래 「가족에게 보내기」를 이용하세요.']
   };
+  var CHOICES = [['ios', '아이폰'], ['samsung', '갤럭시 · 삼성 인터넷'], ['android', '갤럭시 · 크롬'], ['inapp', '카카오톡 안에서 열었어요']];
 
   function standalone(win) {
     try {
@@ -45,7 +47,7 @@
     } catch (e) { return false; }
   }
 
-  var api = { kind: kind, STEPS: STEPS, standalone: standalone };
+  var api = { kind: kind, STEPS: STEPS, CHOICES: CHOICES, standalone: standalone };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
   root.HJInstall = api;
 
@@ -67,22 +69,27 @@
       var p = document.createElement('p'); p.textContent = '설치했어요. 휴대폰 첫 화면의 효자 아이콘을 누르면 바로 열려요.';
       box.appendChild(p);
       btn.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      box.focus();
     });
+    var busy = false;
     btn.addEventListener('click', function () {
+      if (busy) return;                     // 두 번 눌러도 설치 창은 한 번만(HJ-014 P1)
       if (deferred) {
-        var d = deferred; deferred = null;
+        var d = deferred; deferred = null; busy = true;
+        var done = function (accepted) { busy = false; if (!accepted) show(); };
         try {
-          d.prompt();
-          if (d.userChoice && d.userChoice.then) {
-            d.userChoice.then(function (c) { if (!c || c.outcome !== 'accepted') show(); }, show);
-          }
-        } catch (e) { show(); }
+          var p = d.prompt();                 // 설치 창 띄우기 실패(약속 거절 포함)·취소면 따라 하기 안내를 보여 줌
+          var choice = d.userChoice;
+          Promise.resolve(p).then(function () { return choice; })
+            .then(function (c) { done(!!c && c.outcome === 'accepted'); }, function () { done(false); });
+        } catch (e) { done(false); }
         return;
       }
       show();
     });
-    function show() {
-      var k = kind(root.navigator.userAgent);
+    function show(forced) {
+      var k = forced || kind(root.navigator.userAgent);
       box.textContent = '';
       STEPS[k].forEach(function (line, i) {
         var p = document.createElement('p');
@@ -90,8 +97,21 @@
         if (i === 0) p.style.fontWeight = '800';
         box.appendChild(p);
       });
+      var other = document.createElement('p');
+      other.textContent = '다른 휴대폰 안내 보기:';
+      other.style.marginTop = '10px';
+      box.appendChild(other);
+      CHOICES.forEach(function (c) {             // 휴대폰을 잘못 알아본 경우 직접 고르기(HJ-014 P3)
+        if (c[0] === k) return;
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'hj-install-close'; b.textContent = c[1];
+        b.style.margin = '0 8px 8px 0';
+        b.addEventListener('click', function () { show(c[0]); });
+        box.appendChild(b);
+      });
       var close = document.createElement('button');
       close.type = 'button'; close.className = 'hj-install-close'; close.textContent = '안내 닫기';
+      close.style.display = 'block'; close.style.marginTop = '6px';
       close.addEventListener('click', function () { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); });
       box.appendChild(close);
       box.hidden = false;

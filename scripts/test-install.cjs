@@ -13,3 +13,4 @@ assert.equal(i.standalone({matchMedia:()=>({matches:true}),navigator:{}}),true);
 assert.equal(i.standalone({matchMedia:()=>({matches:false}),navigator:{standalone:true}}),true);
 assert.equal(i.standalone({matchMedia:()=>{throw 0},navigator:{}}),false);
 console.log('설치 단추 안내 고르기 시험 통과');
+assert.equal(i.CHOICES.length,4);
