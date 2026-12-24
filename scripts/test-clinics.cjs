@@ -82,4 +82,10 @@ assert.equal(c.validData(D([ok],{'출처':'가'.repeat(200)})),true);
 // v6 P2-3 휴대폰 모양: 전각 숫자·특수 공백·다른 숫자 문자도 거부(수집기와 같게), 일반 전화는 통과
 ['가상 ０１０-１２３４-５６７８','가상 010\u3000 1234 5678','가상 ０10１２３４５６７８','가상 +82 10-1234-5678'].forEach(n=>assert.equal(c.validData(D([Object.assign({},ok,{dutyName:n})])),false,n));
 assert.equal(c.validData(D([Object.assign({},ok,{dutyName:'가상의원 031-333-4444'})])),true);
-console.log('병·의원 화면 규칙 시험 v6 통과');
+// v7 P2-4 근본: 공백은 파이썬 isspace 29글자, 글자 수는 코드 포인트
+assert.equal(c.validData(D([Object.assign({},ok,{dutyName:'가상 부속\u0085의원'})])),false);          // 피트 재현 사례
+assert.equal(c.validData(D([Object.assign({},ok,{dutyName:'가상\ufeff의원'})])),true);                 // BOM은 파이썬 공백 아님
+assert.equal(c.validData(D([Object.assign({},ok,{dutyName:'😀'.repeat(200)})])),true);                 // 200글자(코드 포인트)
+assert.equal(c.validData(D([Object.assign({},ok,{dutyName:'😀'.repeat(201)})])),false);
+assert.equal(c.validData(D([ok],{'출처':'\u0085'})),false);                                          // 공백뿐인 출처
+console.log('병·의원 화면 규칙 시험 v7 통과');

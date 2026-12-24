@@ -1,5 +1,5 @@
 name: 시험 - 병의원 자료 받기 프로그램
-# [시험 전용 v3 2026-12-24 · HJ-013 v02 피트 P4: 0/1/2 밖 종료는 실패] [v2 · 클로드] test/clinic-probe-20261224 갈래에서만 실행. main·운영 사이트·약국 자동 갱신과 무관.
+# [시험 전용 v4 2026-12-24 · 수집 전 화면 규칙·대조 시험도 통과해야 받음] [v3 · HJ-013 v02 피트 P4: 0/1/2 밖 종료는 실패] [v2 · 클로드] test/clinic-probe-20261224 갈래에서만 실행. main·운영 사이트·약국 자동 갱신과 무관.
 # 가상 자료 시험을 먼저 통과해야 실제 공공 자료를 받음. (HJ-013 피트 P6)
 #  - 받기 종료 번호 0: 자료·상태 두 파일 저장 / 1: 자료 파일이 바뀌지 않았을 때만 상태 파일 저장 / 2(복구 실패): 아무것도 올리지 않고 실패로 끝냄
 #  - 두 시험 실행(이 파일·test-clinic-probe.yml)은 같은 동시성 묶음 clinic-api 로 한 번에 하나만(호출 몰림 방지)
@@ -23,6 +23,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: 가상 자료 시험
         run: python3 -m unittest scripts/test_fetch_clinics.py scripts/test_fetch_data.py
+      - name: 수집기·화면 같은 판정 대조(무작위 가상 3000건, 차이 있으면 멈춤) [v4]
+        run: |
+          node scripts/test-clinics.cjs
+          python3 scripts/cross_check_clinics.py 3000 1
       - name: 병의원 자료 받기
         id: get
         env:

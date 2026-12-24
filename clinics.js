@@ -1,4 +1,4 @@
-/* 동네 병·의원 찾기 (시험 갈래 v6 — v6 = HJ-013 v05 피트 P2-3: 휴대폰 모양 검사를 수집기와 같게(전각 숫자·특수 공백) / v5 = HJ-013 v04 피트 P2-1(허용 종류를 hasOwnProperty로 정확히)·P2-2(출처 200자 제한 수집기와 같게)
+/* 동네 병·의원 찾기 (시험 갈래 v7 — v7 = 피트 v06 P2-4 근본 보완: 공백·글자 수 규칙을 수집기와 한 기준으로, 무작위 대조 시험 0건 차이 / v6 = HJ-013 v05 피트 P2-3: 휴대폰 모양 검사를 수집기와 같게(전각 숫자·특수 공백) / v5 = HJ-013 v04 피트 P2-1(허용 종류를 hasOwnProperty로 정확히)·P2-2(출처 200자 제한 수집기와 같게)
    (이전 표기: 시험 갈래 v4, 2026-12-24, 작성: 클로드)
    - v4 = HJ-013 v03 피트 재검수 P1·P2 반영: 절전 뒤 경과 시간이 멈출 수 있어 화면 복귀·시계 어긋남 때 서버 시각을 다시 받고,
      받기 전·실패 때는 전화·진료시간을 숨김(119 안내는 그대로). 숨길 때 화면 읽기 이름표에서도 번호 제거.
@@ -33,7 +33,12 @@
   var HOLD_DAYS = 30;
   var PAGE = 20;
   var TEL = /^0(?:2|[3-6][1-5]|70|80)-\d{3,4}-\d{4}$|^1[5-9]\d{2}-\d{4}$/;
-  var GU_RE = /^경기도\s*용인시\s*(처인구|기흥구|수지구)(?=\s|,|\(|$)/;
+  /* [v7 근본 보완] 수집기(파이썬)와 글자 규칙을 한 곳에서 같게: 공백 = 파이썬 str.isspace() 29글자 그대로, 글자 수 = 코드 포인트(이모지 1글자) */
+  var WS = '[\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]';
+  function pyLen(v) { return Array.from(v).length; }
+  function pyStrip(v) { return v.replace(new RegExp('^' + WS + '+|' + WS + '+$', 'g'), ''); }
+  function noWs(v) { return v.replace(new RegExp(WS + '+', 'g'), ''); }
+  var GU_RE = new RegExp('^경기도' + WS + '*용인시' + WS + '*(처인구|기흥구|수지구)(?=' + WS + '|,|\\(|$)');
   var HPID = /^[A-Z][0-9]{7}$/;
   var CTRL = /[\x00-\x1f\x7f]/;
   /* [v6 P2-3] 수집기 fetch_data._MOB_WIDE·_norm과 같은 규칙: NFKC로 전각 숫자 등을 바꾸고 특수 공백을 띄어쓰기로, 숫자는 유니코드 숫자 전체 */
@@ -42,7 +47,7 @@
   function norm(v) { return (v.normalize ? v.normalize('NFKC') : v).replace(SP, ' '); }
   var TIME = /^dutyTime[1-8][sc]$/;
   var ROWKEYS = /^(hpid|dutyName|dutyAddr|dutyDivNam|dutyTel1|wgs84Lat|wgs84Lon|dutyTime[1-8][sc]|보류)$/;
-  var HOLD_NAME = /부속\s*(의원|치과)|\[번호 가림\]/;
+  var HOLD_NAME = new RegExp('부속' + WS + '*(의원|치과)|\\[번호 가림\\]');
 
   function isPublic(k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(PUBLIC, k); }   // [v5 P2-1] 'constructor' 같은 이름이 통과하지 않게
   function guOf(addr) { var m = GU_RE.exec(addr || ''); return m ? m[1] : null; }
@@ -107,7 +112,7 @@
       if (!ROWKEYS.test(k) || typeof v !== 'string' || CTRL.test(v)) return false;
       if (k !== 'wgs84Lat' && k !== 'wgs84Lon' && MOB.test(norm(v))) return false;
     }
-    if (!HPID.test(r.hpid || '') || !r.dutyName || r.dutyName.length > 200 || !guOf(r.dutyAddr) || r.dutyAddr.length > 200) return false;
+    if (!HPID.test(r.hpid || '') || !r.dutyName || pyLen(r.dutyName) > 200 || !guOf(r.dutyAddr) || pyLen(r.dutyAddr) > 200) return false;
     if ('dutyTel1' in r && !TEL.test(r.dutyTel1)) return false;
     if (!isPublic(r.dutyDivNam) || HOLD_NAME.test(r.dutyName) || HOLD_NAME.test(r.dutyAddr) || '보류' in r) return false;   // [v4 P2] 공개용 파일에는 공개 대상만(수집기 public_ok와 같은 규칙)
     if (('wgs84Lat' in r) !== ('wgs84Lon' in r)) return false;
@@ -128,7 +133,7 @@
     if (!d || typeof d !== 'object' || Array.isArray(d)) return false;
     var top = Object.keys(d).sort().join('|');
     if (top !== ['건수', '목록', '자료 받은 때', '출처'].sort().join('|')) return false;
-    if (!parseWhen(d['자료 받은 때']) || typeof d['출처'] !== 'string' || !d['출처'].trim() || d['출처'].length > 200) return false;
+    if (!parseWhen(d['자료 받은 때']) || typeof d['출처'] !== 'string' || !pyStrip(d['출처']) || pyLen(d['출처']) > 200) return false;
     var L = d['목록'];
     if (!Array.isArray(L) || L.length === 0 || d['건수'] !== L.length) return false;
     var seen = {};
@@ -146,7 +151,7 @@
     var seen = {}, dup = {};
     list.forEach(function (r) {
       if (!r || typeof r.dutyName !== 'string' || typeof r.dutyAddr !== 'string') return;
-      var k = r.dutyName.replace(/\s+/g, '') + '|' + r.dutyAddr.replace(/\s+/g, '');
+      var k = noWs(r.dutyName) + '|' + noWs(r.dutyAddr);
       if (seen[k] && seen[k] !== r.hpid) dup[k] = 1; else seen[k] = r.hpid;
     });
     return dup;
@@ -161,7 +166,7 @@
     return list.filter(function (r) {
       if (!r || typeof r.dutyName !== 'string' || typeof r.dutyAddr !== 'string') return false;
       if ('보류' in r || !isPublic(r.dutyDivNam) || HOLD_NAME.test(r.dutyName) || HOLD_NAME.test(r.dutyAddr)) return false;
-      if (dup[r.dutyName.replace(/\s+/g, '') + '|' + r.dutyAddr.replace(/\s+/g, '')]) return false;
+      if (dup[noWs(r.dutyName) + '|' + noWs(r.dutyAddr)]) return false;
       var g = guOf(r.dutyAddr);
       if (!g || (opt.gu && g !== opt.gu)) return false;
       if (kind && !kind.test(r.dutyDivNam)) return false;
