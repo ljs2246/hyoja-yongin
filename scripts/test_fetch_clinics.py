@@ -115,7 +115,7 @@ class DeptTests(unittest.TestCase):
 class RunTests(unittest.TestCase):
     def run_main(self, call, depts, out):
         with patch.object(fd, "KEY", "가상키"), patch.object(fd, "call", side_effect=call), \
-             patch.object(fd, "call_page", side_effect=info_for(depts)):
+             patch.object(fd, "call_page", side_effect=info_for(depts)), patch.object(fd.time, "sleep"):
             return fc.main(out)
 
     def test_first_run_saves(self):

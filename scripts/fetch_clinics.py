@@ -196,6 +196,7 @@ def build(now):
     # 진료과목
     dept_rows = {}
     for code in DEPT_CODES:
+        fd.time.sleep(0.3)          # [v1-3] 호출 간격(240번 넘게 부르므로 한꺼번에 몰리지 않게)
         got, _ = fetch_gu({"QD": code})
         dept_rows[code] = [g.get("hpid") for g in got if isinstance(g.get("hpid"), str)]
     table, unsure = map_departments(dept_rows, info_names)
