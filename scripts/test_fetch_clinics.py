@@ -1,4 +1,5 @@
-# 병·의원 받기 프로그램 시험 (가상 자료만 사용, 2026-12-24, 작성: 클로드)
+# 병·의원 받기 프로그램 시험 v2 (가상 자료만 사용, 2026-12-24, 작성: 클로드) — HJ-013 피트 P1~P6 재현 사례 포함
+# (v1 시험은 scripts/폐기후보_v1_test_fetch_clinics.py 로 이름만 바꿔 보존)
 import importlib.util, json, os, tempfile, unittest
 from unittest.mock import patch
 
@@ -22,150 +23,152 @@ def row(i, gu="처인구", **kw):
     return r
 
 
-def world(n_per_gu=300, extra=None, depts=None):
-    """가상 공공데이터: 구별 줄과 과목 코드별 줄을 돌려주는 call 대역."""
+def world(n_per_gu=300, extra=None):
     base = {gu: [row(g * 10000 + i, gu) for i in range(n_per_gu)] for g, gu in enumerate(GU)}
-    if extra:
-        for gu, rows in extra.items():
-            base[gu] = base[gu] + rows
-    depts = depts or {}
+    for gu, rows in (extra or {}).items():
+        base[gu] = base[gu] + rows
+    calls = []
     def call(path, params):
+        calls.append(params)
         gu = params["Q1"].replace("용인시", "").strip()
         if params["Q1"] != f"용인시{gu}":
-            return []                       # 실제처럼 붙여 쓴 형식에서만 결과
-        if "QD" in params:
-            ids = set(depts.get(params["QD"], []))
-            return [r for r in base[gu] if r["hpid"] in ids]
+            return []
         return [dict(r) for r in base[gu]]
+    call.calls = calls
     return call
 
 
-NAMES = {"D001": "내과", "D002": "소아청소년과", "D012": "안과"}
-
-
-def info_for(depts):
-    codes_of = {}
-    for c, ids in depts.items():
-        for h in ids:
-            codes_of.setdefault(h, []).append(NAMES[c])
-    return lambda op, params, rows: ([{"dgidIdName": ",".join(codes_of.get(params["HPID"], []))}], 1)
-
-
-class CleanTests(unittest.TestCase):
-    def test_free_text_and_extra_fields_dropped(self):
-        rows, log = fc.clean_rows([row(1)])
-        self.assertNotIn("dutyEtc", rows[0]); self.assertNotIn("dutyInf", rows[0]); self.assertNotIn("postCdn1", rows[0])
-        self.assertEqual(log["뺀 줄"], {})
-
-    def test_bad_phone_held_not_row(self):
-        rows, log = fc.clean_rows([row(1, dutyTel1="010-1234-5678"), row(2, dutyTel1="없음")])  # 휴대폰·글자는 고치지 않고 숨김
-        self.assertEqual(len(rows), 2)
-        self.assertTrue(all("dutyTel1" not in r for r in rows))
-        self.assertEqual(log["보류 칸"]["대표전화"], 2)
-
-    def test_phone_shapes_fixed(self):
-        cases = {"0313334444": "031-333-4444", "03133334444": "031-3333-4444", "031)333-4444": "031-333-4444",
-                 "031--333-4444": "031-333-4444", "031-333-4444~6": "031-333-4444", "0507-1234-5678": "0507-1234-5678",
-                 "15881234": "1588-1234", "0212345678": "02-1234-5678", "0313-3333-4444": None, "0101234567": None, "01012345678": None}
-        for raw, want in cases.items():
+class PhoneTests(unittest.TestCase):          # P1
+    def test_only_single_number_separators(self):
+        ok = {"0313334444": "031-333-4444", "03133334444": "031-3333-4444", "031)333-4444": "031-333-4444",
+              "(031)333-4444": "031-333-4444", "031--333-4444": "031-333-4444", "031 333 4444": "031-333-4444",
+              "15881234": "1588-1234", "0212345678": "02-1234-5678"}
+        hold = ["031-333-4444~6", "031-333-4444, 031-333-4445", "FAX 031-333-4444", "031-333-4444(팩스)",
+                "031-333-4444/5", "0507-1234-5678", "050712345678", "010-1234-5678", "01012345678",
+                "０３１-３３３-４４４４", "031-333-444４", "0313-3333-4444", "((031))333-4444", "031-ABC-4444"]
+        for raw, want in ok.items():
             with self.subTest(raw=raw):
                 self.assertEqual(fc.normalize_tel(raw), want)
-        rows, log = fc.clean_rows([row(1, dutyTel1="0313334444"), row(2, dutyTel1="010-1234-5678")])
-        self.assertEqual(rows[0]["dutyTel1"], "031-333-4444"); self.assertNotIn("dutyTel1", rows[1])
-        self.assertEqual(log["고친 칸"]["대표전화 모양"], 1); self.assertEqual(log["보류 칸"]["대표전화"], 1)
+        for raw in hold:
+            with self.subTest(raw=raw):
+                self.assertIsNone(fc.normalize_tel(raw))
 
-    def test_bad_time_drops_only_that_day(self):
-        rows, log = fc.clean_rows([row(1, dutyTime2s="2600", dutyTime2c="1800")])
+    def test_clean_holds_bad_phones(self):
+        rows, log = fc.clean_rows([row(1, dutyTel1="0313334444"), row(2, dutyTel1="0507-1234-5678"), row(3, dutyTel1="팩스 031-333-4444")])
+        self.assertEqual(rows[0]["dutyTel1"], "031-333-4444")
+        self.assertNotIn("dutyTel1", rows[1]); self.assertNotIn("dutyTel1", rows[2])
+        self.assertEqual(log["보류 칸"]["대표전화"], 2); self.assertEqual(log["고친 칸"]["대표전화 구분 기호"], 1)
+
+    def test_baseline_with_050_is_damaged(self):   # 기준 파일도 같은 규칙
+        with tempfile.TemporaryDirectory() as t:
+            p = os.path.join(t, "clinics.json")
+            r = {k: v for k, v in row(1).items() if k in fc.CLINIC_FIELDS}; r["dutyTel1"] = "0507-1234-5678"
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump({"자료 받은 때": "2026-12-24 10:00", "건수": 1, "목록": [r]}, f, ensure_ascii=False)
+            self.assertEqual(fc.read_prev(p)[1], "손상")
+
+
+class TimeTests(unittest.TestCase):           # P2
+    def test_day_ok(self):
+        self.assertTrue(fc.day_ok("0900", "1800"))
+        for s, c in [("2500", "0900"), ("0900", "2400"), ("1800", "0900"), ("0900", "0900"), ("0960", "1800"), ("09:00", "18:00"), (None, "1800")]:
+            with self.subTest(s=s, c=c):
+                self.assertFalse(fc.day_ok(s, c))
+
+    def test_bad_day_removed_and_counted(self):
+        rows, log = fc.clean_rows([row(1, dutyTime2s="2500", dutyTime2c="0900"), row(2, dutyTime3s="0900")])
         self.assertNotIn("dutyTime2s", rows[0]); self.assertIn("dutyTime1s", rows[0])
-        self.assertEqual(log["보류 칸"]["진료시간(하루)"], 1)
-
-    def test_bad_coord_removed(self):
-        rows, log = fc.clean_rows([row(1, wgs84Lat="99.0")])
-        self.assertNotIn("wgs84Lat", rows[0]); self.assertNotIn("wgs84Lon", rows[0])
-
-    def test_rows_dropped(self):
-        rows, log = fc.clean_rows([row(1, hpid="X"), row(2, dutyName=""), row(3, dutyAddr="서울특별시 중구 가상로"), row(4, dutyName=5)])
-        self.assertEqual(rows, [])
-        self.assertEqual(sum(log["뺀 줄"].values()), 4)
-
-    def test_mobile_in_name_masked(self):
-        rows, _ = fc.clean_rows([row(1, dutyName="가상의원 010-1234-5678")])
-        rows = fd.mask_mobile(rows)
-        self.assertIn("[번호 가림]", rows[0]["dutyName"]); self.assertEqual(fd.leftover_mobile(rows), 0)
+        self.assertNotIn("dutyTime3s", rows[1])
+        self.assertEqual(log["보류 칸"]["진료시간(줄)"], 2)
 
 
-class DeptTests(unittest.TestCase):
-    def test_mapping_by_intersection(self):
-        depts = {"D001": ["A1", "A2", "A3"], "D002": ["A2", "A4"], "D012": ["A5"]}
-        names = {"A1": ["내과"], "A2": ["내과", "소아청소년과"], "A3": ["내과", "안과"], "A4": ["소아청소년과"], "A5": ["안과", "내과"]}
-        table, unsure = fc.map_departments(depts, lambda h: names[h])
-        self.assertEqual(table, {"D001": "내과", "D002": "소아청소년과", "D012": "안과"})
-        self.assertEqual(unsure, [])
+class PublicTests(unittest.TestCase):         # P5
+    def test_marks(self):
+        rows, _ = fc.clean_rows([row(1), row(2, dutyDivNam="조산원"), row(3, dutyDivNam="기타(구급차)"),
+                                 row(4, dutyName="가상(주)부속의원"), row(5, dutyName="같은의원", dutyAddr="경기도 용인시 처인구 같은로 1"),
+                                 row(6, dutyName="같은 의원", dutyAddr="경기도 용인시 처인구 같은로 1")])
+        cnt = fc.mark_public(rows)
+        self.assertNotIn("보류", rows[0])
+        self.assertTrue(all("보류" in r for r in rows[1:]))
+        self.assertEqual(cnt["종류가 공개 대상 아님"], 2); self.assertEqual(cnt["이름·주소가 같은 다른 기관 코드"], 2)
+        self.assertEqual(cnt["회사·기관 부속 의원(일반 이용 근거 미확인)"], 1)
 
-    def test_ambiguous_code_left_out(self):
-        depts = {"D001": ["A1"], "D002": ["A1"]}
-        table, unsure = fc.map_departments(depts, lambda h: ["내과", "소아청소년과"])
-        self.assertEqual(table, {}); self.assertEqual(unsure, ["D001", "D002"])
 
-    def test_empty_codes_ignored(self):
-        table, unsure = fc.map_departments({"D001": ["A1"], "D019": []}, lambda h: ["내과"])
-        self.assertEqual(table, {"D001": "내과"}); self.assertEqual(unsure, [])
+class FinalCheckTests(unittest.TestCase):     # P3
+    def good(self, i=1):
+        return {k: v for k, v in row(i).items() if k in fc.CLINIC_FIELDS}
+
+    def test_rejects(self):
+        g = self.good()
+        bad = [dict(g, 과목="D001"), dict(g, dutyTel1="0507-1234-5678"), dict(g, dutyTime1s="2500"),
+               dict(g, dutyAddr="서울특별시 중구 1"), dict(g, hpid="X"), {k: v for k, v in g.items() if k != "dutyName"},
+               dict(g, dutyName=5), dict(g, dutyName="가상 010-1234-5678"), {k: v for k, v in g.items() if k != "wgs84Lon"}]
+        for r in bad:
+            with self.subTest(r=r):
+                with self.assertRaises(RuntimeError):
+                    fc.final_check([r])
+        with self.assertRaises(RuntimeError):
+            fc.final_check([g, dict(g)])      # 같은 기관 코드 겹침
+        fc.final_check([g, dict(self.good(2), 보류="종류가 공개 대상 아님")])
 
 
 class RunTests(unittest.TestCase):
-    def run_main(self, call, depts, out):
-        with patch.object(fd, "KEY", "가상키"), patch.object(fd, "call", side_effect=call), \
-             patch.object(fd, "call_page", side_effect=info_for(depts)), patch.object(fd.time, "sleep"):
+    def run_main(self, call, out):
+        with patch.object(fd, "KEY", "가상키"), patch.object(fd, "call", side_effect=call):
             return fc.main(out)
 
-    def test_first_run_saves(self):
-        depts = {"D001": ["A0000001", "A0010001"], "D002": ["A0000002"], "D012": ["A0020003"]}
+    def test_first_run_saves_without_departments(self):
+        call = world(extra={"처인구": [row(99001, dutyName="가상(주)부속의원")]})
         with tempfile.TemporaryDirectory() as t:
-            self.assertEqual(self.run_main(world(depts=depts), depts, t), 0)
-            d = json.loads(rd(os.path.join(t, "clinics.json")))
-            s = json.loads(rd(os.path.join(t, "clinics_status.json")))
-            self.assertEqual(d["건수"], 900); self.assertEqual(s["반영"], "예")
-            self.assertEqual(d["과목표"], NAMES)
-            one = next(r for r in d["목록"] if r["hpid"] == "A0000001")
-            self.assertEqual(one["과목"], ["D001"])
-            self.assertFalse(any("dutyEtc" in r for r in d["목록"]))
+            self.assertEqual(self.run_main(call, t), 0)
+            d = json.loads(rd(os.path.join(t, "clinics.json"))); s = json.loads(rd(os.path.join(t, "clinics_status.json")))
+            self.assertEqual(d["건수"], 901); self.assertEqual(s["공개 대상"], 900)
+            self.assertNotIn("과목표", d); self.assertFalse(any("과목" in r or "dutyEtc" in r for r in d["목록"]))
+            self.assertEqual(len(call.calls), 3)            # P4: 과목 조회 없음 → 구마다 1번
+            self.assertEqual(s["기준 파일"], "없음")
+
+    def test_v1_file_is_not_baseline(self):
+        with tempfile.TemporaryDirectory() as t:
+            with open(os.path.join(t, "clinics.json"), "w", encoding="utf-8") as f:
+                json.dump({"확인한 때": "2026-12-24 13:59", "건수": 1, "과목표": {}, "목록": [{"hpid": "A1", "과목": ["D001"]}]}, f)
+            self.assertEqual(self.run_main(world(), t), 0)
+            self.assertEqual(json.loads(rd(os.path.join(t, "clinics_status.json")))["기준 파일"], "v1 형식")
 
     def test_first_run_too_small_held(self):
         with tempfile.TemporaryDirectory() as t:
-            self.assertEqual(self.run_main(world(n_per_gu=100), {}, t), 1)
+            self.assertEqual(self.run_main(world(n_per_gu=100), t), 1)
             self.assertFalse(os.path.exists(os.path.join(t, "clinics.json")))
-            s = json.loads(rd(os.path.join(t, "clinics_status.json")))
-            self.assertEqual(s["반영"], "아니오"); self.assertIn("사람확인필요", s)
+            self.assertIn("사람확인필요", json.loads(rd(os.path.join(t, "clinics_status.json"))))
 
     def test_big_drop_keeps_old_file(self):
         with tempfile.TemporaryDirectory() as t:
-            self.assertEqual(self.run_main(world(), {}, t), 0)
+            self.assertEqual(self.run_main(world(), t), 0)
             before = rd(os.path.join(t, "clinics.json"))
-            self.assertEqual(self.run_main(world(n_per_gu=120), {}, t), 1)
+            self.assertEqual(self.run_main(world(n_per_gu=120), t), 1)
             self.assertEqual(rd(os.path.join(t, "clinics.json")), before)
 
-    def test_many_bad_rows_not_saved(self):
-        bad = {"처인구": [row(900000 + i, "처인구", hpid="BAD") for i in range(80)]}
-        with tempfile.TemporaryDirectory() as t:
-            self.assertEqual(self.run_main(world(extra=bad), {}, t), 1)
-            self.assertFalse(os.path.exists(os.path.join(t, "clinics.json")))
+    def test_many_bad_rows_or_phones_or_times_not_saved(self):
+        for extra in [{"처인구": [row(900000 + i, hpid="BAD") for i in range(80)]},
+                      {"기흥구": [row(800000 + i, "기흥구", dutyTel1="없음") for i in range(200)]},
+                      {"수지구": [row(700000 + i, "수지구", dutyTime1s="2500") for i in range(200)]},
+                      {"수지구": [row(600000 + i, "수지구", dutyDivNam="조산원") for i in range(200)]}]:
+            with self.subTest(extra=list(extra)), tempfile.TemporaryDirectory() as t:
+                self.assertEqual(self.run_main(world(extra=extra), t), 1)
+                self.assertFalse(os.path.exists(os.path.join(t, "clinics.json")))
 
-    def test_many_bad_phones_not_saved(self):
-        bad = {"기흥구": [row(800000 + i, "기흥구", dutyTel1="없음") for i in range(200)]}
+    def test_list_failure_keeps_file(self):
+        def boom(path, params):
+            raise RuntimeError("공공데이터 요청 실패 (URLError)")
         with tempfile.TemporaryDirectory() as t:
-            self.assertEqual(self.run_main(world(extra=bad), {}, t), 1)
+            self.assertEqual(self.run_main(world(), t), 0)
+            before = rd(os.path.join(t, "clinics.json"))
+            self.assertEqual(self.run_main(boom, t), 1)
+            self.assertEqual(rd(os.path.join(t, "clinics.json")), before)
+            self.assertIn("기관 목록 받기 실패", json.loads(rd(os.path.join(t, "clinics_status.json")))["이유"])
 
-    def test_one_dept_failure_keeps_list(self):
-        depts = {"D001": ["A0000001"]}
-        base = world(depts=depts)
-        def call(path, params):
-            if params.get("QD") == "D005":
-                raise RuntimeError("공공데이터 요청 실패 (URLError)")
-            return base(path, params)
-        with tempfile.TemporaryDirectory() as t:
-            self.assertEqual(self.run_main(call, depts, t), 0)
-            s = json.loads(rd(os.path.join(t, "clinics_status.json")))
-            self.assertEqual(s["과목"]["조회 실패 코드"], ["D005"]); self.assertEqual(s["건수"], 900)
+    def test_restore_failure_exit_2(self):           # P6
+        with tempfile.TemporaryDirectory() as t, patch.object(fd, "write_bundle", side_effect=RuntimeError("자료 파일 교체 중 오류가 났고 되돌리기도 실패(복구 실패: clinics.json).")):
+            self.assertEqual(self.run_main(world(), t), 2)
 
     def test_no_key(self):
         with tempfile.TemporaryDirectory() as t, patch.object(fd, "KEY", ""):
@@ -174,7 +177,7 @@ class RunTests(unittest.TestCase):
 
     def test_pharmacy_files_untouched(self):
         with tempfile.TemporaryDirectory() as t:
-            self.run_main(world(), {}, t)
+            self.run_main(world(), t)
             self.assertEqual(sorted(os.listdir(t)), ["clinics.json", "clinics_status.json"])
 
 

@@ -1,6 +1,8 @@
 name: 시험 - 병의원 자료 받기 프로그램
-# [시험 전용 2026-12-24 · 클로드] test/clinic-probe-20261224 갈래에서만 실행. main·운영 사이트·약국 자동 갱신과 무관.
-# 가상 자료 시험(16개)을 먼저 통과해야 실제 공공 자료를 받아 같은 시험 갈래의 data/clinics*.json 에만 저장.
+# [시험 전용 v2 2026-12-24 · 클로드] test/clinic-probe-20261224 갈래에서만 실행. main·운영 사이트·약국 자동 갱신과 무관.
+# 가상 자료 시험을 먼저 통과해야 실제 공공 자료를 받음. (HJ-013 피트 P6)
+#  - 받기 종료 번호 0: 자료·상태 두 파일 저장 / 1: 자료 파일이 바뀌지 않았을 때만 상태 파일 저장 / 2(복구 실패): 아무것도 올리지 않고 실패로 끝냄
+#  - 두 시험 실행(이 파일·test-clinic-probe.yml)은 같은 동시성 묶음 clinic-api 로 한 번에 하나만(호출 몰림 방지)
 on:
   push:
     branches: [ "test/clinic-probe-20261224" ]
@@ -8,26 +10,39 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: test-clinic-fetch
+  group: clinic-api
   cancel-in-progress: false
 env:
-  PYTHONDONTWRITEBYTECODE: "1"   # [v1-1] 시험 실행이 만드는 __pycache__ 때문에 '파일 밖 변경' 검사에 걸린 것으로 추정 — 만들지 않게 함
+  PYTHONDONTWRITEBYTECODE: "1"
 jobs:
   fetch:
     if: github.ref == 'refs/heads/test/clinic-probe-20261224'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: 가상 자료 시험
         run: python3 -m unittest scripts/test_fetch_clinics.py scripts/test_fetch_data.py
       - name: 병의원 자료 받기
+        id: get
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-        run: python3 scripts/fetch_clinics.py || echo "받기 보류(상태 파일만 저장)"
-      - name: 병의원 파일만 저장
+        run: |
+          set +e
+          python3 scripts/fetch_clinics.py
+          rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          if [ "$rc" = "2" ]; then echo "복구 실패 — 아무것도 올리지 않음(사람 확인)"; exit 1; fi
+          exit 0
+      - name: 결과 저장
         run: |
           git config user.name "시험 실행"
           git config user.email "actions@users.noreply.github.com"
-          git add data/clinics.json data/clinics_status.json 2>/dev/null || git add data/clinics_status.json
+          if [ "${{ steps.get.outputs.rc }}" = "0" ]; then
+            git add data/clinics.json data/clinics_status.json
+          else
+            git diff --quiet -- data/clinics.json || { echo "실패인데 자료 파일이 바뀜 — 저장 안 함"; exit 1; }
+            git add data/clinics_status.json
+          fi
           test -z "$(git status --porcelain | grep -v -E '^[AM]  data/clinics(_status)?\.json$')" || { echo "병의원 파일 밖 변경 — 저장 안 함"; exit 1; }
-          git diff --cached --quiet || (git commit -m "시험 결과: 병의원 자료(시험 갈래, 운영 미반영)" && git push)
+          git diff --cached --quiet || (git commit -m "시험 결과: 병의원 자료(시험 갈래, 운영 미반영, 받기 종료 번호 ${{ steps.get.outputs.rc }})" && git push)

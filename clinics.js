@@ -1,7 +1,14 @@
-/* 동네 병·의원 찾기 (시험 갈래 v1, 2026-12-24, 작성: 클로드)
+/* 동네 병·의원 찾기 (시험 갈래 v2, 2026-12-24, 작성: 클로드)
    - 자료: data/clinics.json (국립중앙의료원 전국 병·의원 찾기 서비스, 공공데이터포털)
-   - 규칙(대표 결정 2026-12-24 10:00): 공식 대표번호만 · 확인한 날 표시 · 「가기 전에 전화로 다시 확인」 안내
-     · 확인한 날로부터 30일이 지나면 전화번호와 진료시간을 숨김 · 「지금 진료 중」은 표시하지 않음
+   - 규칙(대표 결정 2026-12-24 10:00): 공식 대표번호만 · 날짜 표시 · 「가기 전에 전화로 다시 확인」
+     · 자료 받은 날로부터 30일(한국 날짜)이 지나면 전화번호와 진료시간을 숨김 · 「지금 진료 중」은 표시하지 않음
+   - v2 = HJ-013 v01 피트 P1~P5·제미나이 P1·P5 반영:
+     P1 050 안심번호·모르는 모양은 전화 표시 안 함(수집기와 같은 규칙)
+     P2 실제 달력 날짜·한국 시각·미래 날짜 검사, 30일째까지 표시/31일째 숨김, 전화 누르는 순간 다시 검사,
+        진료시간은 00:00~23:59·시작<끝만(자정 넘김 표시 안 함)
+     P3 자료 전체 엄격 검사 — 한 줄이라도 어긋나면 목록 전체를 쓰지 않음
+     P4 진료과목은 공식 코드표 대조 전까지 화면에서 뺌
+     P5 '보류' 표시가 있는 기관(부속의원·조산원·구급차·이름·주소 같은 다른 코드 등)은 보여 주지 않음
    - 화면에 넣는 글자는 모두 textContent(글자 그대로)로만 넣음 */
 (function (root) {
   'use strict';
@@ -11,85 +18,121 @@
     { key: 'hospital', label: '병원', test: function (d) { return d === '병원' || d === '종합병원' || d === '요양병원'; } },
     { key: 'dental', label: '치과', test: function (d) { return d === '치과의원' || d === '치과병원'; } },
     { key: 'korean', label: '한의원', test: function (d) { return d === '한의원' || d === '한방병원'; } },
-    { key: 'health', label: '보건소', test: function (d) { return d === '보건소'; } }
+    { key: 'health', label: '보건소', test: function (d) { return d === '보건소' || d === '보건지소' || d === '보건진료소'; } }
   ];
+  var PUBLIC = { '의원': 1, '병원': 1, '종합병원': 1, '요양병원': 1, '치과의원': 1, '치과병원': 1, '한의원': 1, '한방병원': 1, '보건소': 1, '보건지소': 1, '보건진료소': 1 };
   var DAYS = ['월', '화', '수', '목', '금', '토', '일', '공휴일'];
   var HOLD_DAYS = 30;
   var PAGE = 20;
-  var TEL = /^0(?:2|[3-6][1-5]|70|80)-\d{3,4}-\d{4}$|^1[5-9]\d{2}-\d{4}$|^050[2-8]-\d{4}-\d{4}$/;
+  var TEL = /^0(?:2|[3-6][1-5]|70|80)-\d{3,4}-\d{4}$|^1[5-9]\d{2}-\d{4}$/;
   var GU_RE = /^경기도\s*용인시\s*(처인구|기흥구|수지구)(?=\s|,|\(|$)/;
+  var HPID = /^[A-Z][0-9]{7}$/;
+  var CTRL = /[\x00-\x1f\x7f]/;
+  var MOB = /(?:^|[^0-9])(?:\+?82\D{0,4}0?|0)\D{0,3}1[016789](?:\D{0,3}\d){7,8}(?![0-9])/;
+  var TIME = /^dutyTime[1-8][sc]$/;
+  var ROWKEYS = /^(hpid|dutyName|dutyAddr|dutyDivNam|dutyTel1|wgs84Lat|wgs84Lon|dutyTime[1-8][sc]|보류)$/;
 
   function guOf(addr) { var m = GU_RE.exec(addr || ''); return m ? m[1] : null; }
 
+  /* 'YYYY-MM-DD HH:MM'(한국 시각)을 실제 달력 날짜로 읽음. 없는 날짜·24시 이상이면 null */
   function parseWhen(s) {
-    var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(s || '');
+    var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(typeof s === 'string' ? s : '');
     if (!m) return null;
-    return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 9, +m[5]));   // 한국 시각
+    var y = +m[1], mo = +m[2], d = +m[3], h = +m[4], mi = +m[5];
+    if (h > 23 || mi > 59) return null;
+    var dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+    return { day: Date.UTC(y, mo - 1, d) / 86400000, at: Date.UTC(y, mo - 1, d, h - 9, mi) };
   }
 
-  /* 확인한 날로부터 지난 날수(정수). 날짜를 못 읽으면 null → 전화·시간 숨김 */
+  /* 한국 날짜 기준 지난 날수. 읽을 수 없거나 미래(지금보다 뒤)면 null */
   function ageDays(when, now) {
-    var d = parseWhen(when);
-    if (!d || !now) return null;
-    return Math.floor((now.getTime() - d.getTime()) / 86400000);
+    var p = parseWhen(when);
+    if (!p || !now || isNaN(now.getTime())) return null;
+    if (p.at > now.getTime() + 5 * 60000) return null;            // 자료 시각이 휴대폰 시각보다 앞서면(시계 이상) 믿지 않음
+    var today = Math.floor((now.getTime() + 9 * 3600000) / 86400000);
+    return today - p.day;
   }
 
   function fresh(when, now) { var a = ageDays(when, now); return a !== null && a >= 0 && a <= HOLD_DAYS; }
 
-  function hhmm(t) {
-    var m = /^(\d{2})(\d{2})$/.exec(t || '');
-    if (!m || +m[1] > 25 || +m[2] > 59) return null;
-    return m[1] + ':' + m[2];
+  function mins(t) {
+    var m = /^(\d{2})(\d{2})$/.exec(typeof t === 'string' ? t : '');
+    if (!m || +m[1] > 23 || +m[2] > 59) return null;
+    return +m[1] * 60 + +m[2];
   }
+  function fmt(t) { return t.slice(0, 2) + ':' + t.slice(2); }
 
-  /* 요일별 진료시간 글줄. 값이 없는 요일은 '등록 안 됨'(쉬는 날이라고 단정하지 않음) */
+  /* 요일별 진료시간 글줄. 값이 없거나 이상한 요일은 '등록 안 됨'(쉬는 날이라고 단정하지 않음) */
   function hours(r) {
     var out = [];
     for (var i = 1; i <= 8; i++) {
-      var s = hhmm(r['dutyTime' + i + 's']), c = hhmm(r['dutyTime' + i + 'c']);
-      out.push({ day: DAYS[i - 1], text: (s && c) ? (s + ' ~ ' + c) : '등록 안 됨' });
+      var s = r['dutyTime' + i + 's'], c = r['dutyTime' + i + 'c'];
+      var a = mins(s), b = mins(c);
+      out.push({ day: DAYS[i - 1], text: (a !== null && b !== null && a < b) ? (fmt(s) + ' ~ ' + fmt(c)) : '등록 안 됨' });
     }
     return out;
   }
 
-  /* 가나다순: 맨 앞 괄호 묶음((주)·(의)·(재) 등)은 빼고 비교 */
-  function sortKey(n) { return n.replace(/^(\s*[(（][^)）]{0,20}[)）]\s*)+/, ''); }
-
   function phone(r) { var t = r && r.dutyTel1; return (typeof t === 'string' && TEL.test(t)) ? t : null; }
 
-  /* 고르기: 구·종류·과목 코드·이름(띄어쓰기 무시) */
+  /* 한 줄 검사(수집기 final_check와 같은 규칙) */
+  function rowOk(r) {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return false;
+    var ks = Object.keys(r);
+    for (var i = 0; i < ks.length; i++) {
+      var k = ks[i], v = r[k];
+      if (!ROWKEYS.test(k) || typeof v !== 'string' || CTRL.test(v)) return false;
+      if (k !== 'wgs84Lat' && k !== 'wgs84Lon' && MOB.test(v)) return false;
+    }
+    if (!HPID.test(r.hpid || '') || !r.dutyName || r.dutyName.length > 200 || !guOf(r.dutyAddr) || r.dutyAddr.length > 200) return false;
+    if ('dutyTel1' in r && !TEL.test(r.dutyTel1)) return false;
+    if ('dutyDivNam' in r && !/^[가-힣()A-Za-z ]{1,20}$/.test(r.dutyDivNam)) return false;
+    if (('wgs84Lat' in r) !== ('wgs84Lon' in r)) return false;
+    for (var d = 1; d <= 8; d++) {
+      var s = r['dutyTime' + d + 's'], c = r['dutyTime' + d + 'c'];
+      if ((s === undefined) !== (c === undefined)) return false;
+      if (s !== undefined && !(mins(s) !== null && mins(c) !== null && mins(s) < mins(c))) return false;
+    }
+    return true;
+  }
+
+  /* 자료 전체 검사: 맨 바깥 칸 4개만, 날짜 실재, 건수 일치, 모든 줄 통과, 기관 코드 겹침 없음 */
+  function validData(d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return false;
+    var top = Object.keys(d).sort().join('|');
+    if (top !== ['건수', '목록', '자료 받은 때', '출처'].sort().join('|')) return false;
+    if (!parseWhen(d['자료 받은 때']) || typeof d['출처'] !== 'string') return false;
+    var L = d['목록'];
+    if (!Array.isArray(L) || L.length === 0 || d['건수'] !== L.length) return false;
+    var seen = {};
+    for (var i = 0; i < L.length; i++) {
+      if (!rowOk(L[i]) || seen[L[i].hpid]) return false;
+      seen[L[i].hpid] = 1;
+    }
+    return true;
+  }
+
+  function sortKey(n) { return n.replace(/^(\s*[(（][^)）]{0,20}[)）]\s*)+/, ''); }
+
+  /* 고르기: 구·종류·이름(띄어쓰기 무시). 보류 표시·공개 대상 밖 종류는 언제나 뺌 */
   function filter(list, opt) {
     var kind = null;
     for (var k = 0; k < KINDS.length; k++) if (KINDS[k].key === opt.kind) kind = KINDS[k];
     var q = (opt.q || '').replace(/\s+/g, '');
     return list.filter(function (r) {
       if (!r || typeof r.dutyName !== 'string' || typeof r.dutyAddr !== 'string') return false;
+      if ('보류' in r || !PUBLIC[r.dutyDivNam]) return false;
       var g = guOf(r.dutyAddr);
-      if (!g || (opt.gu && g !== opt.gu)) return false;   // 용인 3개 구가 아니면 언제나 뺌
+      if (!g || (opt.gu && g !== opt.gu)) return false;
       if (kind && !kind.test(r.dutyDivNam)) return false;
-      if (opt.dept && !(Array.isArray(r['과목']) && r['과목'].indexOf(opt.dept) >= 0)) return false;
       if (q && r.dutyName.replace(/\s+/g, '').indexOf(q) < 0) return false;
       return true;
     }).sort(function (a, b) { var x = sortKey(a.dutyName), y = sortKey(b.dutyName); return x < y ? -1 : x > y ? 1 : 0; });
   }
 
-  /* 고른 종류에 실제로 있는 과목만, 많은 순 */
-  function deptOptions(list, table, opt) {
-    var cnt = {};
-    filter(list, { gu: opt.gu, kind: opt.kind }).forEach(function (r) {
-      (r['과목'] || []).forEach(function (c) { if (table[c]) cnt[c] = (cnt[c] || 0) + 1; });
-    });
-    return Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a] || (a < b ? -1 : 1); })
-      .map(function (c) { return { code: c, name: table[c], n: cnt[c] }; });
-  }
-
-  function validData(d) {
-    return d && Array.isArray(d['목록']) && typeof d['확인한 때'] === 'string' && d['건수'] === d['목록'].length &&
-      d['과목표'] && typeof d['과목표'] === 'object';
-  }
-
   var api = { guOf: guOf, ageDays: ageDays, fresh: fresh, hours: hours, phone: phone, filter: filter,
-    deptOptions: deptOptions, validData: validData, KINDS: KINDS, GU: GU, HOLD_DAYS: HOLD_DAYS };
+    validData: validData, rowOk: rowOk, KINDS: KINDS, GU: GU, HOLD_DAYS: HOLD_DAYS };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
   root.HJClinics = api;
 
@@ -97,116 +140,116 @@
   function el(tag, css, text) { var e = document.createElement(tag); if (css) e.style.cssText = css; if (text != null) e.textContent = text; return e; }
   var BTN = 'min-height:56px;padding:8px 14px;border-radius:16px;border:2px solid #D9A066;background:#fff;color:#3B2314;font-family:inherit;font-size:20px;font-weight:700';
   var ON = 'background:#B8501A;color:#fff;border-color:#B8501A';
+  var OFFICIAL = 'https://www.e-gen.or.kr';
+
+  function failBox(box, text) {
+    box.textContent = '';
+    box.appendChild(el('div', 'font-size:20px;line-height:1.5;color:#5A3300;background:#FFE7B5;border-radius:14px;padding:12px', text));
+    var a = el('a', 'min-height:56px;display:flex;align-items:center;justify-content:center;border-radius:16px;border:2px solid #B8501A;color:#B8501A;font-size:20px;font-weight:800;text-align:center;padding:6px 10px', '응급의료포털에서 병·의원 찾기 (새 창)');
+    a.href = OFFICIAL; a.target = '_blank'; a.rel = 'noopener';
+    box.appendChild(a);
+    box.appendChild(el('div', 'font-size:19px;line-height:1.5;color:#6A4A33', '숨이 차거나 가슴이 아프면 이 화면 맨 위의 119 단추를 눌러 주세요.'));
+  }
 
   function start() {
     var box = document.getElementById('hj-clinics');
     if (!box) return;
-    var state = { gu: '', kind: 'clinic', dept: '', q: '', shown: PAGE };
-    var data = null, now = new Date();
+    var state = { gu: '', kind: 'clinic', q: '', shown: PAGE };
+    var data = null;
     var msg = el('div', 'font-size:20px;line-height:1.5;color:#6A4A33', '병·의원 목록을 불러오고 있어요…');
     box.appendChild(msg);
 
     fetch('data/clinics.json?hjfresh=' + Date.now(), { cache: 'no-store' }).then(function (r) {
-      if (!r.ok) throw 0; return r.json();
+      if (!r.ok || r.headers.get('x-hj-src') === 'cache') throw 0; return r.json();
     }).then(function (d) {
       if (!validData(d)) throw 0;
       data = d; box.removeChild(msg); build();
     }).catch(function () {
-      msg.textContent = '지금은 병·의원 목록을 불러오지 못했어요. 아래 「급할 때」 화면이나 119를 이용해 주세요.';
+      failBox(box, '지금은 병·의원 목록을 불러오지 못했어요. 공식 응급의료포털에서 찾아보실 수 있어요.');
     });
 
     function build() {
-      var ok = fresh(data['확인한 때'], now);
-      var guRow = el('div', 'display:flex;flex-wrap:wrap;gap:8px');
-      var kindRow = el('div', 'display:flex;flex-wrap:wrap;gap:8px');
-      var deptSel = el('select', 'min-height:56px;font-size:20px;font-family:inherit;border-radius:14px;border:2px solid #D9A066;padding:0 10px;background:#fff;color:#3B2314;max-width:100%');
-      deptSel.setAttribute('aria-label', '진료과목 고르기');
-      var nameIn = el('input', 'min-height:56px;font-size:20px;font-family:inherit;border-radius:14px;border:2px solid #D9A066;padding:0 12px;box-sizing:border-box;width:100%');
-      nameIn.type = 'search'; nameIn.placeholder = '병원 이름으로 찾기'; nameIn.setAttribute('aria-label', '병원 이름으로 찾기');
-      var count = el('div', 'font-size:20px;font-weight:700;color:#3B2314');
-      count.setAttribute('aria-live', 'polite');
-      var list = el('div', 'display:flex;flex-direction:column;gap:14px');
-      var more = el('button', BTN + ';width:100%', '더 보기');
-      more.type = 'button';
-
-      /* 고르는 단추들은 form 안에 둠 — 화면 공통 '듣기' 단추가 단추마다 붙지 않게(say.js가 form 안은 건너뜀) */
+      var ok = fresh(data['자료 받은 때'], new Date());
+      box.appendChild(el('div', 'font-size:20px;line-height:1.5;font-weight:800;color:#5A3300;background:#FFE7B5;border-radius:14px;padding:12px',
+        '병원이 공공기관에 알린 시간표예요. 실제 진료·휴진은 꼭 전화로 확인하세요.'));
       var form = el('form', 'display:flex;flex-direction:column;gap:12px;margin:0');
       form.setAttribute('role', 'search'); form.setAttribute('aria-label', '병·의원 고르기');
       form.onsubmit = function (e) { e.preventDefault(); };
       box.appendChild(form);
+      var guRow = el('div', 'display:flex;flex-wrap:wrap;gap:8px');
+      var kindRow = el('div', 'display:flex;flex-wrap:wrap;gap:8px');
       form.appendChild(el('div', 'font-size:20px;font-weight:700', '① 사는 곳'));
       [''].concat(GU).forEach(function (g) {
         var b = el('button', BTN, g || '용인 전체'); b.type = 'button';
-        b.onclick = function () { state.gu = g; state.dept = ''; state.shown = PAGE; draw(); };
+        b.onclick = function () { state.gu = g; state.shown = PAGE; draw(); };
         b.dataset.gu = g; guRow.appendChild(b);
       });
       form.appendChild(guRow);
       form.appendChild(el('div', 'font-size:20px;font-weight:700', '② 어떤 곳'));
       KINDS.forEach(function (k) {
         var b = el('button', BTN, k.label); b.type = 'button';
-        b.onclick = function () { state.kind = k.key; state.dept = ''; state.shown = PAGE; draw(); };
+        b.onclick = function () { state.kind = k.key; state.shown = PAGE; draw(); };
         b.dataset.kind = k.key; kindRow.appendChild(b);
       });
       form.appendChild(kindRow);
-      var deptWrap = el('div', 'display:flex;flex-direction:column;gap:8px');
-      deptWrap.appendChild(el('div', 'font-size:20px;font-weight:700', '③ 진료과목(고르지 않아도 돼요)'));
-      deptWrap.appendChild(deptSel);
-      form.appendChild(deptWrap);
-      deptSel.onchange = function () { state.dept = deptSel.value; state.shown = PAGE; draw(); };
-      form.appendChild(nameIn);
+      var nameIn = el('input', 'min-height:56px;font-size:20px;font-family:inherit;border-radius:14px;border:2px solid #D9A066;padding:0 12px;box-sizing:border-box;width:100%');
+      nameIn.type = 'search'; nameIn.placeholder = '병원 이름으로 찾기'; nameIn.setAttribute('aria-label', '병원 이름으로 찾기');
       nameIn.oninput = function () { state.q = nameIn.value; state.shown = PAGE; draw(); };
+      form.appendChild(nameIn);
       if (!ok) {
         box.appendChild(el('div', 'font-size:20px;line-height:1.5;background:#FFE7B5;border-radius:14px;padding:12px;color:#5A3300',
-          '자료를 확인한 지 ' + HOLD_DAYS + '일이 넘어 전화번호와 진료시간은 숨겼어요. 이름과 주소만 보여 드려요.'));
+          '자료를 받은 지 ' + HOLD_DAYS + '일이 넘었거나 휴대폰 날짜를 확인할 수 없어 전화번호와 진료시간은 숨겼어요. 이름과 주소만 보여 드려요.'));
       }
-      box.appendChild(count); box.appendChild(list); box.appendChild(more);
+      var count = el('div', 'font-size:20px;font-weight:700;color:#3B2314');
+      count.setAttribute('aria-live', 'polite');
+      var list = el('div', 'display:flex;flex-direction:column;gap:14px');
+      var more = el('button', BTN + ';width:100%', '더 보기'); more.type = 'button';
       more.onclick = function () { state.shown += PAGE; draw(); };
+      box.appendChild(count); box.appendChild(list); box.appendChild(more);
 
       function draw() {
         Array.prototype.forEach.call(guRow.children, function (b) { b.style.cssText = BTN + (b.dataset.gu === state.gu ? ';' + ON : ''); b.setAttribute('aria-pressed', b.dataset.gu === state.gu); });
         Array.prototype.forEach.call(kindRow.children, function (b) { b.style.cssText = BTN + (b.dataset.kind === state.kind ? ';' + ON : ''); b.setAttribute('aria-pressed', b.dataset.kind === state.kind); });
-        var opts = deptOptions(data['목록'], data['과목표'], state);
-        deptSel.textContent = '';
-        var o0 = el('option', '', '모든 과목'); o0.value = ''; deptSel.appendChild(o0);
-        opts.forEach(function (o) { var op = el('option', '', o.name + ' (' + o.n + '곳)'); op.value = o.code; deptSel.appendChild(op); });
-        deptSel.value = state.dept;
-        deptWrap.style.display = opts.length ? 'flex' : 'none';
         var found = filter(data['목록'], state);
         count.textContent = found.length + '곳을 찾았어요.';
         list.textContent = '';
-        found.slice(0, state.shown).forEach(function (r) { list.appendChild(card(r, ok, data['과목표'])); });
+        found.slice(0, state.shown).forEach(function (r) { list.appendChild(card(r, ok, data['자료 받은 때'])); });
         more.style.display = found.length > state.shown ? 'block' : 'none';
       }
       draw();
-      var foot = el('div', 'font-size:18px;line-height:1.5;color:#6A4A33;overflow-wrap:anywhere',
-        '출처: 국립중앙의료원 「전국 병·의원 찾기 서비스」(공공데이터포털) · 확인한 때 ' + data['확인한 때'] +
-        '. 진료시간과 쉬는 날은 바뀔 수 있어요. 가기 전에 꼭 전화로 다시 확인해 주세요.');
-      box.appendChild(foot);
+      box.appendChild(el('div', 'font-size:18px;line-height:1.5;color:#6A4A33;overflow-wrap:anywhere',
+        '출처: 국립중앙의료원 「전국 병·의원 찾기 서비스」(공공데이터포털, 이용허락범위 제한 없음 — 포털 표기) · 자료 받은 때 ' + data['자료 받은 때'] +
+        '. 효자가 병원에 직접 확인한 것이 아니에요. 진료시간과 쉬는 날은 바뀔 수 있으니 가기 전에 꼭 전화로 다시 확인해 주세요.'));
     }
   }
 
-  function card(r, ok, table) {
+  function card(r, ok, when) {
     var c = el('div', 'background:#fff;border:2px solid #F3C48E;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px');
     c.appendChild(el('div', 'font-size:22px;font-weight:900;color:#3B2314;overflow-wrap:anywhere', r.dutyName));
-    var sub = [r.dutyDivNam].concat((r['과목'] || []).map(function (x) { return table[x]; }).filter(Boolean).slice(0, 4));
-    c.appendChild(el('div', 'font-size:18px;color:#8A4B1F', sub.filter(Boolean).join(' · ')));
+    if (r.dutyDivNam) c.appendChild(el('div', 'font-size:18px;color:#8A4B1F', r.dutyDivNam));
     c.appendChild(el('div', 'font-size:19px;line-height:1.45;color:#3B2314;overflow-wrap:anywhere', r.dutyAddr));
-    if (ok) {
-      var det = el('details', 'font-size:19px');
-      var sm = el('summary', 'min-height:44px;display:flex;align-items:center;font-weight:700;color:#B8501A;cursor:pointer', '등록된 진료시간 보기');
-      det.appendChild(sm);
-      hours(r).forEach(function (h) { det.appendChild(el('div', 'padding:2px 0', h.day + '  ' + h.text)); });
-      det.appendChild(el('div', 'font-size:17px;color:#6A4A33;padding-top:4px', '병원이 공공기관에 알린 시간이에요. 점심시간·휴진은 다를 수 있어요.'));
-      c.appendChild(det);
-      var tel = phone(r);
-      if (tel) {
-        var a = el('a', 'min-height:56px;display:flex;align-items:center;justify-content:center;border-radius:16px;background:#2E7D4F;color:#fff;font-size:21px;font-weight:800', '☎ 전화로 확인하기 ' + tel);
-        a.href = 'tel:' + tel.replace(/-/g, '');
-        a.setAttribute('aria-label', r.dutyName + ' 대표번호 ' + tel + ' 로 전화하기');
-        c.appendChild(a);
-      } else {
-        c.appendChild(el('div', 'font-size:18px;color:#6A4A33', '대표번호가 확인되지 않아 표시하지 않았어요.'));
-      }
+    if (!ok) return c;
+    var det = el('details', 'font-size:19px');
+    det.appendChild(el('summary', 'min-height:44px;display:flex;align-items:center;font-weight:700;color:#B8501A;cursor:pointer', '등록된 진료시간 보기'));
+    hours(r).forEach(function (h) { det.appendChild(el('div', 'padding:2px 0', h.day + '  ' + h.text)); });
+    det.appendChild(el('div', 'font-size:17px;color:#6A4A33;padding-top:4px', '병원이 공공기관에 알린 시간이에요. 점심시간·휴진은 다를 수 있어요.'));
+    c.appendChild(det);
+    var tel = phone(r);
+    if (tel) {
+      var a = el('a', 'min-height:56px;display:flex;align-items:center;justify-content:center;border-radius:16px;background:#2E7D4F;color:#fff;font-size:21px;font-weight:800;text-align:center', '☎ 전화로 확인하기 ' + tel);
+      a.href = 'tel:' + tel.replace(/-/g, '');
+      a.setAttribute('aria-label', r.dutyName + ' 대표번호 ' + tel + ' 로 전화하기');
+      a.addEventListener('click', function (e) {           // P2: 누르는 순간 날짜를 다시 확인(화면을 오래 열어 둔 경우)
+        if (!fresh(when, new Date())) {
+          e.preventDefault();
+          a.removeAttribute('href');
+          a.textContent = '자료가 오래되어 전화번호를 숨겼어요';
+          a.style.background = '#8A8A8A';
+        }
+      });
+      c.appendChild(a);
+    } else {
+      c.appendChild(el('div', 'font-size:18px;color:#6A4A33', '대표번호가 확인되지 않아 표시하지 않았어요.'));
     }
     return c;
   }
