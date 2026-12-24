@@ -11,13 +11,15 @@ function say(t){t=t.replace(/([가-힣A-Za-z)])(\d)/g,'$1 $2');
   .replace(/\d{2,4}-\d{3,4}-\d{4}|\d{4}-\d{4}|\d{7,}|\b1\d{2,3}\b(?![\d월일년명원개번회시분세%])/g,function(m){return m.split('-').map(digits).join(', ');})
   .replace(/[›↗!]/g,' ').replace(/·/g,', ').replace(/\s+/g,' ').trim();}
 function clean(a){return (a.textContent||'').replace(/\s+/g,' ').trim();}
-function reset(){document.querySelectorAll('.hj-say2').forEach(function(b){b.setAttribute('aria-pressed','false');b.textContent='🔊';});cur=null;}
+function reset(){document.querySelectorAll('.hj-say2').forEach(function(b){if(b._run){try{b._run.stop();}catch(x){}b._run=null;}b.setAttribute('aria-pressed','false');b.textContent='🔊';});cur=null;}
 function speak(b,text){
   if(!OK){window.__hjSayNotice();return;}
   if(cur===b){try{speechSynthesis.cancel();}catch(x){}reset();return;}
   try{speechSynthesis.cancel();}catch(x){}reset();cur=b;b.setAttribute('aria-pressed','true');b.textContent='■';
-  setTimeout(function(){var u=new SpeechSynthesisUtterance(text);
-    if(window.hjVoice)window.hjVoice.apply(u);else{u.lang='ko-KR';u.rate=0.9;}   /* [목소리 v1] 화면 전체 읽기와 같은 목소리·빠르기 */
+  setTimeout(function(){
+    if(cur!==b)return;
+    if(window.hjVoice&&window.hjVoice.speakAll){var me=b;b._run=window.hjVoice.speakAll(window.hjVoice.text(text),function(){if(cur===me)reset();});return;}   /* [목소리 v2] 짧은 문장으로 나눠 잠깐씩 쉬며 읽기 */
+    var u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.rate=0.9;
     u.onend=u.onerror=function(){if(cur===b)reset();};speechSynthesis.speak(u);},120);}
 function mkBtn(label,text){var b=document.createElement('button');b.type='button';b.className='hj-say2';b.textContent='🔊';
   b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',label+' 소리로 듣기');

@@ -21,6 +21,15 @@ button[aria-pressed=true]{background:#7A3510;color:#fff;border-color:#7A3510}
 <p class="lead">이 휴대폰에 들어 있는 한국어 목소리를 하나씩 들어 보고, 가장 편하게 들리는 목소리를 골라 주세요. 고른 목소리는 이 휴대폰에만 저장돼요.</p>
 <div class="box"><h2>말 빠르기</h2><div class="row" id="rates"></div></div>
 <div class="box"><h2>목소리</h2><div id="now" class="note"></div><div id="list"></div></div>
+<div class="box" id="one" hidden><h2>목소리가 하나만 보이나요?</h2>
+<p class="note">갤럭시 휴대폰은 보통 휴대폰 설정에 정해진 목소리 하나만 보여 줘요. 휴대폰 설정에서 바꾸면 효자도 그 목소리로 읽어요(돈은 들지 않아요).</p>
+<ol class="note" style="padding-left:1.4em;margin:6px 0">
+<li>휴대폰 <strong>설정</strong>을 열어요.</li>
+<li><strong>일반</strong> → <strong>텍스트 음성 변환</strong>으로 들어가요(위쪽 돋보기에서 「음성 변환」을 찾아도 돼요).</li>
+<li><strong>기본 엔진</strong>에서 「삼성」 또는 「Google」을 골라 봐요.</li>
+<li>엔진 옆 톱니바퀴 → 한국어 <strong>음성</strong>에서 마음에 드는 목소리를 골라요.</li>
+<li>이 화면으로 돌아와 「🔊 들어 보기」를 눌러 확인해요.</li>
+</ol></div>
 <p class="note">「휴대폰 안」 목소리는 글을 밖으로 보내지 않고 휴대폰에서 읽어요. 「온라인」 목소리는 인터넷으로 글을 보내 읽을 수 있어서 자동으로 고르지 않아요. 응급상황에는 소리 읽기를 기다리지 말고 바로 119로 전화하세요.</p>
 <a class="back" href="home.html">처음 화면으로 ›</a>
 </div>
@@ -30,7 +39,8 @@ button[aria-pressed=true]{background:#7A3510;color:#fff;border-color:#7A3510}
  var V=window.hjVoice,listEl=document.getElementById('list'),now=document.getElementById('now'),ratesEl=document.getElementById('rates');
  var SAMPLE='안녕하세요, 효자 용인이에요. 예시 번호 031-123-4567로 전화할 수 있어요. 처인구 중부대로 1199에 있어요. 응급상황에는 119로 전화하세요.';
  if(!V||!V.ok){listEl.innerHTML='<p class="note">지금 열린 화면에서는 소리 읽기를 쓸 수 없어요. 크롬이나 삼성 인터넷으로 열어 주세요.</p>';return;}
- function speak(v){try{speechSynthesis.cancel();}catch(e){}var u=new SpeechSynthesisUtterance(V.text(SAMPLE));V.apply(u);if(v){try{u.voice=v;u.lang=v.lang||'ko-KR';}catch(e){}}speechSynthesis.speak(u);}
+ var run=null;
+ function speak(v){if(run){run.stop();run=null;}try{speechSynthesis.cancel();}catch(e){}run=V.speakAll(V.text(SAMPLE),null,null,v||null);}
  var RL={slow:'느리게',normal:'보통',fast:'조금 빠르게'};
  function drawRates(){ratesEl.textContent='';Object.keys(RL).forEach(function(k){var b=document.createElement('button');b.type='button';b.textContent=RL[k];b.setAttribute('aria-pressed',V.rateKey()===k?'true':'false');b.onclick=function(){V.setRate(k);drawRates();speak(null);};ratesEl.appendChild(b);});}
  function draw(){
@@ -44,6 +54,7 @@ button[aria-pressed=true]{background:#7A3510;color:#fff;border-color:#7A3510}
    var c=document.createElement('button');c.type='button';c.textContent=(cur&&cur.voiceURI===v.voiceURI)?'지금 쓰는 중':'이 목소리로 정하기';c.setAttribute('aria-pressed',(cur&&cur.voiceURI===v.voiceURI)?'true':'false');
    c.onclick=function(){V.choose(v.voiceURI);draw();speak(v);};
    r.appendChild(p);r.appendChild(c);d.appendChild(t);d.appendChild(s);d.appendChild(r);listEl.appendChild(d);});
+  document.getElementById('one').hidden=!(vs.length<=1);   /* [v2] 목소리가 하나뿐이면 휴대폰 설정에서 바꾸는 방법 안내 */
   if(ch){var x=document.createElement('button');x.type='button';x.textContent='자동으로 고르기(처음 설정)';x.onclick=function(){V.choose(null);draw();};listEl.appendChild(x);}
  }
  drawRates();draw();V.ready(draw);

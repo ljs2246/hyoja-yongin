@@ -1,4 +1,4 @@
-const V='hyoja-v75v-20261224a';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
+const V='hyoja-v75v-20261224b';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
 const PREFIX='hyoja-v';
 const MAINT='hyoja-maintenance-20261221';   // [v72 대표 결정 12-22 B] 「새 단장 안내」 판 저장 공간 — 정확히 이 이름만 지움(다른 서비스 저장 공간은 건드리지 않음)
 const CORE=["home.html", "Emergency.html", "All.html", "Centers.html", "Culture.html", "Guide.html", "Info.html", "Health.html", "Jobs.html", "Transit.html", "Welfare.html", "site.js", "voice.js", "theme.css", "events.js", "family.js", "Regions.html", "region-core.js", "region-profiles.js", "region-catalog.js", "region-ui.js", "medical-maps.js", "medical-search.js", "assets/family-final.webp", "assets/hero-father-daughter-temp.webp", "assets/hyoja-ruby-coral.png", "footer.js", "read.js", "say.js", "places.js", "sound.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "data/emergency.json", "fonts/noto-sans-kr.css", "fonts/noto-sans-kr-a.woff"];
@@ -30,10 +30,10 @@ const HASH={
 "assets/family-final.webp": "03f5aef5902dbdd246b74a9b178f1726a70194a377a9bdc174352ef6f07a4c6f",
 "assets/hero-father-daughter-temp.webp": "0647fb28ba6bd7a282618dd0863738321c24b4492ee5d2b0d41ddd1b040f85a8",
 "assets/hyoja-ruby-coral.png": "d6e72fe1c1cb53e3cef874a9bb673d98e56c88ab355fb826b199ebaeec62202c",
-"footer.js": "319c2f6065b9ef4509f4e655b1dbc7a4a10cc0d69c5e5a4b6192971e2cb9ab43",
-"read.js": "2659f4b4ef2b60e60e2c15932931958d7c7d7eeab805afd1fdef68d9c47ae37f",
-"voice.js": "6f0a0e4a075a4074c02749e5b2964820e27d48dd70ca7944bbb7b39a76ab321e",
-"say.js": "e3971ee4e13d7ecb7fa3ab7f8621187d79460e310de751a0e9780176eec0561a",
+"footer.js": "ee2fa9f65ff03dc5316ab24b430a4a23634e097536cd5d65d00f9c7b47c94ce5",
+"read.js": "c04ebb20882c74e33f6ee9fb5ce969c44b7bf09bf939ef6a69cfd6bee1c50849",
+"voice.js": "14c049f3485893040a36fd084d8fc92de11c4a6b901fb280251758e7b773dbae",
+"say.js": "0c843e4c6cbc827044a2e404e559f31023a20a89bf460b9dbc78b60d4e677f63",
 "places.js": "94b38a629d06382be67cf3cb8edba52f00857b7fdf0253b4ac228aafc9593c48",
 "sound.js": "9f5fd041712fd94c51b80014c19114bd2190f04d2306487eb80f170e694e7a1f",
 "manifest.webmanifest": "a84b28c448a71ca923fc31f1dda86ca3278fd52e8da298adf57da8efd0927ad6",
