@@ -1,4 +1,4 @@
-/* 「내 휴대폰에 효자 설치하기」 (시험 갈래 v1, 2026-12-24, 작성: 클로드)
+/* 「내 휴대폰에 효자 설치하기」 (시험 갈래 v1, 2026-12-24, 작성: 클로드 · v04 2026-12-25: 다른 앱 안 화면(왼쪽 위 ✕) 먼저 안내)
    - 설치하면 휴대폰 첫 화면에 효자 아이콘이 생겨 한 번에 열 수 있음(앱 장터 앱이 아니라 이 누리집을 바로 여는 아이콘).
    - 휴대폰이 바로 설치를 지원하면(안드로이드 크롬·삼성 인터넷 등) 누르면 설치 창이 뜸.
    - 지원하지 않으면(아이폰, 카카오톡 안 화면 등) 큰 글씨로 따라 하는 방법을 보여 줌.
@@ -21,7 +21,7 @@
   var STEPS = {
     inapp: ['지금은 카카오톡 같은 앱 안에서 열려 있어 바로 설치가 안 돼요.',
       '① 화면 위나 아래의 점 세 개 ⋮ (또는 공유 단추)를 누르세요.',
-      '② 「다른 브라우저로 열기」를 누르세요. 없으면 「주소 복사」를 누른 뒤 크롬·삼성 인터넷·사파리에 붙여 넣으세요.',
+      '② 「다른 브라우저로 열기」(또는 「삼성 인터넷에서 열기」·「Chrome에서 열기」)를 누르세요. 없으면 「주소 복사」를 누른 뒤 크롬·삼성 인터넷·사파리에 붙여 넣으세요.',
       '③ 새로 열린 화면에서 이 단추를 다시 눌러 주세요.'],
     ios: ['아이폰은 사파리에서 이렇게 해 주세요.',
       '① 화면의 공유 단추(네모에 위쪽 화살표)를 누르세요. 안 보이면 주소창 옆 「…」(페이지 메뉴)를 먼저 누르세요.',
@@ -39,7 +39,15 @@
       '주소: hyoja-yongin.com',
       '가족에게 알려 드리려면 첫 화면 아래 「가족에게 보내기」를 이용하세요.']
   };
-  var CHOICES = [['ios', '아이폰'], ['samsung', '갤럭시 · 삼성 인터넷'], ['android', '갤럭시 · 크롬'], ['inapp', '카카오톡 안에서 열었어요']];
+  /* [v04, 대표 갤럭시 영상 12-25 08:24] 안드로이드에서 설치 창이 안 뜨는 가장 흔한 까닭은 다른 앱(클로드·카카오톡·문자 등) 안에서 열린 화면이다.
+     이런 화면은 겉으로 삼성 인터넷·크롬과 구별이 어려워, 바로 설치가 안 될 때는 이 확인을 맨 먼저 보여 준다. */
+  var TAB_FIRST = ['먼저 확인해 주세요: 화면 맨 위 왼쪽에 ✕ 단추가 있나요?',
+    '있다면 다른 앱 안에서 열린 화면이라 여기서는 설치가 안 돼요.',
+    '① 화면 오른쪽 위 점 세 개 ⋮ 를 누르세요.',
+    '② 「삼성 인터넷에서 열기」 또는 「Chrome에서 열기」를 누르세요(휴대폰마다 「다른 브라우저로 열기」로 보여요).',
+    '③ 새로 열린 화면에서 이 단추를 다시 눌러 주세요.',
+    '✕ 단추가 없다면 아래 방법을 따라 하세요.'];
+  var CHOICES = [['ios', '아이폰'], ['samsung', '갤럭시 · 삼성 인터넷'], ['android', '갤럭시 · 크롬'], ['inapp', '카카오톡 등 앱 안에서 열었어요']];
 
   function standalone(win) {
     try {
@@ -47,7 +55,8 @@
     } catch (e) { return false; }
   }
 
-  var api = { kind: kind, STEPS: STEPS, CHOICES: CHOICES, standalone: standalone };
+  function lines(k, forced) { return (!forced && (k === 'samsung' || k === 'android')) ? TAB_FIRST.concat(STEPS[k]) : STEPS[k]; }
+  var api = { kind: kind, STEPS: STEPS, CHOICES: CHOICES, TAB_FIRST: TAB_FIRST, lines: lines, standalone: standalone };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
   root.HJInstall = api;
 
@@ -93,10 +102,12 @@
       if (installed) return;
       var k = forced || kind(root.navigator.userAgent);
       box.textContent = '';
-      STEPS[k].forEach(function (line, i) {
+      var L = lines(k, forced), first = L.length - STEPS[k].length;
+      L.forEach(function (line, i) {
         var p = document.createElement('p');
         p.textContent = line;
-        if (i === 0) p.style.fontWeight = '800';
+        if (i === 0 || i === first) p.style.fontWeight = '800';
+        if (first > 0 && i === first) { p.style.marginTop = '14px'; p.style.paddingTop = '10px'; p.style.borderTop = '2px dashed #9FC5AE'; }
         box.appendChild(p);
       });
       var other = document.createElement('p');

@@ -14,3 +14,8 @@ assert.equal(i.standalone({matchMedia:()=>({matches:false}),navigator:{standalon
 assert.equal(i.standalone({matchMedia:()=>{throw 0},navigator:{}}),false);
 console.log('설치 단추 안내 고르기 시험 통과');
 assert.equal(i.CHOICES.length,4);
+// [v04] 안드로이드(삼성 인터넷·크롬)에서 바로 설치가 안 되면 「✕ 단추 있나요?」 확인을 맨 먼저
+for (const k of ['samsung','android']){const L=i.lines(k);assert.deepEqual(L.slice(0,i.TAB_FIRST.length),i.TAB_FIRST);assert.deepEqual(L.slice(i.TAB_FIRST.length),i.STEPS[k]);assert.deepEqual(i.lines(k,true),i.STEPS[k],'직접 고르면 확인 없이 그 안내만');}
+for (const k of ['ios','inapp','pc']) assert.deepEqual(i.lines(k),i.STEPS[k],k+'는 그대로');
+assert.ok(/✕/.test(i.TAB_FIRST[0])&&i.TAB_FIRST.some(t=>/삼성 인터넷에서 열기/.test(t)&&/Chrome에서 열기/.test(t)));
+console.log('설치 안내 v04(앱 안 화면 먼저) 시험 통과');
