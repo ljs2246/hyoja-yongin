@@ -88,10 +88,29 @@ if n:
     res["진료시간_하루라도있음_건수"] = sum(1 for r in everything if any(r.get(f"dutyTime{i}s") for i in range(1, 9)))
     res["좌표있음_건수"] = sum(1 for r in everything if r.get("wgs84Lat") and r.get("wgs84Lon"))
 
+# [v2 2026-12-24 14:2x] 받기 프로그램이 숨긴 대표전화의 '모양'만 확인(숫자는 9로 바꿔 저장, 실제 번호는 저장 안 함)
+TEL_OK = re.compile(r"^0(?:2|[3-6][1-5]|70|80)-\d{3,4}-\d{4}$|^1[5-9]\d{2}-\d{4}$")
+if n:
+    shapes = {}
+    for r in everything:
+        t = r.get("dutyTel1", "")
+        if not TEL_OK.match(t):
+            sh = re.sub(r"[0-9]", "9", t)[:20] or "(빈 값)"
+            if MOBILE.search(t):
+                sh = "휴대폰 모양(010 등)"
+            shapes[sh] = shapes.get(sh, 0) + 1
+    res["숨긴대표전화_모양별건수"] = dict(sorted(shapes.items(), key=lambda x: -x[1]))
+    res["숨긴대표전화_앞자리"] = {}
+    for r in everything:
+        t = r.get("dutyTel1", "")
+        if not TEL_OK.match(t) and not MOBILE.search(t):
+            k = t[:4] if t else "(빈 값)"
+            res["숨긴대표전화_앞자리"][k] = res["숨긴대표전화_앞자리"].get(k, 0) + 1
+
 # 진료과목 필터(QD) 시험: 처인구에서 과목별 건수만 확인
 qd = {}
 q1 = res["구별"].get("처인구", {}).get("검색어", "용인시 처인구")
-for i in range(1, 35):
+for i in range(1, 81):   # v2: 치과·한방 과목 코드 범위 확인(D001~D080)
     code = f"D{i:03d}"
     items, t, err = get("getHsptlMdcncListInfoInqire", {"Q0": "경기도", "Q1": q1, "QD": code}, 1)
     qd[code] = t if not err else err
