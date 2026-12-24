@@ -74,4 +74,9 @@ assert.equal(c.validData(D([ok],{'자료 받은 때':'2026-02-30 10:00'})),false
 // 대표 결정 12-24 17:41: 0507·050 안심번호는 전화로 띄우지 않음
 assert.equal(c.phone(Object.assign({},ok,{dutyTel1:'0507-1332-0398'})),null);
 assert.equal(c.phone(Object.assign({},ok,{dutyTel1:'050-1234-5678'})),null);
-console.log('병·의원 화면 규칙 시험 v4 통과');
+// v5 P2-1 개체 기본 이름은 종류가 아님
+['constructor','toString','__proto__','hasOwnProperty'].forEach(k=>assert.equal(c.validData(D([Object.assign({},ok,{dutyDivNam:k})])),false,k));
+assert.deepEqual(c.filter([Object.assign({},ok,{dutyDivNam:'toString'})],{}),[]);
+assert.equal(c.validData(D([ok],{'출처':'가'.repeat(201)})),false);
+assert.equal(c.validData(D([ok],{'출처':'가'.repeat(200)})),true);
+console.log('병·의원 화면 규칙 시험 v5 통과');

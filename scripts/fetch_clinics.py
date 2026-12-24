@@ -1,5 +1,6 @@
 # 용인 일반 병·의원 자료 받기 (시험 갈래 전용 v2, 2026-12-24, 작성: 클로드)
 # 출처: 국립중앙의료원 「전국 병·의원 찾기 서비스」(공공데이터포털 15000736, B552657/HsptlAsembySearchService)
+# v5 = HJ-013 v04 피트 P2-2: 기준 파일 출처 200자 넘으면 손상(화면 validData와 같게)
 # v4 = HJ-013 v03 피트 재검수 P2 반영(아래 [v4]): 없는 날짜 거부·부속 판단을 공백 무시 정규식으로·공개 대상 검사(public_ok)를 화면과 같게
 #      + 대표 결정 12-24 17:41 「반영해」: 0507·050 안심번호는 전화로 띄우지 않음(고정 규칙, 공식 확인 안건 닫음)
 # v3 = HJ-013 v02 피트 재검수 P1~P5 반영(아래 [v3] 표시) · v2 = HJ-013 v01 피트 P1~P6 · 제미나이 P1~P7 반영 (대표 결정 12-24 16:00 「피트 권장안대로 진행해」)
@@ -376,7 +377,7 @@ def read_prev(path):
         if "확인한 때" in d and "자료 받은 때" not in d:
             rows, _ = prepare([dict(r) for r in L if isinstance(r, dict)])
             return [r for r in rows if "보류" not in r], "v1 변환"
-        if set(d) != {"자료 받은 때", "출처", "건수", "목록"} or not isinstance(d["출처"], str) or not d["출처"].strip() \
+        if set(d) != {"자료 받은 때", "출처", "건수", "목록"} or not isinstance(d["출처"], str) or not d["출처"].strip() or len(d["출처"]) > 200 \
                 or not when_ok(d["자료 받은 때"]):
             return [], "손상"
         final_check([dict(r) for r in L])

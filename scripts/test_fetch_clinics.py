@@ -101,6 +101,18 @@ class V4Tests(unittest.TestCase):             # HJ-013 v03 피트 재검수 P2 +
         self.assertFalse(fc.public_ok(row(1, dutyName="가상의원 [번호 가림]")))
         self.assertFalse(fc.public_ok(dict(row(1), 보류="x")))
 
+    def test_prev_long_source_damaged(self):       # v5 P2-2
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "c.json")
+            L = [fc.prepare([row(1)])[0][0]]
+            for src, want in (("가" * 201, "손상"), ("가" * 200, "정상")):
+                json.dump({"자료 받은 때": "2026-12-24 10:00", "출처": src, "건수": 1, "목록": L}, open(p, "w", encoding="utf-8"), ensure_ascii=False)
+                self.assertEqual(fc.read_prev(p)[1], want)
+
+    def test_object_names_not_kind(self):          # v5 P2-1 (화면과 같은 결과)
+        for k in ("constructor", "toString", "__proto__"):
+            self.assertFalse(fc.public_ok(row(1, dutyDivNam=k)))
+
     def test_0507_never_phone(self):
         for v in ("0507-1332-0398", "050-1234-5678", "05071332039"):
             self.assertIsNone(fc.normalize_tel(v), v)

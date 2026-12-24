@@ -1,4 +1,5 @@
-/* 동네 병·의원 찾기 (시험 갈래 v4, 2026-12-24, 작성: 클로드)
+/* 동네 병·의원 찾기 (시험 갈래 v5, — v5 = HJ-013 v04 피트 P2-1(허용 종류를 hasOwnProperty로 정확히)·P2-2(출처 200자 제한 수집기와 같게)
+   (이전 표기: 시험 갈래 v4, 2026-12-24, 작성: 클로드)
    - v4 = HJ-013 v03 피트 재검수 P1·P2 반영: 절전 뒤 경과 시간이 멈출 수 있어 화면 복귀·시계 어긋남 때 서버 시각을 다시 받고,
      받기 전·실패 때는 전화·진료시간을 숨김(119 안내는 그대로). 숨길 때 화면 읽기 이름표에서도 번호 제거.
      공개용 줄 검사 통일: 종류 필수·허용 목록, 부속(공백 무시)·번호 가림·보류 표시 줄이 있으면 자료 전체를 쓰지 않음.
@@ -40,6 +41,7 @@
   var ROWKEYS = /^(hpid|dutyName|dutyAddr|dutyDivNam|dutyTel1|wgs84Lat|wgs84Lon|dutyTime[1-8][sc]|보류)$/;
   var HOLD_NAME = /부속\s*(의원|치과)|\[번호 가림\]/;
 
+  function isPublic(k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(PUBLIC, k); }   // [v5 P2-1] 'constructor' 같은 이름이 통과하지 않게
   function guOf(addr) { var m = GU_RE.exec(addr || ''); return m ? m[1] : null; }
 
   /* 'YYYY-MM-DD HH:MM'(한국 시각)을 실제 달력 날짜로 읽음. 없는 날짜·24시 이상이면 null */
@@ -104,7 +106,7 @@
     }
     if (!HPID.test(r.hpid || '') || !r.dutyName || r.dutyName.length > 200 || !guOf(r.dutyAddr) || r.dutyAddr.length > 200) return false;
     if ('dutyTel1' in r && !TEL.test(r.dutyTel1)) return false;
-    if (!PUBLIC[r.dutyDivNam] || HOLD_NAME.test(r.dutyName) || HOLD_NAME.test(r.dutyAddr) || '보류' in r) return false;   // [v4 P2] 공개용 파일에는 공개 대상만(수집기 public_ok와 같은 규칙)
+    if (!isPublic(r.dutyDivNam) || HOLD_NAME.test(r.dutyName) || HOLD_NAME.test(r.dutyAddr) || '보류' in r) return false;   // [v4 P2] 공개용 파일에는 공개 대상만(수집기 public_ok와 같은 규칙)
     if (('wgs84Lat' in r) !== ('wgs84Lon' in r)) return false;
     if ('wgs84Lat' in r) {
       var la = +r.wgs84Lat, lo = +r.wgs84Lon;
@@ -155,7 +157,7 @@
     var q = (opt.q || '').replace(/\s+/g, '');
     return list.filter(function (r) {
       if (!r || typeof r.dutyName !== 'string' || typeof r.dutyAddr !== 'string') return false;
-      if ('보류' in r || !PUBLIC[r.dutyDivNam] || HOLD_NAME.test(r.dutyName) || HOLD_NAME.test(r.dutyAddr)) return false;
+      if ('보류' in r || !isPublic(r.dutyDivNam) || HOLD_NAME.test(r.dutyName) || HOLD_NAME.test(r.dutyAddr)) return false;
       if (dup[r.dutyName.replace(/\s+/g, '') + '|' + r.dutyAddr.replace(/\s+/g, '')]) return false;
       var g = guOf(r.dutyAddr);
       if (!g || (opt.gu && g !== opt.gu)) return false;
