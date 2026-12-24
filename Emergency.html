@@ -198,13 +198,13 @@ function render(){
  more.style.display=rows.length>shown?'block':'none';
 }
 /* [v77 HJ-011 피트 P1] 처음 약국 자료를 못 받았을 때(503·JSON 오류·저장본 거부·검사 실패): 구 단추·안내를 숨기고, 상태 문장은 phResume가 다시 켤 때까지 덮이지 않게 '멈춤'으로 표시 */
-function phFail(){DATA=null;cur=null;rows=[];shown=0;ls.textContent='';more.style.display='none';
+function phFail(){phCancel();DATA=null;cur=null;rows=[];shown=0;ls.textContent='';more.style.display='none';
  var guBox=document.querySelector('[data-hj-gubox]');if(guBox&&guBox.style.display!=='none'){guBox.style.display='none';guBox.setAttribute('data-hj-held-hide','1');}
  var guHint=document.querySelector('[data-hj-gu-hint]');if(guHint)guHint.style.display='none';
  st.setAttribute('role','note');st.setAttribute('data-hj-ph-held','1');
  st.textContent='지금은 약국 자료를 불러오지 못했어요. 응급의료포털에서 확인해 주세요. 응급상황에는 119로 연락해 주세요.';
  var wrap=document.getElementById('phList');if(wrap&&!wrap.querySelector('[data-hj-eg]')){var eg=document.createElement('a');eg.setAttribute('data-hj-eg','1');eg.href='https://www.e-gen.or.kr/egen/search_pharmacy.do';eg.target='_blank';eg.rel='noopener';eg.textContent='응급의료포털에서 문 연 약국 찾기 ›';eg.style.cssText='display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:26px;border:2px solid #D9A066;background:#fff;color:#B8501A;font-size:19px;font-weight:700;text-decoration:none;padding:8px 12px;text-align:center';wrap.appendChild(eg);}}
-function phHold(d){var when=String((d&&d['확인한 때'])||''),m=/^(\d{4})-(\d{2})-(\d{2})/.exec(when);
+function phHold(d){phCancel();var when=String((d&&d['확인한 때'])||''),m=/^(\d{4})-(\d{2})-(\d{2})/.exec(when);
  var fut=m&&(m[1]+'-'+m[2]+'-'+m[3])>new Date(nowMs()+9*3600000).toISOString().slice(0,10);
  if(cur)pendingGu=cur;DATA=null;cur=null;rows=[];shown=0;ls.textContent='';more.style.display='none';
 window.__hjPharmacyHeld=when||'날짜 없음';
@@ -214,24 +214,15 @@ window.__hjPharmacyHeld=when||'날짜 없음';
 
 }
 /* [v67 HJ-008 v07 · 클로드검수 v06 권고] 멈춘 뒤 시계를 고치거나 인터넷이 돌아오면(1분마다·화면 복귀·늦게 온 서버 시각) 자료를 다시 검사해 목록을 다시 켬 */
-var RAW=null,pendingGu=null,resuming=false,SEQ=0;   /* [v78 HJ-011 피트 P2] 요청마다 번호: 실패는 가장 최근 요청만 반영, 이미 정상 목록이면 늦은 응답은 무시 */
+var RAW=null,pendingGu=null,resuming=false,SEQ=0,CUR_AC=null;
+/* [v79] 진행 중 요청 모두 무효화: 번호를 올리고, 받는 중인 요청은 끊고, 새 요청을 바로 보낼 수 있게 */
+function phCancel(){SEQ++;if(CUR_AC){try{CUR_AC.abort();}catch(e){}}CUR_AC=null;resuming=false;}
+window.addEventListener('offline',function(){phCancel();});   /* 연결이 끊기면 받는 중인 요청도 무효(다시 연결되면 시각 확인 뒤 새로 받음) */
+/* [v79 HJ-011 피트 P3 — 구조 정리] 약국 자료 받기·검사·표시·복구를 한 길(phLoad → phApply)로 통합.
+   규칙: ① 요청마다 번호, 결과(성공·실패 모두)는 가장 최근 요청만 반영 ② 목록을 멈추거나 실패로 바꿀 때(phHold·phFail)는
+   진행 중인 요청을 모두 무효화 ③ 동시에 한 요청만, 15초 넘으면 실패 ④ 새 자료를 켤 때 중복 제외 계산(DUP)도 새로 */
 /* [v69 HJ-008 v09 · 피트 v08 F3] 자료 날짜 표시는 목록과 같은 자료에서, 같은 때 바꿈(다시 켤 때도 새 자료 날짜로) */
 var PHSRC0=null;function phDate(d){var el=document.getElementById('phSrc');if(!el)return;if(PHSRC0===null)PHSRC0=el.textContent;var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String((d&&d['확인한 때'])||''));el.textContent=PHSRC0+' 자료 날짜: '+(m?(+m[1])+'년 '+(+m[2])+'월 '+(+m[3])+'일':'알 수 없음')+'.';}
-function phResume(){if(DATA||resuming)return false;resuming=true;
- /* [v68 HJ-008 v08 · 피트 v07 P3] 다시 켤 때는 처음 받은 자료(RAW)를 쓰지 않고 약국 자료를 새로 받아 검사한 뒤에만 켬 */
- var s1=++SEQ;
- fetch('data/pharmacy.json?hjfresh='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok||r.headers.get('x-hj-src')==='cache')throw 0;DH=r.headers.get('date')||'';return r.json();}).then(function(d0){
-  resuming=false;if(DATA)return;
-  var d=(window.hjMedicalMaps&&window.hjMedicalMaps.cleanData)?(window.hjMedicalMaps.cleanData(d0,'pharmacy')||null):null;
-  var heldNow=st.hasAttribute('data-hj-ph-held');
-  if(!d){if(s1===SEQ&&!heldNow)phFail();return;}   /* [v78] 복구 요청이 받은 자료가 검사에 떨어지면: 아직 아무 안내도 없을 때 실패 안내 */
-  if(phHeld(d0)){if(!heldNow)phHold(d);else if(clockBad())st.textContent=clockText();return;}   /* [v78] 오래된 자료면 멈춤 안내(이미 멈춤이면 문장만 갱신) */
-  RAW=d;DATA=d;DUP=null;phDate(d);st.removeAttribute('data-hj-ph-held');st.removeAttribute('role');st.textContent='';window.__hjPharmacyHeld=null;
-  var g=document.querySelector('[data-hj-gubox][data-hj-held-hide]');if(g){g.style.display='';g.removeAttribute('data-hj-held-hide');}var gh=document.querySelector('[data-hj-gu-hint]');if(gh)gh.style.display='';
-  var e=document.querySelector('#phList [data-hj-eg]');if(e){var w=e.parentNode&&e.parentNode.parentNode===ls?e.parentNode:e;w.remove();}
-  phEnable();
- }).catch(function(){resuming=false;if(s1===SEQ&&!DATA&&!st.hasAttribute('data-hj-ph-held'))phFail();});   /* [v78] 가장 최근 요청이 실패했고 아무 목록도 없을 때만 실패 안내(멈춤 안내는 그대로 둠) */
- return true;}
 function phEnable(){var bs=document.querySelectorAll('.gu');for(var i=0;i<bs.length;i++)bs[i].onclick=function(){pick(this.getAttribute('data-gu'));};
  if(pendingGu){var g=pendingGu;pendingGu=null;pick(g);}}
 (function(){var bs=document.querySelectorAll('.gu');for(var i=0;i<bs.length;i++)bs[i].onclick=function(){pendingGu=this.getAttribute('data-gu');if(!st.hasAttribute('data-hj-ph-held'))st.textContent='지금 시각과 약국 자료를 확인하고 있어요. 잠시만 기다려 주세요.';};})();   /* [v77] 멈춤·실패 문장(119 포함)은 덮지 않음 */
@@ -251,21 +242,28 @@ function pick(gu){
  render();
 }
 var CK=window.hjMedicalMaps&&window.hjMedicalMaps.checkClock?window.hjMedicalMaps.checkClock():Promise.resolve();   // [v66] 서버 시각을 먼저 확인한 뒤 목록을 켬
-/* [v70 HJ-008 v10 · 피트 v09 P1] 처음 읽을 때도 저장본(x-hj-src: cache) 답은 새 자료로 쓰지 않음 → '불러오지 못함'으로 두고, 인터넷에서 새로 받으면(1분마다·화면 복귀) 켬 */
-var s0=++SEQ;
-fetch('data/pharmacy.json?hjfresh='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok||r.headers.get('x-hj-src')==='cache')throw 0;DH=r.headers.get('date')||'';return r.json();}).then(function(j){return CK.then(function(){return j;});}).then(function(d0){
- if(DATA)return;   /* [v78] 복구가 먼저 성공했으면 늦게 온 첫 응답은 쓰지 않음 */
- var d=(window.hjMedicalMaps&&window.hjMedicalMaps.cleanData)?window.hjMedicalMaps.cleanData(d0,'pharmacy'):null;   /* [v77] 검사 프로그램이 없거나 검사 실패면 원래 자료를 쓰지 않고 실패 처리 */
- if(!d)throw 0;
- DATA=d;var when=String(d['확인한 때']||''),m=/^(\d{4})-(\d{2})-(\d{2})/.exec(when);
- phDate(d);
- // [v62 HJ-008 ④7] 약국 자료가 2일보다 오래됐거나 날짜를 알 수 없으면 '운영 예정' 목록을 보여 주지 않아요(오래된 자료를 최신처럼 보이지 않게).
- var fut=m&&(m[1]+'-'+m[2]+'-'+m[3])>new Date(nowMs()+9*3600000).toISOString().slice(0,10);
- RAW=d;if(phHeld(d0)){phHold(d);return;}
- if(st.hasAttribute('data-hj-ph-held')){st.removeAttribute('data-hj-ph-held');st.removeAttribute('role');st.textContent='';window.__hjPharmacyHeld=null;var g0=document.querySelector('[data-hj-gubox][data-hj-held-hide]');if(g0){g0.style.display='';g0.removeAttribute('data-hj-held-hide');}var gh0=document.querySelector('[data-hj-gu-hint]');if(gh0)gh0.style.display='';var e0=document.querySelector('#phList [data-hj-eg]');if(e0)e0.remove();}   /* [v78] 늦게 온 첫 성공이 실패 안내 뒤에 도착하면 복구와 같게 화면을 되돌림 */
- if(false){var w=document.createElement('p');w.setAttribute('role','alert');w.style.cssText='font-size:18px;line-height:1.6;color:#86384a;margin:8px 0';w.textContent='자료 확인일이 오래됐어요. 반드시 응급의료포털에서 먼저 확인해 주세요. 급하면 119로 전화해 주세요.';document.getElementById('phSrc').parentNode.appendChild(w);}
- phEnable();
-}).catch(function(){if(s0===SEQ&&!DATA)phFail();});   /* [v77 P1·v78 P2] 처음 읽기 실패도 멈춤과 같게 — 단, 그사이 더 새 요청이 있었거나 이미 정상 목록이면 무시 */
+/* [v70 HJ-008 v10 · 피트 v09 P1] 저장본(x-hj-src: cache) 답은 새 자료로 쓰지 않음 */
+function phApply(d0){
+ var d=(window.hjMedicalMaps&&window.hjMedicalMaps.cleanData)?window.hjMedicalMaps.cleanData(d0,'pharmacy'):null;   /* [v77] 검사 프로그램이 없거나 검사 실패면 원래 자료를 쓰지 않음 */
+ var heldNow=st.hasAttribute('data-hj-ph-held');
+ if(!d){if(!heldNow)phFail();return;}
+ phDate(d);   /* [v69 F3] 검사를 통과한 자료면 멈추더라도 그 자료 날짜를 보여 줌(오래된 자료임을 알림) */
+ if(phHeld(d0)){if(!heldNow)phHold(d);else if(clockBad())st.textContent=clockText();return;}   /* 오래된 자료면 멈춤 안내 */
+ RAW=d;DATA=d;DUP=null;cur=null;rows=[];shown=0;ls.textContent='';
+ if(heldNow){st.removeAttribute('data-hj-ph-held');st.removeAttribute('role');st.textContent='';window.__hjPharmacyHeld=null;
+  var g=document.querySelector('[data-hj-gubox][data-hj-held-hide]');if(g){g.style.display='';g.removeAttribute('data-hj-held-hide');}
+  var gh=document.querySelector('[data-hj-gu-hint]');if(gh)gh.style.display='';}
+ var e=document.querySelector('#phList [data-hj-eg]');if(e)e.remove();
+ phEnable();}
+function phLoad(){if(DATA||resuming)return false;resuming=true;var my=++SEQ;
+ var ac=window.AbortController?new AbortController():null,to=setTimeout(function(){if(ac)ac.abort();},15000);CUR_AC=ac;
+ fetch('data/pharmacy.json?hjfresh='+Date.now(),{cache:'no-store',signal:ac?ac.signal:undefined}).then(function(r){if(!r.ok||r.headers.get('x-hj-src')==='cache')throw 0;var dh=r.headers.get('date')||'';return r.json().then(function(j){return [j,dh];});})
+ .then(function(x){return CK.then(function(){return x;});})
+ .then(function(x){clearTimeout(to);if(my!==SEQ)return;resuming=false;CUR_AC=null;if(DATA)return;DH=x[1];phApply(x[0]);})
+ .catch(function(){clearTimeout(to);if(my!==SEQ)return;resuming=false;CUR_AC=null;if(DATA)return;if(!st.hasAttribute('data-hj-ph-held'))phFail();});   /* 무효가 된 요청은 resuming 표시도 건드리지 않음 */
+ return true;}
+function phResume(){return phLoad();}
+phLoad();
 more.onclick=function(){if(phCheck())return;shown+=10;render();};
 /* [v64 피트 F3] 열어 둔 화면도 1분마다·화면 복귀 때 다시 검사해, 기준을 넘으면 목록을 바로 지움 */
 setInterval(phAgain,60000);

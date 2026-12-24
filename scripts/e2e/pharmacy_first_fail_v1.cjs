@@ -17,5 +17,6 @@ for (const mode of ['503','badjson','cache','invalid']){
    return {gubox:getComputedStyle(document.querySelector('[data-hj-gubox]')).display,hint:getComputedStyle(document.querySelector('[data-hj-gu-hint]')).display,st:st.textContent.slice(0,40),has119:st.textContent.includes('119'),eg:!!document.querySelector('[data-hj-eg]'),fixed:(document.querySelector('[data-hj-119-fixed]')||{}).textContent}});
  ok=true;await p.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'));});await p.waitForTimeout(1500);
  const s2=await p.evaluate(()=>({gubox:getComputedStyle(document.querySelector('[data-hj-gubox]')).display,eg:!!document.querySelector('[data-hj-eg]'),st:document.getElementById('phStatus').textContent.slice(0,40),list:document.querySelectorAll('#phList > *').length}));
- console.log(mode,JSON.stringify(s1),'→ 복구',JSON.stringify(s2));await p.close();}
-await b.close();})();
+ const okc=s1.gubox==='none'&&s1.hint==='none'&&s1.has119&&s1.eg&&!!s1.fixed&&s2.gubox!=='none'&&!s2.eg&&s2.list>0;if(!okc)globalThis.BAD=(globalThis.BAD||0)+1;
+ console.log((okc?'통과 ':'실패 ')+mode,JSON.stringify(s1),'→ 복구',JSON.stringify(s2));await p.close();}
+await b.close();process.exit(globalThis.BAD?1:0);})();

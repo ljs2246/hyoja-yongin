@@ -22,4 +22,4 @@ let seed=7;const rnd=()=>(seed=(seed*1103515245+12345)%2147483648)/2147483648;
   const inv = s.fixed && (anyOk ? (s.gu&&!s.held&&s.rows>0) : (!s.gu&&s.held&&s.rows===0&&/119/.test(s.st)));
   if(!inv){bad++;console.log('위반',JSON.stringify({plan:plan.slice(0,n)}),JSON.stringify(s).slice(0,200));}
   await p.close();}
- console.log('무작위 순서 시험',N-bad+'/'+N,'통과');await b.close();})();
+ console.log('무작위 순서 시험',N-bad+'/'+N,'통과');await b.close();process.exit(bad?1:0);})();
