@@ -82,10 +82,11 @@
     return out;
   }
   function urgent(s) { return /일일구|일일이/.test(s); }
+  /* 목소리 정하기. 정해야 할 목소리를 정하지 못하면 false (읽는 쪽에서 멈춤) */
   function apply(u, voice) {
     u.lang = 'ko-KR'; u.rate = RATES[rateKey()]; u.pitch = 1;
-    var v = voice || pick(); if (v) { try { u.voice = v; u.lang = v.lang || 'ko-KR'; } catch (e) { u.lang = 'ko-KR'; } }
-    return u;
+    var v = voice || pick(); if (!v) return true;
+    try { u.voice = v; u.lang = v.lang || 'ko-KR'; return u.voice === v; } catch (e) { u.lang = 'ko-KR'; return false; }
   }
 
   /* ───── [P1-2] 하나뿐인 읽기 조종기 ───── */
@@ -107,7 +108,13 @@
     stop();
     if (!OK) return false;
     if (opt['private'] && !localVoice()) { notice('가족 이름과 전화번호는 「휴대폰 안」 목소리로만 읽어요. 이 휴대폰에서는 확인하지 못해 읽지 않았어요.'); if (opt.done) try { opt.done(false); } catch (e) {} return false; }
-    if (!opt['private'] && !opt.voice && !allowed()) { var ag = gen; ask(function () { if (ag === gen) play(t, opt); }); if (opt.done) try { opt.done(false); } catch (e) {} return false; }
+    if (!opt['private'] && !opt.voice && !allowed()) {
+      /* 묻는 동안도 같은 조종기 차례(세대)로 묶음: 멈춤·떠남·다른 읽기가 오면 상자가 닫히고 끝남 알림은 한 번(false) */
+      var ag = ++gen; curDone = opt.done || null;
+      ask(function () { if (ag !== gen) return; curDone = null; play(t, opt); },
+          function () { finish(ag, false); });
+      return true;
+    }
     var list = Array.isArray(t) ? t.filter(Boolean) : chunks(t), i = 0, g = ++gen;
     curDone = opt.done || null;
     var gap = opt.gap == null ? 180 : opt.gap;
@@ -118,7 +125,9 @@
       var lv = opt['private'] ? localVoice() : null;
       if (opt['private'] && !lv) { finish(g, false); notice('휴대폰 안 목소리를 다시 확인하지 못해 가족 연락처 읽기를 멈췄어요.'); return; }
       if (!opt['private'] && !opt.voice && !allowed()) { finish(g, false); return; }
-      var s = list[i++], u = new SpeechSynthesisUtterance(s); apply(u, lv || opt.voice);
+      var s = list[i++], u = new SpeechSynthesisUtterance(s);
+      /* 정해야 할 목소리를 정하지 못하면 읽지 않음(기본 목소리로 넘어가지 않게). 공개 글 + 기본 목소리 동의만 예외 */
+      if (!apply(u, lv || opt.voice) && (opt['private'] || opt.voice || !defaultOk())) { finish(g, false); return; }
       var settled = false;
       u.onend = function () { if (settled || g !== gen) return; settled = true; var nx = list[i]; later(next, (urgent(s) || (nx && urgent(nx))) ? 0 : gap, g); };
       u.onerror = function (ev) {
@@ -143,14 +152,14 @@
     } catch (e) {}
   }
   /* 휴대폰 안 목소리를 확인하지 못했을 때 한 번 묻기 (공개 안내 글만. 가족 연락처는 묻지 않고 읽지 않음) */
-  function ask(go) {
+  function ask(go, cancel) {
     try {
       var n = document.getElementById('hj-voice-ask');
       if (!n) {
         n = document.createElement('div'); n.id = 'hj-voice-ask'; n.setAttribute('role', 'dialog'); n.setAttribute('aria-label', '목소리 확인');
         n.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:99999;background:#3B2A20;color:#fff;padding:14px 16px;border-radius:14px;font-size:17px;line-height:1.5;box-shadow:0 4px 16px rgba(0,0,0,.3)';
         var p = document.createElement('p'); p.style.margin = '0 0 10px';
-        p.textContent = '이 휴대폰에서 「휴대폰 안」 한국어 목소리를 확인하지 못했어요. 기본 목소리는 인터넷으로 글을 보내 읽을 수도 있어요(화면의 안내 글만 보내요). 기본 목소리로 들을까요?';
+        p.textContent = '이 휴대폰에서 「휴대폰 안」 한국어 목소리를 확인하지 못했어요. 기본 목소리는 인터넷으로 글을 보내 읽을 수도 있어요. 보내는 글은 화면의 공개 안내 글뿐이고, 가족 이름·전화번호는 보내지 않아요. 고르신 것은 이 휴대폰에 기억되고, 「목소리 고르기」 화면에서 언제든 거둘 수 있어요. 기본 목소리로 들을까요?';
         var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
         var yes = document.createElement('button'); yes.type = 'button'; yes.id = 'hj-voice-ask-yes'; yes.textContent = '기본 목소리로 듣기';
         var no = document.createElement('button'); no.type = 'button'; no.id = 'hj-voice-ask-no'; no.textContent = '그만두기';
@@ -160,7 +169,7 @@
       }
       n.hidden = false;
       document.getElementById('hj-voice-ask-yes').onclick = function () { memOk = true; set(KEY_OK, '1'); n.hidden = true; if (go) go(); };
-      document.getElementById('hj-voice-ask-no').onclick = function () { n.hidden = true; };
+      document.getElementById('hj-voice-ask-no').onclick = function () { n.hidden = true; if (cancel) cancel(); };
       document.getElementById('hj-voice-ask-yes').focus();
     } catch (e) {}
   }

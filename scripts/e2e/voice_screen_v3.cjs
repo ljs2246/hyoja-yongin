@@ -55,4 +55,17 @@ const mock=(vs)=>`(()=>{const vs=${JSON.stringify(vs)};window.__said=[];window._
  {const {c,p}=await page([],'Emergency.html');await p.click('.hj-say2');await p.waitForTimeout(200);
   await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));ok(!(await p.isVisible('#hj-voice-ask')),'화면 떠나면 묻는 상자 닫힘');
   await p.evaluate(()=>document.getElementById('hj-voice-ask-yes').click());await p.waitForTimeout(600);ok((await said(p)).length===0,'떠난 뒤 늦은 「듣기」: 옛 요청 0');await c.close();}
+
+ // 8) [v4] 묻는 동안 단추는 「멈추기」 상태 유지 → 그만두기면 원래대로, 다시 눌러 「듣기」면 읽고 끝나면 원래대로
+ {const {c,p}=await page([],'home.html');const bs=await p.$$('.hj-say2');let bt=null;for(const x of bs){const l=await x.getAttribute('aria-label');if(!/급할/.test(l)&&!(await x.evaluate(e=>!!e.closest('#hjFamily')))){bt=x;break;}}
+  await bt.click();await p.waitForTimeout(200);ok(await bt.getAttribute('aria-pressed')==='true','묻는 동안 단추 「멈추기」 유지');
+  await p.click('#hj-voice-ask-no');await p.waitForTimeout(200);ok(await bt.getAttribute('aria-pressed')==='false','그만두기 → 단추 원래대로');ok((await said(p)).length===0,'그만두기 → 발화 0');
+  await bt.click();await p.waitForTimeout(200);await p.click('#hj-voice-ask-yes');await p.waitForTimeout(150);ok(await bt.getAttribute('aria-pressed')==='true','동의 뒤 읽는 동안 「멈추기」');
+  await p.waitForTimeout(2500);ok((await said(p)).length>0&&await bt.getAttribute('aria-pressed')==='false','다 읽으면 단추 원래대로');await c.close();}
+ // 9) [v4] 실제 버튼 경로 번호 읽기(가상 번호)
+ {const {c,p}=await page([LOC],'Info.html');await p.evaluate(()=>{const a=document.createElement('a');a.href='tel:0311191234';a.textContent='가상 031-119-1234';a.id='vnum';(document.querySelector('main')||document.body).appendChild(a);});
+  await p.waitForTimeout(800);const nb=await p.$('#vnum ~ .hj-say2, .hj-tw2:has(#vnum) .hj-say2');ok(!!nb,'가상 번호 버튼에 🔊');
+  if(nb){await nb.click();await p.waitForTimeout(900);const s=(await said(p)).join(' ');ok(/가상 공 삼 일, 일 일 구, 일 이 삼 사/.test(s)&&!/일일구/.test(s),'버튼 경로 번호: '+s.slice(0,60));}await c.close();}
+ // 10) [v4] 휴대폰 안 목소리가 있어도 동의했으면 거두기 단추 보임
+ {const {c,p}=await page([LOC],'Voices.html',true);ok(await p.isVisible('#okbox'),'휴대폰 안 목소리 있어도 동의 거두기 보임');await c.close();}
  await b.close();console.log(fail?`실패 ${fail}건`:'화면 시험 전부 통과');process.exit(fail?1:0);})();

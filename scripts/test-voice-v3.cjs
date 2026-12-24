@@ -41,22 +41,23 @@ async function t(name, f) { try { await f(); console.log('통과', name); } catc
   // ── P1-1 자동 원격 발화 0 ──
   for (const [nm, vs] of [['온라인만', [net]], ['빈 목록', []], ['localService 미확인', [unk]], ['영어 목소리만', [{ name: 'en', voiceURI: 'en', lang: 'en-US', localService: true }]]]) {
     await t('P1-1 ' + nm + ': 동의 전 자동 발화 0', async () => {
-      const { V, e } = load(vs); let done = null;
-      assert.equal(V.allowed(), false); assert.equal(V.play(T3, { done: ok => { done = ok; } }), false);
-      await wait(200); assert.equal(e.said.length, 0); assert.equal(done, false);
+      const { V, e } = load(vs); const done = [];
+      assert.equal(V.allowed(), false); V.play(T3, { done: ok => { done.push(ok); } });
+      await wait(200); assert.equal(e.said.length, 0); assert.deepEqual(done, [], '묻는 동안은 끝남 알림 없음');
+      V.stop(); V.stop(); await wait(50); assert.deepEqual(done, [false], '멈추면 끝남 알림 한 번(false)'); assert.equal(e.said.length, 0);
     });
   }
   await t('P1-1 목록 늦게 채워짐: 채워지기 전 0, 휴대폰 안 목소리가 생기면 읽음', async () => {
     const vs = []; const { V, e } = load(vs);
-    assert.equal(V.play(T3), false); await wait(100); assert.equal(e.said.length, 0);
+    V.play(T3); await wait(100); assert.equal(e.said.length, 0);
     vs.push(loc); assert.ok(V.play(T3)); await wait(900); assert.equal(e.said.length, 3);
   });
   await t('P1-1 고른 목소리가 사라지면 자동 원격으로 넘어가지 않음', async () => {
-    const { V, e } = load([net], { 'hj-voice-uri': 'gone' }); assert.equal(V.play(T3), false); await wait(100); assert.equal(e.said.length, 0);
+    const { V, e } = load([net], { 'hj-voice-uri': 'gone' }); V.play(T3); await wait(100); assert.equal(e.said.length, 0);
   });
   await t('P1-1 기본 목소리 동의 뒤에는 읽음 · 동의 거두면 다시 0', async () => {
     const { V, e, store } = load([], { 'hj-voice-default-ok': '1' }); assert.ok(V.play(T3)); await wait(900); assert.equal(e.said.length, 3);
-    V.forgetDefault(); assert.ok(!('hj-voice-default-ok' in store)); assert.equal(V.play(T3), false);
+    V.forgetDefault(); assert.ok(!('hj-voice-default-ok' in store)); const n = e.said.length; V.play(T3); await wait(300); assert.equal(e.said.length, n);
   });
   await t('P1-1 직접 고른 온라인 목소리는 그 목소리로 읽음', async () => {
     const { V, e } = load([net], { 'hj-voice-uri': 'ko-net' }); let used = null; e.ss.speak = u => { used = u.voice; }; V.play('하나예요.'); await wait(200); assert.equal(used && used.voiceURI, 'ko-net');
@@ -82,6 +83,11 @@ async function t(name, f) { try { await f(); console.log('통과', name); } catc
     const vs = [loc]; const { V, e } = load(vs); V.play(T3); await wait(160); vs.length = 0; vs.push(net); await wait(600); assert.equal(e.said.length, 1);
   });
 
+  await t('v4 목소리를 정하지 못하면(지정 실패) 읽지 않음 — 동의 없음', async () => {
+    const { V, e } = load([loc]); global.SpeechSynthesisUtterance = function (t) { this.text = t; Object.defineProperty(this, 'voice', { set() { throw new Error('x'); }, get() { return null; } }); };
+    let d = null; V.play(T3, { done: ok => { d = ok; } }); await wait(300); assert.equal(e.said.length, 0); assert.equal(d, false);
+    global.SpeechSynthesisUtterance = window.SpeechSynthesisUtterance;
+  });
   // ── P1-2 멈춤 경쟁 ──
   await t('P1-2(a) 같은 단추 120ms 안에 시작→멈춤→시작: 첫 문장 1번만', async () => {
     const { V, e } = load([loc]); V.play(T3); await wait(40); V.stop(); V.play(T3); await wait(900);

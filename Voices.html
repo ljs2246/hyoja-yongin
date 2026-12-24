@@ -30,7 +30,7 @@ button[aria-pressed=true]{background:#7A3510;color:#fff;border-color:#7A3510}
 <li><strong>음성 데이터 설치</strong> → <strong>한국어</strong>에서 목소리를 내려받거나 골라요. 내려받을 때는 데이터 요금이 들 수 있으니 와이파이에서 해 주세요.</li>
 <li>휴대폰 설정에서 소리를 들어 확인한 뒤, 이 화면을 닫았다가 다시 열고 「🔊 들어 보기」를 눌러요.</li>
 </ol></div>
-<div class="box" id="okbox" hidden><p class="note" style="margin:0 0 8px">지금은 「휴대폰 안」 목소리를 확인하지 못해, 동의하신 대로 휴대폰 기본 목소리로 읽고 있어요.</p><button type="button" id="okoff">기본 목소리 동의 거두기</button></div>
+<div class="box" id="okbox" hidden><p class="note" style="margin:0 0 8px">「휴대폰 안」 목소리를 확인하지 못할 때 휴대폰 기본 목소리로 읽기로 동의하셨어요(공개 안내 글만, 가족 연락처 제외).</p><button type="button" id="okoff">기본 목소리 동의 거두기</button></div>
 <p class="note">「휴대폰 안」 목소리는 글을 밖으로 보내지 않고 휴대폰에서 읽어요. 「온라인」 목소리와 휴대폰 기본 목소리는 인터넷으로 글을 보내 읽을 수 있어서, 직접 고르거나 동의하셨을 때만 써요. 응급상황에는 소리 읽기를 기다리지 말고 바로 119로 전화하세요.</p>
 <a class="back" href="home.html">처음 화면으로 ›</a>
 </div>
@@ -55,7 +55,7 @@ button[aria-pressed=true]{background:#7A3510;color:#fff;border-color:#7A3510}
    c.onclick=function(){V.choose(v.voiceURI);draw();speak(v);};
    r.appendChild(p);r.appendChild(c);d.appendChild(t);d.appendChild(s);d.appendChild(r);listEl.appendChild(d);});
   document.getElementById('one').hidden=!(vs.length<=1);   /* 목소리가 하나뿐이거나 없으면 휴대폰 설정 안내 */
-  document.getElementById('okbox').hidden=!(V.defaultOk()&&!V.pick());
+  document.getElementById('okbox').hidden=!V.defaultOk();   /* 동의했으면 언제나 거두기 단추 보임 */
   if(ch){var x=document.createElement('button');x.type='button';x.textContent='자동으로 고르기(처음 설정)';x.onclick=function(){V.choose(null);draw();};listEl.appendChild(x);}
  }
  document.getElementById('okoff').onclick=function(){V.forgetDefault();V.stop();draw();};
