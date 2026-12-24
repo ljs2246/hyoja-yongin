@@ -1,0 +1,31 @@
+name: 시험 - 병의원 자료 받기 프로그램
+# [시험 전용 2026-12-24 · 클로드] test/clinic-probe-20261224 갈래에서만 실행. main·운영 사이트·약국 자동 갱신과 무관.
+# 가상 자료 시험(16개)을 먼저 통과해야 실제 공공 자료를 받아 같은 시험 갈래의 data/clinics*.json 에만 저장.
+on:
+  push:
+    branches: [ "test/clinic-probe-20261224" ]
+    paths: [ "scripts/fetch_clinics.py", "scripts/test_fetch_clinics.py", ".github/workflows/test-clinic-fetch.yml" ]
+permissions:
+  contents: write
+concurrency:
+  group: test-clinic-fetch
+  cancel-in-progress: false
+jobs:
+  fetch:
+    if: github.ref == 'refs/heads/test/clinic-probe-20261224'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 가상 자료 시험
+        run: python3 -m unittest scripts/test_fetch_clinics.py scripts/test_fetch_data.py
+      - name: 병의원 자료 받기
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python3 scripts/fetch_clinics.py || echo "받기 보류(상태 파일만 저장)"
+      - name: 병의원 파일만 저장
+        run: |
+          git config user.name "시험 실행"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/clinics.json data/clinics_status.json 2>/dev/null || git add data/clinics_status.json
+          test -z "$(git status --porcelain | grep -v -E '^[AM]  data/clinics(_status)?\.json$')" || { echo "병의원 파일 밖 변경 — 저장 안 함"; exit 1; }
+          git diff --cached --quiet || (git commit -m "시험 결과: 병의원 자료(시험 갈래, 운영 미반영)" && git push)
