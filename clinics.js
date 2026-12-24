@@ -1,4 +1,8 @@
-/* 동네 병·의원 찾기 (시험 갈래 v3, 2026-12-24, 작성: 클로드)
+/* 동네 병·의원 찾기 (시험 갈래 v4, 2026-12-24, 작성: 클로드)
+   - v4 = HJ-013 v03 피트 재검수 P1·P2 반영: 절전 뒤 경과 시간이 멈출 수 있어 화면 복귀·시계 어긋남 때 서버 시각을 다시 받고,
+     받기 전·실패 때는 전화·진료시간을 숨김(119 안내는 그대로). 숨길 때 화면 읽기 이름표에서도 번호 제거.
+     공개용 줄 검사 통일: 종류 필수·허용 목록, 부속(공백 무시)·번호 가림·보류 표시 줄이 있으면 자료 전체를 쓰지 않음.
+     대표 결정 12-24 17:41: 0507·050 안심번호는 전화로 띄우지 않음(고정 규칙).
    - v3 = HJ-013 v02 피트 재검수 P1·P2·P3 반영: 휴대폰 시계 대신 자료를 받을 때의 서버 시각(Date 머리글)+경과 시간으로 판단,
      1분마다·화면 다시 볼 때 다시 판정해 오래되면 전화·시간을 함께 숨김, 서버 시각이 없으면 숨김.
      좌표 범위·출처·이름 길이 검사, 부속·번호 가림·같은 이름+주소 다른 코드는 보류 표시가 없어도 화면이 따로 뺌.
@@ -100,7 +104,7 @@
     }
     if (!HPID.test(r.hpid || '') || !r.dutyName || r.dutyName.length > 200 || !guOf(r.dutyAddr) || r.dutyAddr.length > 200) return false;
     if ('dutyTel1' in r && !TEL.test(r.dutyTel1)) return false;
-    if ('dutyDivNam' in r && !/^[가-힣()A-Za-z ]{1,20}$/.test(r.dutyDivNam)) return false;
+    if (!PUBLIC[r.dutyDivNam] || HOLD_NAME.test(r.dutyName) || HOLD_NAME.test(r.dutyAddr) || '보류' in r) return false;   // [v4 P2] 공개용 파일에는 공개 대상만(수집기 public_ok와 같은 규칙)
     if (('wgs84Lat' in r) !== ('wgs84Lon' in r)) return false;
     if ('wgs84Lat' in r) {
       var la = +r.wgs84Lat, lo = +r.wgs84Lon;
@@ -186,13 +190,24 @@
     if (!box) return;
     var state = { gu: '', kind: 'clinic', q: '', shown: PAGE };
     var data = null, clock = null;
+    var wall0 = 0, perf0 = 0, syncing = false;
     function now() { return clock ? clock(performance.now()) : null; }
+    function mark() { wall0 = Date.now(); perf0 = performance.now(); }
+    /* [v4 P1] 서버 시각 다시 받기: 받는 동안·실패 때는 clock 없음 → 전화·진료시간 숨김 */
+    function resync(after) {
+      if (syncing) return; syncing = true; clock = null; after();
+      fetch('data/clinics.json?hjfresh=' + Date.now(), { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+        if (r.ok && r.headers.get('x-hj-src') !== 'cache') { clock = trustedClock(r.headers.get('date'), performance.now()); mark(); }
+      }).catch(function () {}).then(function () { syncing = false; after(); });
+    }
+    /* 휴대폰 시계와 경과 시간이 1분 넘게 어긋나면(절전 등으로 경과 측정이 멈춤) 다시 받음 */
+    function drift() { return Math.abs((Date.now() - wall0) - (performance.now() - perf0)) > 60000; }
     var msg = el('div', 'font-size:20px;line-height:1.5;color:#6A4A33', '병·의원 목록을 불러오고 있어요…');
     box.appendChild(msg);
 
     fetch('data/clinics.json?hjfresh=' + Date.now(), { cache: 'no-store' }).then(function (r) {
       if (!r.ok || r.headers.get('x-hj-src') === 'cache') throw 0;
-      clock = trustedClock(r.headers.get('date'), performance.now());
+      clock = trustedClock(r.headers.get('date'), performance.now()); mark();
       return r.json();
     }).then(function (d) {
       if (!validData(d)) throw 0;
@@ -237,9 +252,9 @@
         var o = !!now() && fresh(data['자료 받은 때'], now());
         if (o !== ok) { ok = o; oldNote.hidden = ok; draw(); }
       }
-      setInterval(recheck, 60000);
-      document.addEventListener('visibilitychange', function () { if (!document.hidden) recheck(); });
-      root.addEventListener('pageshow', recheck);
+      setInterval(function () { if (drift()) resync(recheck); else recheck(); }, 60000);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) resync(recheck); });   // [v4 P1] 복귀하면 늘 서버 시각 다시 받기
+      root.addEventListener('pageshow', function (e) { if (e && e.persisted) resync(recheck); else recheck(); });
       var count = el('div', 'font-size:20px;font-weight:700;color:#3B2314');
       count.setAttribute('aria-live', 'polite');
       var list = el('div', 'display:flex;flex-direction:column;gap:14px');
@@ -284,6 +299,7 @@
         if (!n || !fresh(when, n)) {
           e.preventDefault();
           a.removeAttribute('href');
+          a.setAttribute('aria-label', r.dutyName + ' 전화번호는 자료가 오래되어 숨겼어요');   // [v4 P1] 화면 읽기에서도 번호 제거
           a.textContent = '자료가 오래되어 전화번호를 숨겼어요';
           a.style.background = '#8A8A8A';
         }

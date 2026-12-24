@@ -33,7 +33,7 @@ assert.equal(c.validData(D([ok,ok])),false);                      // 기관 코�
 assert.equal(c.validData(D([ok],{'건수':2})),false);
 assert.equal(c.validData(D([ok],{'자료 받은 때':'2026-11-31 10:00'})),false);
 assert.equal(c.validData(D([ok],{'과목표':{}})),false);           // 모르는 맨 바깥 칸
-assert.equal(c.validData(D([Object.assign({},ok,{'보류':'종류가 공개 대상 아님'})])),true);
+assert.equal(c.validData(D([Object.assign({},ok,{'보류':'종류가 공개 대상 아님'})])),false);   // v4: 공개용 파일에 보류 줄 있으면 거부
 // P5 공개 대상
 const L=[ok,
  Object.assign({},ok,{hpid:'A0000002',dutyName:'나 소아과의원',dutyAddr:'경기도 용인시 수지구 가로 2'}),
@@ -64,4 +64,14 @@ const L3=[ok,Object.assign({},ok,{hpid:'A0000009',dutyName:'(주)가상부속의
   Object.assign({},ok,{hpid:'A0000011',dutyName:'같은의원',dutyAddr:'경기도 용인시 처인구 같은로  1'}),
   Object.assign({},ok,{hpid:'A0000012',dutyName:'가상의원 [번호 가림]'})];
 assert.deepEqual(c.filter(L3,{kind:'clinic'}).map(r=>r.hpid),['A0000001']);   // 보류 표시가 없어도 부속·같은 이름주소·번호 가림은 뺌
-console.log('병·의원 화면 규칙 시험 v3 통과');
+// v4 P2 공개용 줄 검사 통일(수집기 public_ok와 같게)
+const nk=Object.assign({},ok); delete nk.dutyDivNam;
+assert.equal(c.validData(D([nk])),false);                                         // 종류 없음
+assert.equal(c.validData(D([Object.assign({},ok,{dutyDivNam:'조산원'})])),false);  // 허용 밖 종류
+assert.equal(c.validData(D([Object.assign({},ok,{dutyName:'가상 부속   의원'})])),false);   // 공백 여러 개 부속
+assert.equal(c.validData(D([Object.assign({},ok,{dutyName:'가상의원 [번호 가림]'})])),false);
+assert.equal(c.validData(D([ok],{'자료 받은 때':'2026-02-30 10:00'})),false);    // 없는 날짜
+// 대표 결정 12-24 17:41: 0507·050 안심번호는 전화로 띄우지 않음
+assert.equal(c.phone(Object.assign({},ok,{dutyTel1:'0507-1332-0398'})),null);
+assert.equal(c.phone(Object.assign({},ok,{dutyTel1:'050-1234-5678'})),null);
+console.log('병·의원 화면 규칙 시험 v4 통과');

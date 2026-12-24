@@ -1,8 +1,10 @@
 # 용인 일반 병·의원 자료 받기 (시험 갈래 전용 v2, 2026-12-24, 작성: 클로드)
 # 출처: 국립중앙의료원 「전국 병·의원 찾기 서비스」(공공데이터포털 15000736, B552657/HsptlAsembySearchService)
+# v4 = HJ-013 v03 피트 재검수 P2 반영(아래 [v4]): 없는 날짜 거부·부속 판단을 공백 무시 정규식으로·공개 대상 검사(public_ok)를 화면과 같게
+#      + 대표 결정 12-24 17:41 「반영해」: 0507·050 안심번호는 전화로 띄우지 않음(고정 규칙, 공식 확인 안건 닫음)
 # v3 = HJ-013 v02 피트 재검수 P1~P5 반영(아래 [v3] 표시) · v2 = HJ-013 v01 피트 P1~P6 · 제미나이 P1~P7 반영 (대표 결정 12-24 16:00 「피트 권장안대로 진행해」)
 #  - P1 대표전화: 숫자·줄표·공백·괄호만 있는 '단일 번호'만 구분 기호를 맞춤. 글자·팩스·여러 번호(~ , / 등)·휴대폰은 보류.
-#        050X 안심번호는 공식 근거 확인 전까지 보류. 수집기·기준 파일·화면이 같은 규칙.
+#        050X 안심번호는 전화로 띄우지 않음(대표 결정 12-24 17:41 고정 규칙). 수집기·기준 파일·화면이 같은 규칙.
 #  - P2 진료시간: 00:00~23:59, 시작 < 끝일 때만 그 요일을 남김(자정 넘김·24/25시는 보류). 보류 줄 수도 10% 기준에 셈.
 #  - P3 저장 직전 최종 자료 전체를 다시 검사(허용 칸·모양·휴대폰 모양·기관 코드 겹침) — 어긋나면 저장 안 함.
 #  - P4 진료과목: 공식 코드표 대조 전까지 받지 않음(과목 80개 조회 중단 → 호출 약 3~6번).
@@ -37,7 +39,26 @@ _TEL_RAW = re.compile(r"^(?:\(0[0-9]{1,2}\)|0[0-9]{1,2}\)?)[ -]*[0-9]{3,4}[ -]*[
 _COORD_LAT = re.compile(r"^[0-9]{2}\.[0-9]{1,15}$", re.ASCII)
 _COORD_LON = re.compile(r"^[0-9]{3}\.[0-9]{1,15}$", re.ASCII)
 _SAFE_TEXT = re.compile(r"^[^\x00-\x1f\x7f]{1,200}$")
-_HOLD_WORDS = ("부속의원", "부속 의원", "부속치과", "부속 치과")
+_HOLD_RE = re.compile(r"부속\s*(?:의원|치과)")   # [v4 P2] 공백 여러 개도 같게(화면 HOLD_NAME과 같은 규칙)
+_WHEN_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}$", re.ASCII)
+
+
+def when_ok(v):
+    """[v4 P2] 'YYYY-MM-DD HH:MM' 실제 달력 날짜·24시 미만만 (화면 parseWhen과 같은 규칙)."""
+    if not isinstance(v, str) or not _WHEN_RE.fullmatch(v):
+        return False
+    try:
+        datetime.strptime(v, "%Y-%m-%d %H:%M")
+        return True
+    except ValueError:
+        return False
+
+
+def public_ok(r):
+    """[v4 P2] 공개용 줄 검사(화면 filter·validData와 같은 규칙): 허용 종류·부속·번호 가림·보류 표시 없음."""
+    return ("보류" not in r and r.get("dutyDivNam") in PUBLIC_KINDS
+            and not _HOLD_RE.search(r.get("dutyName", "")) and not _HOLD_RE.search(r.get("dutyAddr", ""))
+            and "[번호 가림]" not in r.get("dutyName", "") and "[번호 가림]" not in r.get("dutyAddr", ""))
 
 fd.MIN_FIRST.setdefault(NAME, 800)        # 첫 기준 자료: 800곳 이상 (12-24 시험 1,295곳)
 fd.MIN_GU_FIRST.setdefault(NAME, 150)     # 첫 기준 자료: 세 구 모두 150곳 이상 (시험 291·507·497)
@@ -242,7 +263,7 @@ def mark_public(rows):
     for r in rows:
         if r.get("dutyDivNam") not in PUBLIC_KINDS:
             hold(r, "종류가 공개 대상 아님")
-        elif any(w in r["dutyName"] for w in _HOLD_WORDS):
+        elif _HOLD_RE.search(r["dutyName"]) or _HOLD_RE.search(r["dutyAddr"]):
             hold(r, "회사·기관 부속 의원(일반 이용 근거 미확인)")
         elif "[번호 가림]" in r["dutyName"] or "[번호 가림]" in r["dutyAddr"]:
             hold(r, "이름·주소에 번호 가림")
@@ -329,6 +350,8 @@ def build(now):
         raise RuntimeError("0건")
     rows, log = prepare(rows, per_gu_raw)
     pub = [r for r in rows if "보류" not in r]
+    if not all(public_ok(r) for r in pub):
+        raise RuntimeError("공개 대상 검사 실패")
     status = {"상태": "수집 성공", "전체": len(rows), "공개 대상": len(pub), "구별": fd.gu_counts(rows),
               "공개 대상(구별)": fd.gu_counts(pub), "받은 건수(구별)": per_gu_raw, "호출 수": CALLS["n"],
               "뺀 줄": log["뺀 줄"], "보류 칸": log["보류 칸"], "고친 칸": log["고친 칸"], "공개 제외": log["공개 제외"],
@@ -353,10 +376,11 @@ def read_prev(path):
         if "확인한 때" in d and "자료 받은 때" not in d:
             rows, _ = prepare([dict(r) for r in L if isinstance(r, dict)])
             return [r for r in rows if "보류" not in r], "v1 변환"
-        if set(d) != {"자료 받은 때", "출처", "건수", "목록"} or not d["출처"] or not isinstance(d["자료 받은 때"], str):
+        if set(d) != {"자료 받은 때", "출처", "건수", "목록"} or not isinstance(d["출처"], str) or not d["출처"].strip() \
+                or not when_ok(d["자료 받은 때"]):
             return [], "손상"
         final_check([dict(r) for r in L])
-        if any("보류" in r for r in L):
+        if not all(public_ok(r) for r in L):
             return [], "손상"
         return L, "정상"
     except Exception:

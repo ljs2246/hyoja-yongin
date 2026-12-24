@@ -75,6 +75,37 @@ class PhoneTests(unittest.TestCase):          # P1
                 self.assertEqual(fc.read_prev(p)[1], "손상")
 
 
+class V4Tests(unittest.TestCase):             # HJ-013 v03 피트 재검수 P2 + 대표 결정 12-24 17:41(0507)
+    def test_when_ok(self):
+        self.assertTrue(fc.when_ok("2026-12-24 15:33"))
+        for v in ("2026-02-30 10:00", "2026-12-24 24:00", "2026-12-24 10:60", "２026-12-24 10:00", "2026-12-24", None, 5):
+            self.assertFalse(fc.when_ok(v), v)
+
+    def test_prev_bad_date_is_damaged(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "c.json")
+            L = [fc.prepare([row(1)])[0][0]]
+            json.dump({"자료 받은 때": "2026-02-30 10:00", "출처": "가상", "건수": 1, "목록": L}, open(p, "w", encoding="utf-8"), ensure_ascii=False)
+            self.assertEqual(fc.read_prev(p)[1], "손상")
+
+    def test_busok_spaces(self):
+        rows = [row(1, dutyName="가상 부속   의원"), row(2, dutyName="가상부속치과"), row(3)]
+        fc.mark_public(rows)
+        self.assertIn("보류", rows[0]); self.assertIn("보류", rows[1]); self.assertNotIn("보류", rows[2])
+
+    def test_public_ok_same_as_screen(self):
+        self.assertTrue(fc.public_ok(row(1)))
+        self.assertFalse(fc.public_ok(row(1, dutyDivNam="조산원")))
+        r = row(1); del r["dutyDivNam"]; self.assertFalse(fc.public_ok(r))
+        self.assertFalse(fc.public_ok(row(1, dutyName="가상 부속 의원")))
+        self.assertFalse(fc.public_ok(row(1, dutyName="가상의원 [번호 가림]")))
+        self.assertFalse(fc.public_ok(dict(row(1), 보류="x")))
+
+    def test_0507_never_phone(self):
+        for v in ("0507-1332-0398", "050-1234-5678", "05071332039"):
+            self.assertIsNone(fc.normalize_tel(v), v)
+
+
 class V3Tests(unittest.TestCase):             # HJ-013 v02 피트 재검수 사례
     def test_fullwidth_and_reversed_paren(self):
         self.assertIsNone(fc._TEL_OK.fullmatch("031-１２３-４５６７"))
