@@ -26,7 +26,7 @@ const mock=(vs)=>`(()=>{const vs=${JSON.stringify(vs)};window.__said=[];window._
   const k=s.lastIndexOf('응급상황에는 바로 일일구로 전화하세요.');ok(k>=1,'전체 읽기: 119 안내 먼저 '+JSON.stringify(s.slice(0,4)));
   ok(await bs[0].getAttribute('aria-pressed')==='false','전체 읽기 시작하면 🔊 단추 원래대로');
   // 화면 가려짐 → 멈춤
-  const n0=(await said(p)).length;await p.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
+  const n0=await p.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));return window.__said.length;});   /* 신호와 개수 세기를 한 번에(사이에 새 문장이 끼지 않게) */
   await p.waitForTimeout(800);ok((await said(p)).length===n0,'화면 가려지면 멈춤(더 읽지 않음)');
   ok(await p.$eval('#hj-readbar button',x=>x.getAttribute('aria-pressed'))==='false','멈춘 뒤 전체 읽기 단추 원래대로');
   ok(await p.evaluate(()=>window.__max)<=1,'동시 발화 1개 이하');ok(!p.__errs.length,'오류 0 '+p.__errs.join('|'));await c.close();}
