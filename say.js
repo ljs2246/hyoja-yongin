@@ -16,8 +16,8 @@ function speak(b,text){
   if(!OK){window.__hjSayNotice();return;}
   if(cur===b){try{speechSynthesis.cancel();}catch(x){}reset();return;}
   try{speechSynthesis.cancel();}catch(x){}reset();cur=b;b.setAttribute('aria-pressed','true');b.textContent='■';
-  setTimeout(function(){var u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.rate=0.9;
-    var v=(speechSynthesis.getVoices()||[]).filter(function(x){return /^ko/i.test(x.lang);})[0];if(v)u.voice=v;
+  setTimeout(function(){var u=new SpeechSynthesisUtterance(text);
+    if(window.hjVoice)window.hjVoice.apply(u);else{u.lang='ko-KR';u.rate=0.9;}   /* [목소리 v1] 화면 전체 읽기와 같은 목소리·빠르기 */
     u.onend=u.onerror=function(){if(cur===b)reset();};speechSynthesis.speak(u);},120);}
 function mkBtn(label,text){var b=document.createElement('button');b.type='button';b.className='hj-say2';b.textContent='🔊';
   b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',label+' 소리로 듣기');

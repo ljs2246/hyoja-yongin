@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>목소리 고르기 · 효자 용인</title><link rel="stylesheet" href="theme.css">
+<style>
+body{margin:0;background:#FFF8ED;color:#4A3228;font-family:inherit}
+.wrap{max-width:560px;margin:0 auto;padding:16px;box-sizing:border-box}
+h1{font-size:26px;margin:4px 0 8px}.lead{font-size:18px;line-height:1.6;color:#6A4A33;margin:0 0 12px}
+.box{background:#fff;border:2px solid #F0D6B5;border-radius:18px;padding:12px;margin:10px 0}
+.box h2{font-size:20px;margin:0 0 8px}
+.v{display:flex;flex-direction:column;gap:8px;border-top:1px solid #F0E2D2;padding:10px 0}.v:first-of-type{border-top:0}
+.v strong{font-size:18px;overflow-wrap:anywhere}.v small{font-size:15px;color:#7A5A48}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button,.back{min-height:52px;border-radius:26px;border:2px solid #D9A066;background:#fff;color:#7A3510;font-size:18px;font-weight:700;padding:0 16px;font-family:inherit;flex:1 1 8em}
+button[aria-pressed=true]{background:#7A3510;color:#fff;border-color:#7A3510}
+.on{outline:3px solid #285E54;outline-offset:2px}
+.note{font-size:16px;line-height:1.6;color:#6A4A33}
+.back{display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:12px}
+</style></head>
+<body><div class="wrap" id="main-content">
+<h1>목소리 고르기</h1>
+<p class="lead">이 휴대폰에 들어 있는 한국어 목소리를 하나씩 들어 보고, 가장 편하게 들리는 목소리를 골라 주세요. 고른 목소리는 이 휴대폰에만 저장돼요.</p>
+<div class="box"><h2>말 빠르기</h2><div class="row" id="rates"></div></div>
+<div class="box"><h2>목소리</h2><div id="now" class="note"></div><div id="list"></div></div>
+<p class="note">「휴대폰 안」 목소리는 글을 밖으로 보내지 않고 휴대폰에서 읽어요. 「온라인」 목소리는 인터넷으로 글을 보내 읽을 수 있어서 자동으로 고르지 않아요. 응급상황에는 소리 읽기를 기다리지 말고 바로 119로 전화하세요.</p>
+<a class="back" href="home.html">처음 화면으로 ›</a>
+</div>
+<script src="voice.js"></script>
+<script>
+(function(){
+ var V=window.hjVoice,listEl=document.getElementById('list'),now=document.getElementById('now'),ratesEl=document.getElementById('rates');
+ var SAMPLE='안녕하세요, 효자 용인이에요. 예시 번호 031-123-4567로 전화할 수 있어요. 처인구 중부대로 1199에 있어요. 응급상황에는 119로 전화하세요.';
+ if(!V||!V.ok){listEl.innerHTML='<p class="note">지금 열린 화면에서는 소리 읽기를 쓸 수 없어요. 크롬이나 삼성 인터넷으로 열어 주세요.</p>';return;}
+ function speak(v){try{speechSynthesis.cancel();}catch(e){}var u=new SpeechSynthesisUtterance(V.text(SAMPLE));V.apply(u);if(v){try{u.voice=v;u.lang=v.lang||'ko-KR';}catch(e){}}speechSynthesis.speak(u);}
+ var RL={slow:'느리게',normal:'보통',fast:'조금 빠르게'};
+ function drawRates(){ratesEl.textContent='';Object.keys(RL).forEach(function(k){var b=document.createElement('button');b.type='button';b.textContent=RL[k];b.setAttribute('aria-pressed',V.rateKey()===k?'true':'false');b.onclick=function(){V.setRate(k);drawRates();speak(null);};ratesEl.appendChild(b);});}
+ function draw(){
+  var vs=V.list(),cur=V.pick(),ch=V.chosen();listEl.textContent='';
+  now.textContent=cur?('지금 쓰는 목소리: '+cur.name+(ch?' (직접 고름)':' (자동)')):'한국어 목소리를 찾지 못했어요. 휴대폰 설정에서 「텍스트 읽어 주기」 한국어를 내려받으면 생길 수 있어요.';
+  vs.slice().sort(function(a,b){return V.score(b)-V.score(a);}).forEach(function(v){
+   var d=document.createElement('div');d.className='v'+(cur&&cur.voiceURI===v.voiceURI?' on':'');
+   var t=document.createElement('strong');t.textContent=v.name;var s=document.createElement('small');s.textContent=(v.localService?'휴대폰 안':'온라인')+' · '+v.lang;
+   var r=document.createElement('div');r.className='row';
+   var p=document.createElement('button');p.type='button';p.textContent='🔊 들어 보기';p.onclick=function(){speak(v);};
+   var c=document.createElement('button');c.type='button';c.textContent=(cur&&cur.voiceURI===v.voiceURI)?'지금 쓰는 중':'이 목소리로 정하기';c.setAttribute('aria-pressed',(cur&&cur.voiceURI===v.voiceURI)?'true':'false');
+   c.onclick=function(){V.choose(v.voiceURI);draw();speak(v);};
+   r.appendChild(p);r.appendChild(c);d.appendChild(t);d.appendChild(s);d.appendChild(r);listEl.appendChild(d);});
+  if(ch){var x=document.createElement('button');x.type='button';x.textContent='자동으로 고르기(처음 설정)';x.onclick=function(){V.choose(null);draw();};listEl.appendChild(x);}
+ }
+ drawRates();draw();V.ready(draw);
+ window.addEventListener('pagehide',function(){try{speechSynthesis.cancel();}catch(e){}});
+})();
+</script>
+</body></html>

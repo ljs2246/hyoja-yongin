@@ -27,16 +27,16 @@
       var st=n.parentNode&&getComputedStyle(n.parentNode);if(st&&(st.display==='none'||st.visibility==='hidden'))continue;
       out.push(t);}
     var text=out.map(function(t){return /[.!?。…요다까]$/.test(t)?t:t+'.';}).join(' ');
-    text=text.replace(/\b119\b/g,'일일구').replace(/\b112\b/g,'일일이').replace(/\b129\b/g,'일이구')
-      .replace(/(\d)-(\d)/g,'$1 $2').replace(/(\d)-(\d)/g,'$1 $2').replace(/[「」]/g,'').replace(/(^|[.\s])[·•]\s*/g,'$1').replace(/[·•]/g,', ').replace(/\s{2,}/g,' ');
+    text=text.replace(/(^|[.\s])[·•]\s*/g,'$1').replace(/[·•]/g,', ');
+    text=window.hjVoice?window.hjVoice.text(text):text.replace(/\b119\b/g,'일일구').replace(/\b112\b/g,'일일이').replace(/\b129\b/g,'일이구').replace(/(\d)-(\d)/g,'$1 $2').replace(/(\d)-(\d)/g,'$1 $2').replace(/[「」]/g,'').replace(/\s{2,}/g,' ');   /* [목소리 v1] 버튼 읽기와 같은 숫자 읽기(전화번호 한 자리씩) */
     var parts=text.split(/(?<=[.!?])\s+/),chunks=[],cur='';
     parts.forEach(function(p){if((cur+' '+p).length>110&&cur){chunks.push(cur);cur=p;}else cur=cur?cur+' '+p:p;});
     if(cur)chunks.push(cur);return chunks;}
   function pickVoice(){var v=speechSynthesis.getVoices()||[];for(var i=0;i<v.length;i++){if(/^ko/i.test(v[i].lang))return v[i];}return null;}
   function next(){
     if(!speaking||!queue.length){speaking=false;label();return;}
-    var u=new SpeechSynthesisUtterance(queue.shift());u.lang='ko-KR';u.rate=0.9;
-    var v=pickVoice();if(v)u.voice=v;
+    var u=new SpeechSynthesisUtterance(queue.shift());
+    if(window.hjVoice)window.hjVoice.apply(u);else{u.lang='ko-KR';u.rate=0.9;var v=pickVoice();if(v)u.voice=v;}   /* [목소리 v1] 버튼 읽기와 같은 목소리·빠르기 */
     u.onend=next;u.onerror=function(ev){var er=ev&&ev.error;if(er==='interrupted'||er==='canceled'){speaking=false;queue=[];label();return;}speaking=false;queue=[];label();msg.style.display='block';msg.textContent='이 폰에서는 소리 읽기가 잘 되지 않아요.';};
     speechSynthesis.speak(u);}
   function stop(){speaking=false;queue=[];try{if(supported)speechSynthesis.cancel();}catch(e){}label();}
