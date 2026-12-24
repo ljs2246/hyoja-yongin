@@ -62,6 +62,26 @@ async function t(name, f) { try { await f(); console.log('통과', name); } catc
     const { V, e } = load([net], { 'hj-voice-uri': 'ko-net' }); let used = null; e.ss.speak = u => { used = u.voice; }; V.play('하나예요.'); await wait(200); assert.equal(used && used.voiceURI, 'ko-net');
   });
 
+
+  // ── v4 (피트 2회차) 가족 연락처(비공개)는 휴대폰 안 목소리로만 ──
+  await t('v4 비공개: 기본 목소리 동의만 있으면 0', async () => {
+    const { V, e } = load([], { 'hj-voice-default-ok': '1' }); assert.equal(V.play('엄마. 공 일 공.', { private: true }), false); await wait(300); assert.equal(e.said.length, 0);
+  });
+  await t('v4 비공개: 직접 고른 온라인 목소리로도 0', async () => {
+    const { V, e } = load([net], { 'hj-voice-uri': 'ko-net' }); assert.equal(V.play('엄마. 공 일 공.', { private: true }), false); await wait(300); assert.equal(e.said.length, 0);
+  });
+  await t('v4 비공개: 휴대폰 안 목소리면 그 목소리를 정해서 읽음', async () => {
+    const { V, e } = load([net, loc], { 'hj-voice-uri': 'ko-net' }); const used = []; const orig = e.ss.speak; e.ss.speak = u => { used.push(u.voice && u.voice.voiceURI); orig(u); };
+    assert.ok(V.play('엄마예요. 아빠예요.', { private: true })); await wait(700); assert.deepEqual(used, ['ko-loc', 'ko-loc']);
+  });
+  await t('v4 비공개: 읽는 중 휴대폰 안 목소리가 사라지면 다음 문장 0', async () => {
+    const vs = [loc]; const { V, e } = load(vs); let d = null; V.play('하나예요. 둘이에요. 셋이에요.', { private: true, done: ok => { d = ok; } });
+    await wait(160); vs.length = 0; vs.push(net); await wait(600); assert.equal(e.said.length, 1); assert.equal(d, false);
+  });
+  await t('v4 공개: 읽는 중 읽을 근거가 없어지면 멈춤(온라인으로 넘어가지 않음)', async () => {
+    const vs = [loc]; const { V, e } = load(vs); V.play(T3); await wait(160); vs.length = 0; vs.push(net); await wait(600); assert.equal(e.said.length, 1);
+  });
+
   // ── P1-2 멈춤 경쟁 ──
   await t('P1-2(a) 같은 단추 120ms 안에 시작→멈춤→시작: 첫 문장 1번만', async () => {
     const { V, e } = load([loc]); V.play(T3); await wait(40); V.stop(); V.play(T3); await wait(900);

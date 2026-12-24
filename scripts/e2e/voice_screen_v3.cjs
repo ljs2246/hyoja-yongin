@@ -8,7 +8,8 @@ const mock=(vs)=>`(()=>{const vs=${JSON.stringify(vs)};window.__said=[];window._
   cancel(){const o=cur;cur=[];o.forEach(u=>{clearTimeout(u._t);setTimeout(()=>u.onend&&u.onend(),5);});}};
  Object.defineProperty(window,'speechSynthesis',{value:ss,configurable:true});window.SpeechSynthesisUtterance=function(t){this.text=t;};})()`;
 (async()=>{const b=await chromium.launch();let fail=0;const ok=(c,m)=>{console.log((c?'통과 ':'실패 ')+m);if(!c)fail++;};
- async function page(vs,url,store){const c=await b.newContext({viewport:{width:384,height:820}});await c.addInitScript(mock(vs));
+ async function page(vs,url,store,fam){const c=await b.newContext({viewport:{width:384,height:820}});await c.addInitScript(mock(vs));
+  if(fam)await c.addInitScript(`try{localStorage.setItem('hyoja-family',JSON.stringify([{name:'가상엄마',phone:'01012345678'}]))}catch(e){}`);
   if(store)await c.addInitScript(`try{localStorage.setItem('hj-voice-default-ok','1')}catch(e){}`);
   const p=await c.newPage();p.__errs=[];p.on('pageerror',e=>p.__errs.push(String(e)));await p.goto('http://127.0.0.1:8790/'+url);await p.waitForTimeout(700);return {c,p};}
  const said=p=>p.evaluate(()=>window.__said.slice());
@@ -41,4 +42,17 @@ const mock=(vs)=>`(()=>{const vs=${JSON.stringify(vs)};window.__said=[];window._
   await p.screenshot({path:(process.env.SHOT||'/tmp')+'/voices_v3.png',fullPage:true});await p.click('#okoff');ok(!(await p.isVisible('#okbox')),'동의 거두기');
   ok(await p.evaluate(()=>localStorage.getItem('hj-voice-default-ok'))===null,'동의 기록 지움');await c.close();}
  {const {c,p}=await page([NET,LOC],'Voices.html');const t=await p.textContent('#list');ok(/온라인 · 글을 인터넷으로 보내 읽어요/.test(t)&&/온라인 목소리로 정하기/.test(t),'온라인 목소리 표시');await c.close();}
+
+ // 6) [v4] 가족 연락처(가상 자료): 기본 목소리 동의만 있으면 🔊·전체 읽기 모두 가족 이름·번호를 읽지 않음
+ {const {c,p}=await page([],'home.html',true,true);
+  const fb=await p.$('#hjFamily .hj-say2');ok(!!fb,'가족 칸에 🔊 있음');
+  if(fb){await fb.click();await p.waitForTimeout(500);ok((await said(p)).length===0,'가족 🔊: 동의만으로는 0');ok(await p.isVisible('#hj-voice-note'),'가족 🔊: 읽지 않은 이유 안내');}
+  await p.evaluate(()=>document.querySelector('#hj-readbar button').click());await p.waitForTimeout(500);await p.waitForFunction(()=>document.querySelector('#hj-readbar button').getAttribute('aria-pressed')==='false',null,{timeout:60000});const s=(await said(p)).join(' ');
+  ok(s.length>0&&!/가상엄마|공 일 공/.test(s),'전체 읽기(동의만): 가족 이름·번호 없음');ok(/가족 연락처는 휴대폰 안 목소리로만/.test(s),'전체 읽기: 뺀 이유 한 줄');await c.close();}
+ {const {c,p}=await page([LOC],'home.html',false,true);const fb=await p.$('#hjFamily .hj-say2');
+  if(fb){await fb.click();await p.waitForTimeout(900);ok(/가상엄마/.test((await said(p)).join(' ')),'휴대폰 안 목소리면 가족 🔊 읽음');}await c.close();}
+ // 7) [v4] 묻는 상자를 띄운 채 화면 떠남(pagehide) → 상자 닫힘, 늦게 「듣기」 눌러도 옛 요청 0
+ {const {c,p}=await page([],'Emergency.html');await p.click('.hj-say2');await p.waitForTimeout(200);
+  await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));ok(!(await p.isVisible('#hj-voice-ask')),'화면 떠나면 묻는 상자 닫힘');
+  await p.evaluate(()=>document.getElementById('hj-voice-ask-yes').click());await p.waitForTimeout(600);ok((await said(p)).length===0,'떠난 뒤 늦은 「듣기」: 옛 요청 0');await c.close();}
  await b.close();console.log(fail?`실패 ${fail}건`:'화면 시험 전부 통과');process.exit(fail?1:0);})();

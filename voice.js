@@ -1,4 +1,4 @@
-/* 효자 목소리 (시험 갈래 v3, 2026-12-25, 작성: 클로드)
+/* 효자 목소리 (시험 갈래 v4, 2026-12-25, 작성: 클로드)
    v1: 버튼 읽기(say.js)·화면 전체 읽기(read.js)가 같은 목소리·빠르기·숫자 읽기 규칙.
    v2: 짧은 문장으로 나눠 읽기, 그림 글자(이모지)·기호는 소리 내지 않음.
    v3 (피트·제미나이 1회차 보완):
@@ -9,6 +9,11 @@
      예약된 타이머·남은 문장·늦게 오는 끝남/오류 알림을 모두 무효로 함. 대기열은 언제나 1개 이하.
    - [P2-1] 전화번호를 먼저 통째로 읽고(한 자리씩), 따로 떨어진 119·112·129만 일일구·일일이·일이구.
    - [P2-3] 일일구·일일이가 들어간 문장은 앞뒤 쉼 없이 바로 읽음. 응급 화면 전체 읽기는 119 안내를 맨 먼저 읽음(read.js).
+   v4 (피트 2회차 보완):
+   - [P1] 가족 이름·전화번호처럼 사용자가 저장한 개인정보(비공개 표시)는 "휴대폰 안" 목소리로만 읽음.
+     기본 목소리 동의나 직접 고른 온라인 목소리로는 읽지 않음. 문장마다 휴대폰 안 목소리를 다시 확인함.
+     공개 안내 글도 문장마다 다시 확인해, 목록이 바뀌어 읽을 근거가 없어지면 멈춤.
+   - [P1] 묻는 상자도 조종기에 묶음: 멈춤·화면 떠남·다른 읽기가 오면 상자를 닫고, 늦게 「듣기」를 눌러도 옛 요청은 읽지 않음.
    고른 목소리·빠르기·동의는 이 휴대폰에만 저장(localStorage, 실패해도 동작). 서버로 보내지 않음. */
 (function () {
   if (window.hjVoice) return;
@@ -42,6 +47,8 @@
     return null;
   }
   function pick() { return chosen() || auto(); }
+  /* 휴대폰 안이 확인된 목소리: 직접 고른 목소리가 휴대폰 안이면 그것, 아니면 자동 */
+  function localVoice() { var c = chosen(); if (c && c.localService === true && !/network|online|cloud/i.test((c.name || '') + ' ' + (c.voiceURI || ''))) return c; return auto(); }
   function defaultOk() { return memOk || get(KEY_OK) === '1'; }
   /* 읽어도 되는가: 고른 목소리 또는 휴대폰 안 목소리가 있거나, 기본 목소리로 듣기에 동의함 */
   function allowed() { return !!pick() || defaultOk(); }
@@ -57,7 +64,7 @@
     return t.replace(NUM, function (m) { return EM[m] || m.split('-').map(digits).join(', '); })
       .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, ' ')   /* 그림 글자(🔊·📞 등)는 소리 내지 않음 */
       .replace(/[›↗→←▶▷●○■□◆◇※★☆|]/g, ' ').replace(/[!「」『』]/g, ' ').replace(/·/g, ', ')
-      .replace(/\s*[()]\s*/g, ', ').replace(/(,\s*){2,}/g, ', ').replace(/\s+/g, ' ').replace(/^[,\s]+|[,\s]+$/g, '').trim();
+      .replace(/\s*[()]\s*/g, ', ').replace(/(,\s*){2,}/g, ', ').replace(/\s+/g, ' ').replace(/\s+([.,?!])/g, '$1').replace(/^[,\s]+|[,\s]+$/g, '').trim();
   }
   /* 짧은 문장으로 나누기: 문장 끝(. ? !)에서 나누고, 60자를 넘으면 쉼표에서 한 번 더 */
   function chunks(t, max) {
@@ -88,6 +95,7 @@
   /* 멈추기: 세대 번호를 올려 예약·남은 문장·늦은 알림을 모두 무효로 */
   function stop() {
     gen++; timers.forEach(function (id) { clearTimeout(id); }); timers = [];
+    hideAsk();
     var d = curDone; curDone = null;
     try { if (OK) speechSynthesis.cancel(); } catch (e) {}
     if (d) try { d(false); } catch (e) {}
@@ -98,14 +106,19 @@
     opt = opt || {};
     stop();
     if (!OK) return false;
-    if (!opt.voice && !allowed()) { ask(function () { play(t, opt); }); if (opt.done) try { opt.done(false); } catch (e) {} return false; }
+    if (opt['private'] && !localVoice()) { notice('가족 이름과 전화번호는 「휴대폰 안」 목소리로만 읽어요. 이 휴대폰에서는 확인하지 못해 읽지 않았어요.'); if (opt.done) try { opt.done(false); } catch (e) {} return false; }
+    if (!opt['private'] && !opt.voice && !allowed()) { var ag = gen; ask(function () { if (ag === gen) play(t, opt); }); if (opt.done) try { opt.done(false); } catch (e) {} return false; }
     var list = Array.isArray(t) ? t.filter(Boolean) : chunks(t), i = 0, g = ++gen;
     curDone = opt.done || null;
     var gap = opt.gap == null ? 180 : opt.gap;
     function next() {
       if (g !== gen) return;
       if (i >= list.length) { finish(g, true); return; }
-      var s = list[i++], u = new SpeechSynthesisUtterance(s); apply(u, opt.voice);
+      /* 문장마다 다시 확인: 비공개는 휴대폰 안 목소리만, 공개는 읽을 근거(고른·휴대폰 안·동의)가 있을 때만 */
+      var lv = opt['private'] ? localVoice() : null;
+      if (opt['private'] && !lv) { finish(g, false); notice('휴대폰 안 목소리를 다시 확인하지 못해 가족 연락처 읽기를 멈췄어요.'); return; }
+      if (!opt['private'] && !opt.voice && !allowed()) { finish(g, false); return; }
+      var s = list[i++], u = new SpeechSynthesisUtterance(s); apply(u, lv || opt.voice);
       var settled = false;
       u.onend = function () { if (settled || g !== gen) return; settled = true; var nx = list[i]; later(next, (urgent(s) || (nx && urgent(nx))) ? 0 : gap, g); };
       u.onerror = function (ev) {
@@ -119,7 +132,17 @@
     later(next, opt.delay != null ? opt.delay : (urgent(first) ? 0 : 120), g);   // cancel 직후 바로 말하면 끊기는 휴대폰이 있어 잠깐 기다림(긴급 문장은 바로)
     return true;
   }
-  /* 휴대폰 안 목소리를 확인하지 못했을 때 한 번 묻기 */
+  function hideAsk() { try { var n = document.getElementById('hj-voice-ask'); if (n) n.hidden = true; } catch (e) {} }
+  function notice(msg) {
+    try {
+      var n = document.getElementById('hj-voice-note');
+      if (!n) { n = document.createElement('div'); n.id = 'hj-voice-note'; n.setAttribute('role', 'status');
+        n.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:99999;background:#3B2A20;color:#fff;padding:14px 16px;border-radius:14px;font-size:17px;line-height:1.5;box-shadow:0 4px 16px rgba(0,0,0,.3)';
+        document.body.appendChild(n); }
+      n.textContent = msg; n.hidden = false; clearTimeout(n._t); n._t = setTimeout(function () { n.hidden = true; }, 7000);
+    } catch (e) {}
+  }
+  /* 휴대폰 안 목소리를 확인하지 못했을 때 한 번 묻기 (공개 안내 글만. 가족 연락처는 묻지 않고 읽지 않음) */
   function ask(go) {
     try {
       var n = document.getElementById('hj-voice-ask');
@@ -157,7 +180,7 @@
   }
   window.hjVoice = {
     ok: OK, list: list, pick: pick, auto: auto, chosen: chosen, score: score, text: text, apply: apply, ready: ready,
-    chunks: chunks, play: play, stop: stop, allowed: allowed, defaultOk: defaultOk, busy: function () { return !!curDone; },
+    chunks: chunks, play: play, stop: stop, allowed: allowed, defaultOk: defaultOk, localVoice: localVoice, busy: function () { return !!curDone; },
     rates: RATES, rateKey: rateKey,
     choose: function (uri) { return set(KEY_V, uri || null); },
     setRate: function (k) { return set(KEY_R, RATES[k] ? k : null); },

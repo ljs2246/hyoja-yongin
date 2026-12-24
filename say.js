@@ -4,12 +4,7 @@ var OK=('speechSynthesis' in window)&&!!window.SpeechSynthesisUtterance;
 /* 앱 안 화면 등 소리 기능이 없는 곳에서도 🔊는 보이고, 누르면 이유와 해결 방법을 알려 줌 */
 window.__hjSayNotice=function(){var n=document.getElementById('hj-say-notice');if(!n){n=document.createElement('div');n.id='hj-say-notice';n.setAttribute('role','status');n.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:99999;background:#3B2A20;color:#fff;padding:14px 16px;border-radius:14px;font-size:17px;line-height:1.5;box-shadow:0 4px 16px rgba(0,0,0,.3)';n.textContent='지금 열린 화면(앱 안 화면)에서는 소리 읽기를 쓸 수 없어요. 오른쪽 위 ⋮ 메뉴에서 「다른 브라우저로 열기」를 눌러 크롬이나 삼성 인터넷으로 열어 주세요.';document.body.appendChild(n);}n.hidden=false;clearTimeout(n._t);n._t=setTimeout(function(){n.hidden=true;},7000);};
 var path=location.pathname.split('/').pop()||'index.html',cur=null;
-var D={'0':'공','1':'일','2':'이','3':'삼','4':'사','5':'오','6':'육','7':'칠','8':'팔','9':'구'};
-function digits(s){return s.split('').map(function(c){return D[c];}).join(' ');}
-function say(t){t=t.replace(/([가-힣A-Za-z)])(\d)/g,'$1 $2');
-  return t.replace(/\b119\b/g,'일일구').replace(/\b112\b/g,'일일이').replace(/\b129\b/g,'일이구')
-  .replace(/\d{2,4}-\d{3,4}-\d{4}|\d{4}-\d{4}|\d{7,}|\b1\d{2,3}\b(?![\d월일년명원개번회시분세%])/g,function(m){return m.split('-').map(digits).join(', ');})
-  .replace(/[›↗!]/g,' ').replace(/·/g,', ').replace(/\s+/g,' ').trim();}
+/* [목소리 v4] 숫자 읽기 규칙은 voice.js text() 하나만 씀(옛 규칙 삭제) */
 function clean(a){return (a.textContent||'').replace(/\s+/g,' ').trim();}
 function reset(){document.querySelectorAll('.hj-say2').forEach(function(b){b.setAttribute('aria-pressed','false');b.textContent='🔊';});cur=null;}
 function speak(b,text){
@@ -19,7 +14,8 @@ function speak(b,text){
   if(cur===b){V.stop();reset();return;}
   reset();cur=b;b.setAttribute('aria-pressed','true');b.textContent='■';
   var me=b;   /* [목소리 v3] 하나뿐인 읽기 조종기: 다른 읽기·멈춤·화면 떠남이 이 읽기를 확실히 끝냄 */
-  if(!V.play(V.text(text),{done:function(){if(cur===me)reset();}})&&cur===me)reset();}
+  var priv=!!(b.closest&&b.closest('#hjFamily,[data-hj-private]'));   /* [목소리 v4] 가족 이름·전화번호는 휴대폰 안 목소리로만 */
+  if(!V.play(V.text(text),{private:priv,done:function(){if(cur===me)reset();}})&&cur===me)reset();}
 function mkBtn(label,text){var b=document.createElement('button');b.type='button';b.className='hj-say2';b.textContent='🔊';
   b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',label+' 소리로 듣기');
   b.onclick=function(e){e.preventDefault();e.stopPropagation();speak(b,text);};return b;}
@@ -41,7 +37,7 @@ if(urgent){wrapRow(urgent,mkBtn('급할 때','급할 때. 일일구, 병원, 약
 if(path==='Emergency.html'){
   document.querySelectorAll('main a[href^="tel:"],#main-content a[href^="tel:"]').forEach(function(a){
     if(a.closest('[data-hjnav]')||a.closest('.hj-tw2'))return;var t=clean(a);if(!t)return;
-    wrapRow(a,mkBtn(t,say(t)+'. 누르면 바로 전화가 걸려요.'),true);});
+    wrapRow(a,mkBtn(t,t+'. 누르면 바로 전화가 걸려요.'),true);});
   /* 약국·응급실 지도 찾기 버튼 묶음: 묶음마다 🔊 한 줄 */
   [['약국','가까운 약국을 지도에서 찾는 버튼이에요. 네이버 약국, 카카오 약국 중에서 고르세요.'],['응급실','가까운 응급실을 지도에서 찾는 버튼이에요. 네이버 응급실, 카카오 응급실 중에서 고르세요.']].forEach(function(k){
     var as=[].filter.call(document.querySelectorAll('a[target="_blank"]'),function(a){return clean(a).replace(/\s/g,'')===('네이버'+k[0])||clean(a).replace(/\s/g,'')===('카카오'+k[0]);});
@@ -65,8 +61,8 @@ if(path!=='Review.html'){
       var tail=a.tagName==='BUTTON'?' 버튼이에요.':/^tel:/.test(h)?'. 누르면 바로 전화가 걸려요.':/^https?:/.test(h)?'. 누르면 안내 화면이 열려요.':'. 누르면 그 화면으로 가요.';
       if(a.getAttribute('data-hjsaid'))return;
       var pn=a.parentNode,inText=a.tagName==='A'&&pn&&[].some.call(pn.childNodes,function(n){return n.nodeType===3&&n.textContent.trim();});
-      if(inText){a.setAttribute('data-hjsaid','1');if(pn.getAttribute('data-hjpar'))return;pn.setAttribute('data-hjpar','1');t=(pn.textContent||'').replace(/\s+/g,' ').trim();tail='';var rw=document.createElement('div');rw.className='hj-tw2 hj-pair';rw.appendChild(mkBtn('이 안내 문장',say(t)+tail));pn.parentNode.insertBefore(rw,pn.nextSibling);return;}
-      wrapRow(a,mkBtn(t.slice(0,40),say(t)+tail));}catch(e){window.__sayErr=(window.__sayErr||0)+1;}});}catch(x){}
+      if(inText){a.setAttribute('data-hjsaid','1');if(pn.getAttribute('data-hjpar'))return;pn.setAttribute('data-hjpar','1');t=(pn.textContent||'').replace(/\s+/g,' ').trim();tail='';var rw=document.createElement('div');rw.className='hj-tw2 hj-pair';rw.appendChild(mkBtn('이 안내 문장',t+tail));pn.parentNode.insertBefore(rw,pn.nextSibling);return;}
+      wrapRow(a,mkBtn(t.slice(0,40),t+tail));}catch(e){window.__sayErr=(window.__sayErr||0)+1;}});}catch(x){}
     fit();busy=false;}
   /* 글자를 크게 하면 한 줄에 안 들어가는 칸은 🔊를 위/아래로 옮겨요 */
   function fit(){try{[].slice.call(document.querySelectorAll('.hj-tw2:not(.hj-col):not(.hj-pair)')).forEach(function(w){

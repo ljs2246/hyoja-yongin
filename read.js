@@ -14,13 +14,15 @@
   var speaking=false,queue=[];
   function label(){btn.textContent=speaking?'멈추기':'소리로 읽어 주기';btn.setAttribute('aria-pressed',speaking?'true':'false');}
   function skip(n){var e=n.parentNode;while(e&&e!==wrap){
-    if(e.id==='hj-sizebar'||e.id==='hj-readbar'||e.id==='hj-sndbar'||e.hasAttribute&&(e.hasAttribute('data-hjnav')||e.hasAttribute('data-hjfoot')))return true;
+    if(e.id==='hj-sizebar'||e.id==='hj-readbar'||e.id==='hj-sndbar'||e.id==='hj-voice-ask'||e.id==='hj-voice-note'||e.hasAttribute&&(e.hasAttribute('data-hjnav')||e.hasAttribute('data-hjfoot')))return true;
+    if(e.id==='hjFamily'||e.hasAttribute&&e.hasAttribute('data-hj-private')){if(!privOk){privSkip=true;return true;}privIn=true;}   /* [목소리 v4] 가족 연락처는 휴대폰 안 목소리일 때만 */
     // A child can have display:block even when its ancestor is hidden.
     if(e.hidden||e.getAttribute&&e.getAttribute('aria-hidden')==='true')return true;
     var style=getComputedStyle(e);
     if(style.display==='none'||style.visibility==='hidden'||style.visibility==='collapse')return true;
     var t=e.tagName;if(t==='SCRIPT'||t==='STYLE'||t==='SVG'||t==='svg'||t==='NOSCRIPT')return true;
     e=e.parentNode;}return false;}
+  var privOk=false,privSkip=false,privIn=false;
   function collect(){
     var w=document.createTreeWalker(wrap,NodeFilter.SHOW_TEXT,null),out=[],n;
     while((n=w.nextNode())){var t=n.textContent.replace(/\s+/g,' ').trim();if(!t||skip(n))continue;
@@ -40,12 +42,13 @@
     if(speaking){stop();return;}
     var V=window.hjVoice;
     if(!V||!V.play){msg.style.display='block';msg.textContent='소리 읽기를 준비하지 못했어요. 화면을 닫았다가 다시 열어 주세요.';return;}
-    msg.style.display='none';queue=collect();
+    privOk=!!(V.localVoice&&V.localVoice());privSkip=false;privIn=false;msg.style.display='none';queue=collect();
+    if(privSkip&&queue.length){queue.push('가족 연락처는 휴대폰 안 목소리로만 읽어요.');}
     if(!queue.length){msg.style.display='block';msg.textContent='읽을 내용이 없어요.';return;}
     if(/Emergency\.html$/.test(location.pathname))queue.unshift('응급상황에는 바로 일일구로 전화하세요.');   /* [목소리 v3] 응급 화면은 119 안내를 맨 먼저 */
     try{window.__hjSayErr=null;}catch(e){}
     speaking=true;label();
-    var started=V.play(queue,{done:function(ok){speaking=false;label();
+    var started=V.play(queue,{private:privIn,done:function(ok){speaking=false;label();
       if(!ok&&window.__hjSayErr){msg.style.display='block';msg.textContent='이 폰에서는 소리 읽기가 잘 되지 않아요.';}}});
     if(!started){speaking=false;label();}};
   window.addEventListener('pagehide',stop);
