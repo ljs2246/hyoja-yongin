@@ -1,5 +1,5 @@
 name: 시험 - 병의원 자료 받기 프로그램
-# [시험 전용 v2 2026-12-24 · 클로드] test/clinic-probe-20261224 갈래에서만 실행. main·운영 사이트·약국 자동 갱신과 무관.
+# [시험 전용 v3 2026-12-24 · HJ-013 v02 피트 P4: 0/1/2 밖 종료는 실패] [v2 · 클로드] test/clinic-probe-20261224 갈래에서만 실행. main·운영 사이트·약국 자동 갱신과 무관.
 # 가상 자료 시험을 먼저 통과해야 실제 공공 자료를 받음. (HJ-013 피트 P6)
 #  - 받기 종료 번호 0: 자료·상태 두 파일 저장 / 1: 자료 파일이 바뀌지 않았을 때만 상태 파일 저장 / 2(복구 실패): 아무것도 올리지 않고 실패로 끝냄
 #  - 두 시험 실행(이 파일·test-clinic-probe.yml)은 같은 동시성 묶음 clinic-api 로 한 번에 하나만(호출 몰림 방지)
@@ -32,13 +32,18 @@ jobs:
           python3 scripts/fetch_clinics.py
           rc=$?
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
-          if [ "$rc" = "2" ]; then echo "복구 실패 — 아무것도 올리지 않음(사람 확인)"; exit 1; fi
-          exit 0
+          case "$rc" in
+            0|1) exit 0 ;;
+            2) echo "복구 실패 또는 상태 저장 실패 — 아무것도 올리지 않음(사람 확인)"; exit 1 ;;
+            *) echo "예상하지 못한 종료 번호 $rc — 아무것도 올리지 않음"; exit 1 ;;
+          esac
       - name: 결과 저장
         run: |
           git config user.name "시험 실행"
           git config user.email "actions@users.noreply.github.com"
-          if [ "${{ steps.get.outputs.rc }}" = "0" ]; then
+          rc="${{ steps.get.outputs.rc }}"
+          case "$rc" in 0|1) ;; *) echo "종료 번호 이상 — 저장 안 함"; exit 1 ;; esac
+          if [ "$rc" = "0" ]; then
             git add data/clinics.json data/clinics_status.json
           else
             git diff --quiet -- data/clinics.json || { echo "실패인데 자료 파일이 바뀜 — 저장 안 함"; exit 1; }

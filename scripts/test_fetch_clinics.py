@@ -1,6 +1,6 @@
-# 병·의원 받기 프로그램 시험 v2 (가상 자료만 사용, 2026-12-24, 작성: 클로드) — HJ-013 피트 P1~P6 재현 사례 포함
+# 병·의원 받기 프로그램 시험 v3(HJ-013 v02 피트 재검수 P1~P5 사례 추가) · v2 (가상 자료만 사용, 2026-12-24, 작성: 클로드) — HJ-013 피트 P1~P6 재현 사례 포함
 # (v1 시험은 scripts/폐기후보_v1_test_fetch_clinics.py 로 이름만 바꿔 보존)
-import importlib.util, json, os, tempfile, unittest
+import importlib.util, io, json, os, tempfile, unittest, urllib.error
 from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location("fetch_clinics", __file__.replace("test_fetch_clinics.py", "fetch_clinics.py"))
@@ -64,8 +64,73 @@ class PhoneTests(unittest.TestCase):          # P1
             p = os.path.join(t, "clinics.json")
             r = {k: v for k, v in row(1).items() if k in fc.CLINIC_FIELDS}; r["dutyTel1"] = "0507-1234-5678"
             with open(p, "w", encoding="utf-8") as f:
-                json.dump({"자료 받은 때": "2026-12-24 10:00", "건수": 1, "목록": [r]}, f, ensure_ascii=False)
+                json.dump({"자료 받은 때": "2026-12-24 10:00", "출처": "가상", "건수": 1, "목록": [r]}, f, ensure_ascii=False)
             self.assertEqual(fc.read_prev(p)[1], "손상")
+            r["dutyTel1"] = "031-333-4444"
+            for d in [{"자료 받은 때": "2026-12-24 10:00", "출처": "", "건수": 1, "목록": [r]},
+                      {"자료 받은 때": "2026-12-24 10:00", "출처": "가상", "건수": 1, "목록": [dict(r, 보류="x")]},
+                      {"자료 받은 때": "2026-12-24 10:00", "출처": "가상", "건수": 1, "목록": [r], "더": 1}]:
+                with open(p, "w", encoding="utf-8") as f:
+                    json.dump(d, f, ensure_ascii=False)
+                self.assertEqual(fc.read_prev(p)[1], "손상")
+
+
+class V3Tests(unittest.TestCase):             # HJ-013 v02 피트 재검수 사례
+    def test_fullwidth_and_reversed_paren(self):
+        self.assertIsNone(fc._TEL_OK.fullmatch("031-１２３-４５６７"))
+        self.assertIsNone(fc.normalize_tel("031)000(0000"))
+        self.assertIsNone(fc.normalize_tel("(031)(333)4444"))
+        rows, log = fc.clean_rows([row(1, dutyTel1="031-１２３-４５６７")])
+        self.assertNotIn("dutyTel1", rows[0])
+
+    def test_same_code_conflict_held(self):
+        rows, _ = fc.clean_rows([row(1), row(1, dutyTel1="031-999-9999"), row(2), row(2)])
+        rows, same, diff = fc.merge_same_code(rows)
+        self.assertEqual(len(rows), 2); self.assertEqual(same, 2); self.assertEqual(diff, 1)
+        self.assertEqual(rows[0]["보류"], "같은 기관 코드에 다른 정보"); self.assertNotIn("보류", rows[1])
+
+    def test_region_mismatch_dropped(self):
+        r = row(1); r["__q"] = "기흥구"
+        rows, log = fc.clean_rows([r])
+        self.assertEqual(rows, []); self.assertEqual(log["뺀 줄"], {"요청한 구와 주소의 구가 다름": 1})
+
+    def test_coord_range_and_length_in_final_check(self):
+        g = {k: v for k, v in row(1).items() if k in fc.CLINIC_FIELDS}
+        for bad in [dict(g, wgs84Lat="99.0"), dict(g, wgs84Lon="999.1"), dict(g, dutyName="가" * 201)]:
+            with self.assertRaises(RuntimeError):
+                fc.final_check([bad])
+
+    def test_http_429_not_retried(self):
+        fc.CALLS["n"] = 0
+        err = urllib.error.HTTPError("https://x", 429, "Too Many", {}, io.BytesIO(b""))
+        with patch.object(fd, "KEY", "가상키"), patch.object(fc.urllib.request, "urlopen", side_effect=err) as u, patch.object(fc.time, "sleep"):
+            with self.assertRaises(fc.ApiError) as c:
+                fc.page({"Q0": "경기도"}, 1)
+        self.assertEqual(u.call_count, 1); self.assertIn("HTTP: 429", str(c.exception)); self.assertNotIn("가상키", str(c.exception))
+
+    def test_connection_error_retried_three_times(self):
+        fc.CALLS["n"] = 0
+        with patch.object(fd, "KEY", "가상키"), patch.object(fc.urllib.request, "urlopen", side_effect=urllib.error.URLError("x")) as u, patch.object(fc.time, "sleep"):
+            with self.assertRaises(fc.ApiError):
+                fc.page({}, 1)
+        self.assertEqual(u.call_count, 3)
+
+    def test_result_code_quota_not_retried(self):
+        fc.CALLS["n"] = 0
+        body = b"<response><header><resultCode>22</resultCode><resultMsg>LIMITED</resultMsg></header></response>"
+        class R(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        with patch.object(fd, "KEY", "가상키"), patch.object(fc.urllib.request, "urlopen", side_effect=lambda *a, **k: R(body)) as u, patch.object(fc.time, "sleep"):
+            with self.assertRaises(fc.ApiError) as c:
+                fc.page({}, 1)
+        self.assertEqual(u.call_count, 1); self.assertIn("결과코드: 22", str(c.exception))
+
+    def test_call_cap(self):
+        fc.CALLS["n"] = fc.MAX_CALLS
+        with patch.object(fd, "KEY", "가상키"), self.assertRaises(fc.ApiError):
+            fc.page({}, 1)
+        fc.CALLS["n"] = 0
 
 
 class TimeTests(unittest.TestCase):           # P2
@@ -114,7 +179,7 @@ class FinalCheckTests(unittest.TestCase):     # P3
 
 class RunTests(unittest.TestCase):
     def run_main(self, call, out):
-        with patch.object(fd, "KEY", "가상키"), patch.object(fd, "call", side_effect=call):
+        with patch.object(fd, "KEY", "가상키"), patch.object(fc, "call", side_effect=lambda params: call(fc.LIST_OP, params)):
             return fc.main(out)
 
     def test_first_run_saves_without_departments(self):
@@ -122,17 +187,21 @@ class RunTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             self.assertEqual(self.run_main(call, t), 0)
             d = json.loads(rd(os.path.join(t, "clinics.json"))); s = json.loads(rd(os.path.join(t, "clinics_status.json")))
-            self.assertEqual(d["건수"], 901); self.assertEqual(s["공개 대상"], 900)
+            self.assertEqual(d["건수"], 900); self.assertEqual(s["공개 대상"], 900); self.assertEqual(s["전체"], 901)
+            self.assertFalse(any("보류" in r for r in d["목록"]))       # 공개용 파일에는 공개 대상만
+            self.assertEqual(s["공개 제외 목록"], [{"기관 코드": "A0099001", "이유": "회사·기관 부속 의원(일반 이용 근거 미확인)"}])
             self.assertNotIn("과목표", d); self.assertFalse(any("과목" in r or "dutyEtc" in r for r in d["목록"]))
             self.assertEqual(len(call.calls), 3)            # P4: 과목 조회 없음 → 구마다 1번
             self.assertEqual(s["기준 파일"], "없음")
 
-    def test_v1_file_is_not_baseline(self):
+    def test_v1_file_converted_as_baseline(self):     # [v3 P3] v1 자료를 버리지 않고 변환해 급감 검사에 씀
+        v1 = [dict(row(g * 10000 + i, gu), 과목=["D001"]) for g, gu in enumerate(GU) for i in range(300)]
         with tempfile.TemporaryDirectory() as t:
             with open(os.path.join(t, "clinics.json"), "w", encoding="utf-8") as f:
-                json.dump({"확인한 때": "2026-12-24 13:59", "건수": 1, "과목표": {}, "목록": [{"hpid": "A1", "과목": ["D001"]}]}, f)
+                json.dump({"확인한 때": "2026-12-24 13:59", "건수": len(v1), "과목표": {}, "목록": v1}, f, ensure_ascii=False)
+            self.assertEqual(self.run_main(world(n_per_gu=120), t), 1)          # 900 → 360 급감은 통과 못 함
             self.assertEqual(self.run_main(world(), t), 0)
-            self.assertEqual(json.loads(rd(os.path.join(t, "clinics_status.json")))["기준 파일"], "v1 형식")
+            self.assertEqual(json.loads(rd(os.path.join(t, "clinics_status.json")))["기준 파일"], "v1 변환")
 
     def test_first_run_too_small_held(self):
         with tempfile.TemporaryDirectory() as t:
@@ -158,7 +227,7 @@ class RunTests(unittest.TestCase):
 
     def test_list_failure_keeps_file(self):
         def boom(path, params):
-            raise RuntimeError("공공데이터 요청 실패 (URLError)")
+            raise fc.ApiError("연결")
         with tempfile.TemporaryDirectory() as t:
             self.assertEqual(self.run_main(world(), t), 0)
             before = rd(os.path.join(t, "clinics.json"))

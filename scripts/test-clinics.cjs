@@ -47,4 +47,21 @@ assert.deepEqual(c.filter(L,{kind:'dental'}).map(r=>r.hpid),['A0000005']);
 assert.deepEqual(c.filter(L,{q:'소아 과'}).map(r=>r.hpid),['A0000002']);
 assert.deepEqual(c.filter(L,{}).map(r=>r.hpid).includes('A0000003'),false);
 assert.deepEqual(c.filter(L,{}).map(r=>r.hpid).includes('A0000004'),false);
-console.log('병·의원 화면 규칙 시험 v2 통과');
+// v3 P1 믿을 수 있는 시각: 서버 Date + 경과 시간
+const ck=c.trustedClock('Thu, 24 Dec 2026 05:00:00 GMT',1000);
+assert.equal(ck(1000).toISOString(),'2026-12-24T05:00:00.000Z');
+assert.equal(ck(61000).toISOString(),'2026-12-24T05:01:00.000Z');
+assert.equal(ck(0).toISOString(),'2026-12-24T05:00:00.000Z');   // 거꾸로 가지 않음
+assert.equal(c.trustedClock(null,0),null); assert.equal(c.trustedClock('엉터리',0),null);
+const late=c.trustedClock('Thu, 23 Dec 2027 05:00:00 GMT',0)(0);
+assert.equal(c.fresh('2026-12-24 13:59',late),false);           // 서버 시각 기준 오래됨 → 휴대폰 시계와 무관하게 숨김
+// v3 P2 화면 독립 방어
+assert.equal(c.validData(D([Object.assign({},ok,{wgs84Lat:'99.1'})])),false);
+assert.equal(c.validData(D([Object.assign({},ok,{wgs84Lat:'37.1',wgs84Lon:'12.1'})])),false);
+assert.equal(c.validData(D([ok],{'출처':'  '})),false);
+const L3=[ok,Object.assign({},ok,{hpid:'A0000009',dutyName:'(주)가상부속의원'}),
+  Object.assign({},ok,{hpid:'A0000010',dutyName:'같은 의원',dutyAddr:'경기도 용인시 처인구 같은로 1'}),
+  Object.assign({},ok,{hpid:'A0000011',dutyName:'같은의원',dutyAddr:'경기도 용인시 처인구 같은로  1'}),
+  Object.assign({},ok,{hpid:'A0000012',dutyName:'가상의원 [번호 가림]'})];
+assert.deepEqual(c.filter(L3,{kind:'clinic'}).map(r=>r.hpid),['A0000001']);   // 보류 표시가 없어도 부속·같은 이름주소·번호 가림은 뺌
+console.log('병·의원 화면 규칙 시험 v3 통과');

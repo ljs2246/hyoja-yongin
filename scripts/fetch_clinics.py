@@ -1,6 +1,6 @@
 # 용인 일반 병·의원 자료 받기 (시험 갈래 전용 v2, 2026-12-24, 작성: 클로드)
 # 출처: 국립중앙의료원 「전국 병·의원 찾기 서비스」(공공데이터포털 15000736, B552657/HsptlAsembySearchService)
-# v2 = HJ-013 v01 피트 P1~P6 · 제미나이 P1~P7 반영 (대표 결정 12-24 16:00 「피트 권장안대로 진행해」)
+# v3 = HJ-013 v02 피트 재검수 P1~P5 반영(아래 [v3] 표시) · v2 = HJ-013 v01 피트 P1~P6 · 제미나이 P1~P7 반영 (대표 결정 12-24 16:00 「피트 권장안대로 진행해」)
 #  - P1 대표전화: 숫자·줄표·공백·괄호만 있는 '단일 번호'만 구분 기호를 맞춤. 글자·팩스·여러 번호(~ , / 등)·휴대폰은 보류.
 #        050X 안심번호는 공식 근거 확인 전까지 보류. 수집기·기준 파일·화면이 같은 규칙.
 #  - P2 진료시간: 00:00~23:59, 시작 < 끝일 때만 그 요일을 남김(자정 넘김·24/25시는 보류). 보류 줄 수도 10% 기준에 셈.
@@ -11,7 +11,8 @@
 #  - P6 종료 번호: 0 저장 성공 / 1 보류·실패(자료 파일 그대로, 상태 파일만) / 2 복구 실패(사람 확인, 아무것도 올리지 않음).
 # - 인증키는 환경변수 DATA_GO_KR_KEY 로만 읽고 출력하지 않는다(받기 함수는 fetch_data.py 것을 그대로 씀).
 # - 결과(data/clinics.json, data/clinics_status.json)는 약국·응급 자료와 따로 저장한다.
-import importlib.util, os, re, sys
+import importlib.util, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import xml.etree.ElementTree as ET
 from datetime import datetime
 
 _spec = importlib.util.spec_from_file_location("fetch_data", os.path.join(os.path.dirname(os.path.abspath(__file__)), "fetch_data.py"))
@@ -29,8 +30,12 @@ MAX_FIELD_HOLD = 0.10              # 한 종류(전화·좌표·종류·진료�
 MAX_PUBLIC_HOLD = 0.10             # 공개 제외(보류 표시) 줄이 10%를 넘으면 수집 이상으로 보고 저장 안 함
 PUBLIC_KINDS = {"의원", "병원", "종합병원", "요양병원", "치과의원", "치과병원", "한의원", "한방병원", "보건소", "보건지소", "보건진료소"}
 _DIV = re.compile(r"^[가-힣()A-Za-z ]{1,20}$")
-_TEL_OK = fd._TEL                  # 지역번호·대표번호(15XX 등)만. 050X 안심번호는 보류(P1)
-_TEL_RAW = re.compile(r"^[0-9\-() ]{8,20}$")   # 구분 기호를 맞춰도 되는 원문: ASCII 숫자·줄표·괄호·공백만
+# [v3 P2] ASCII 숫자만(파이썬 \\d는 전각 숫자도 받으므로 [0-9]와 re.ASCII 사용). 지역번호·대표번호(15XX 등)만, 050X 안심번호는 보류
+_TEL_OK = re.compile(r"^0(?:2|[3-6][1-5]|70|80)-[0-9]{3,4}-[0-9]{4}$|^1[5-9][0-9]{2}-[0-9]{4}$", re.ASCII)
+# [v3 P2] 구분 기호를 맞춰도 되는 원문 모양: (031)333-4444 · 031)333-4444 · 031-333-4444 · 031--333-4444 · 031 333 4444 · 숫자만 · 1588-1234
+_TEL_RAW = re.compile(r"^(?:\(0[0-9]{1,2}\)|0[0-9]{1,2}\)?)[ -]*[0-9]{3,4}[ -]*[0-9]{4}$|^0[0-9]{8,10}$|^1[5-9][0-9]{2}[ -]?[0-9]{4}$", re.ASCII)
+_COORD_LAT = re.compile(r"^[0-9]{2}\.[0-9]{1,15}$", re.ASCII)
+_COORD_LON = re.compile(r"^[0-9]{3}\.[0-9]{1,15}$", re.ASCII)
 _SAFE_TEXT = re.compile(r"^[^\x00-\x1f\x7f]{1,200}$")
 _HOLD_WORDS = ("부속의원", "부속 의원", "부속치과", "부속 치과")
 
@@ -40,9 +45,7 @@ fd.MIN_GU_FIRST.setdefault(NAME, 150)     # 첫 기준 자료: 세 구 모두 15
 
 def normalize_tel(v):
     """P1: 단일 대표번호의 구분 기호만 맞춤. 글자·여러 번호·휴대폰·050·모르는 모양은 None(보류)."""
-    if not isinstance(v, str) or not _TEL_RAW.match(v):
-        return None
-    if v.count("(") > 1 or v.count(")") > 1:
+    if not isinstance(v, str) or not _TEL_RAW.fullmatch(v):
         return None
     d = re.sub(r"[^0-9]", "", v)
     if d.startswith("01") or d.startswith("050"):
@@ -61,12 +64,88 @@ def normalize_tel(v):
 def day_ok(s, c):
     """P2: 시작·끝 모두 00:00~23:59이고 시작 < 끝."""
     def mins(t):
-        m = re.match(r"^([0-9]{2})([0-9]{2})$", t) if isinstance(t, str) else None
+        m = re.fullmatch(r"([0-9]{2})([0-9]{2})", t, re.ASCII) if isinstance(t, str) else None
         if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
             return None
         return int(m.group(1)) * 60 + int(m.group(2))
     a, b = mins(s), mins(c)
     return a is not None and b is not None and a < b
+
+
+class ApiError(RuntimeError):
+    """[v3 P4] 공공데이터 요청 실패 — 종류만 담음(주소·인증키는 담지 않음)."""
+    def __init__(self, kind, detail=""):
+        super().__init__(f"공공데이터 요청 실패({kind}{(': ' + detail) if detail else ''})")
+        self.kind = kind
+
+
+NO_RETRY_HTTP = {401, 403, 429}
+NO_RETRY_CODES = {"20", "22", "30", "31", "32", "33"}   # 등록 안 됨·한도 초과·키 오류 등(포털 공통 오류 코드) — 다시 부르지 않음
+CALLS = {"n": 0}
+MAX_CALLS = 40                    # [v3 P4] 한 번 실행에 최대 호출 수(정상은 구마다 2~3쪽 × 3구 ≈ 9번)
+
+
+def page(params, n):
+    """[v3 P4] 한 쪽 받기. HTTP 상태·결과 코드로 실패 종류를 나눠 기록, 인증·한도 오류는 다시 시도하지 않음."""
+    q = {"serviceKey": fd.KEY, "pageNo": str(n), "numOfRows": "200"}
+    q.update(params)
+    url = f"{fd.BASE}/{LIST_OP}?" + urllib.parse.urlencode(q, safe=":/")
+    last = ApiError("알 수 없음")
+    for attempt in range(3):
+        if CALLS["n"] >= MAX_CALLS:
+            raise ApiError("호출 상한", str(MAX_CALLS))
+        CALLS["n"] += 1
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:
+                body = r.read()
+            root = ET.fromstring(body)
+            code = (root.findtext(".//resultCode") or root.findtext(".//returnReasonCode") or "").strip()
+            if code not in ("00", ""):
+                e = ApiError("결과코드", code[:4])
+                if code in NO_RETRY_CODES:
+                    raise e
+                last = e
+            else:
+                items = [{c.tag: (c.text or "").strip() for c in it} for it in root.iter("item")]
+                t = root.findtext(".//totalCount")
+                return items, (int(t) if t and t.strip().isdigit() else None)
+        except ApiError:
+            raise
+        except urllib.error.HTTPError as e:
+            last = ApiError("HTTP", str(e.code))
+            if e.code in NO_RETRY_HTTP:
+                raise last
+        except urllib.error.URLError:
+            last = ApiError("연결")
+        except ET.ParseError:
+            last = ApiError("응답 모양")
+        except Exception as e:
+            last = ApiError(type(e).__name__)
+        time.sleep(3)
+    raise last
+
+
+def call(params):
+    """여러 쪽을 모두 받음(건수 일치·같은 쪽 반복 검사는 fetch_data.call과 같은 규칙)."""
+    rows, total, prev = [], None, None
+    for n in range(1, 31):
+        items, t = page(params, n)
+        if n == 1:
+            total = t
+        elif t != total:
+            raise ApiError("건수 바뀜")
+        if items and items == prev:
+            raise ApiError("같은 쪽 반복")
+        rows.extend(items)
+        if total is not None:
+            if len(rows) == total:
+                return rows
+            if not items or len(rows) > total:
+                raise ApiError("건수 불일치")
+        elif len(items) < 200:
+            return rows
+        prev = items
+    raise ApiError("쪽 상한")
 
 
 def fetch_gu():
@@ -75,10 +154,12 @@ def fetch_gu():
     for gu in fd.GU:
         got = []
         for q1 in (f"용인시{gu}", f"용인시 {gu}"):
-            got = fd.call(LIST_OP, {"Q0": "경기도", "Q1": q1})
+            got = call({"Q0": "경기도", "Q1": q1})
             if got:
                 break
         per[gu] = len(got)
+        for r in got:                       # [v3 P3] 구별 요청의 응답 지역 일치 검사
+            r["__q"] = gu
         rows += got
     return rows, per
 
@@ -89,7 +170,8 @@ def clean_rows(rows):
     def add(part, key):
         log[part][key] = log[part].get(key, 0) + 1
     out = []
-    for raw in fd.keep_fields(rows, CLINIC_FIELDS):
+    for raw0 in rows:
+        raw = {k: v for k, v in raw0.items() if k in CLINIC_FIELDS}
         r, bad = {}, False
         for k, v in raw.items():
             if not isinstance(v, str) or fd._CTRL.search(v):
@@ -104,6 +186,8 @@ def clean_rows(rows):
             add("뺀 줄", "이름·주소 없음 또는 너무 김"); continue
         if fd.gu_of(r["dutyAddr"]) is None:
             add("뺀 줄", "주소에서 용인시 구를 못 찾음"); continue
+        if raw0.get("__q") and fd.gu_of(r["dutyAddr"]) != raw0["__q"]:
+            add("뺀 줄", "요청한 구와 주소의 구가 다름"); continue
         if "dutyTel1" in r and not _TEL_OK.match(r["dutyTel1"]):
             fixed = normalize_tel(r["dutyTel1"])
             if fixed:
@@ -113,7 +197,7 @@ def clean_rows(rows):
         if "dutyDivNam" in r and not _DIV.match(r["dutyDivNam"]):
             del r["dutyDivNam"]; add("보류 칸", "종류")
         lat, lon = r.get("wgs84Lat"), r.get("wgs84Lon")
-        ok_coord = (isinstance(lat, str) and isinstance(lon, str) and fd._COORD_LAT.match(lat) and fd._COORD_LON.match(lon)
+        ok_coord = (isinstance(lat, str) and isinstance(lon, str) and _COORD_LAT.fullmatch(lat) and _COORD_LON.fullmatch(lon)
                     and fd._LAT[0] <= float(lat) <= fd._LAT[1] and fd._LON[0] <= float(lon) <= fd._LON[1])
         if not ok_coord:
             if lat or lon:
@@ -132,9 +216,25 @@ def clean_rows(rows):
     return out, log
 
 
+def merge_same_code(rows):
+    """[v3 P3] 같은 기관 코드: 내용이 같으면 하나만, 다르면 하나만 남기고 '보류'(어느 쪽이 맞는지 모름). (줄, 같은 것 수, 다른 것 수)"""
+    by, order = {}, []
+    for r in rows:
+        if r["hpid"] not in by:
+            by[r["hpid"]] = r; order.append(r["hpid"]); continue
+        if by[r["hpid"]] != r:
+            by[r["hpid"]].setdefault("보류", "같은 기관 코드에 다른 정보")
+    same = len(rows) - len(order)
+    diff = sum(1 for h in order if by[h].get("보류") == "같은 기관 코드에 다른 정보")
+    return [by[h] for h in order], same, diff
+
+
 def mark_public(rows):
     """P5: 공개하지 않을 줄에 '보류' 이유를 붙임(원본은 남김). 이유별 건수를 돌려줌."""
     cnt = {}
+    for r in rows:                         # merge_same_code가 이미 붙인 보류도 셈
+        if "보류" in r:
+            cnt[r["보류"]] = cnt.get(r["보류"], 0) + 1
     def hold(r, why):
         if "보류" not in r:
             r["보류"] = why
@@ -167,6 +267,8 @@ def final_check(rows):
                 raise RuntimeError("필수 칸이 빠진 줄이 있어 저장하지 않습니다.")
         if any(not isinstance(v, str) or fd._CTRL.search(v) for v in r.values()):
             raise RuntimeError("글자가 아닌 값이 있어 저장하지 않습니다.")
+        if len(r["dutyName"]) > 200 or len(r["dutyAddr"]) > 200:
+            raise RuntimeError("이름·주소가 너무 길어 저장하지 않습니다.")
         if not fd._SAFE_FORMAT["hpid"].match(r["hpid"]) or r["hpid"] in seen:
             raise RuntimeError("기관 코드 모양이 다르거나 겹쳐 저장하지 않습니다.")
         seen.add(r["hpid"])
@@ -182,26 +284,22 @@ def final_check(rows):
                 raise RuntimeError("진료시간 모양이 달라 저장하지 않습니다.")
         if ("wgs84Lat" in r) != ("wgs84Lon" in r):
             raise RuntimeError("좌표가 한쪽만 있어 저장하지 않습니다.")
-        if "wgs84Lat" in r and not (fd._COORD_LAT.match(r["wgs84Lat"]) and fd._COORD_LON.match(r["wgs84Lon"])):
-            raise RuntimeError("좌표 모양이 달라 저장하지 않습니다.")
+        if "wgs84Lat" in r and not (_COORD_LAT.fullmatch(r["wgs84Lat"]) and _COORD_LON.fullmatch(r["wgs84Lon"])
+                                    and fd._LAT[0] <= float(r["wgs84Lat"]) <= fd._LAT[1] and fd._LON[0] <= float(r["wgs84Lon"]) <= fd._LON[1]):
+            raise RuntimeError("좌표 모양·범위가 달라 저장하지 않습니다.")
     if fd.leftover_mobile(rows):
         raise RuntimeError("휴대폰 번호로 보이는 값이 남아 저장하지 않습니다.")
     return rows
 
 
-def build(now):
-    """받기 → 검사 → (자료, 상태). 실패하면 RuntimeError."""
-    try:
-        rows, per_gu_raw = fetch_gu()
-    except Exception as e:
-        raise RuntimeError("기관 목록 받기 실패: " + str(e)[:120])
-    if not rows:
-        raise RuntimeError("0건")
+def prepare(rows, per_gu_raw=None):
+    """받은 줄 → (전체 줄, 기록). 기준 파일(v1) 변환에도 같은 길을 씀."""
     rows, log = clean_rows(rows)
-    n_raw = sum(per_gu_raw.values())
-    dropped = sum(log["뺀 줄"].values())
-    if dropped > n_raw * MAX_ROW_DROP:
-        raise RuntimeError(f"이상한 줄이 {dropped}건으로 많아 저장하지 않습니다. 사람 확인 필요.")
+    if per_gu_raw is not None:
+        n_raw = sum(per_gu_raw.values())
+        dropped = sum(log["뺀 줄"].values())
+        if dropped > n_raw * MAX_ROW_DROP:
+            raise RuntimeError(f"이상한 줄이 {dropped}건으로 많아 저장하지 않습니다. 사람 확인 필요.")
     for what, cnt in log["보류 칸"].items():
         if cnt > len(rows) * MAX_FIELD_HOLD:
             raise RuntimeError(f"'{what}' 보류가 {cnt}건으로 많아 저장하지 않습니다. 사람 확인 필요.")
@@ -209,41 +307,60 @@ def build(now):
     if fd.leftover_mobile(rows):
         raise RuntimeError("휴대폰 번호로 보이는 값이 남아 저장하지 않습니다.")
     n0 = len(rows)
-    rows, dup = fd.dedupe(rows)
-    if dup > n0 * fd.MAX_DUP_RATIO:
-        raise RuntimeError(f"같은 기관이 {dup}건 겹쳐 수집 이상으로 보고 저장하지 않습니다.")
+    rows, same, diff = merge_same_code(rows)          # [v3 P3] 같은 코드 다른 정보는 보류(첫 줄만 남기지 않음)
+    if same > n0 * fd.MAX_DUP_RATIO:
+        raise RuntimeError(f"같은 기관이 {same}건 겹쳐 수집 이상으로 보고 저장하지 않습니다.")
     held = mark_public(rows)
     if sum(held.values()) > len(rows) * MAX_PUBLIC_HOLD:
         raise RuntimeError(f"공개 제외 줄이 {sum(held.values())}건으로 많아 저장하지 않습니다. 사람 확인 필요.")
     final_check(rows)
+    log.update({"겹친 줄": same, "같은 코드 다른 정보": diff, "공개 제외": held})
+    return rows, log
+
+
+def build(now):
+    """받기 → 검사 → (공개용 자료, 상태). [v3 P3] 공개용 파일에는 공개 대상만, 보류한 곳은 상태 파일에 기관 코드·이유만."""
+    CALLS["n"] = 0
+    try:
+        rows, per_gu_raw = fetch_gu()
+    except Exception as e:
+        raise RuntimeError("기관 목록 받기 실패: " + str(e)[:120])
+    if not rows:
+        raise RuntimeError("0건")
+    rows, log = prepare(rows, per_gu_raw)
     pub = [r for r in rows if "보류" not in r]
-    status = {"상태": "수집 성공", "건수": len(rows), "공개 대상": len(pub), "구별": fd.gu_counts(rows),
-              "공개 대상(구별)": fd.gu_counts(pub), "받은 건수(구별)": per_gu_raw,
-              "뺀 줄": log["뺀 줄"], "보류 칸": log["보류 칸"], "고친 칸": log["고친 칸"], "공개 제외": held,
+    status = {"상태": "수집 성공", "전체": len(rows), "공개 대상": len(pub), "구별": fd.gu_counts(rows),
+              "공개 대상(구별)": fd.gu_counts(pub), "받은 건수(구별)": per_gu_raw, "호출 수": CALLS["n"],
+              "뺀 줄": log["뺀 줄"], "보류 칸": log["보류 칸"], "고친 칸": log["고친 칸"], "공개 제외": log["공개 제외"],
+              "공개 제외 목록": [{"기관 코드": r["hpid"], "이유": r["보류"]} for r in rows if "보류" in r],
+              "겹친 줄": log["겹친 줄"], "같은 코드 다른 정보": log["같은 코드 다른 정보"],
               "과목": "받지 않음(공식 코드표 대조 전)"}
-    if dup:
-        status["겹친 줄"] = dup
     data = {"자료 받은 때": now, "출처": "국립중앙의료원 전국 병·의원 찾기 서비스(공공데이터포털)",
-            "건수": len(rows), "목록": rows}
+            "건수": len(pub), "목록": pub}
     return data, status
 
 
 def read_prev(path):
-    """기준 파일 읽기 — 새 자료와 같은 검사(P1·P3). (자료, '없음'/'정상'/'손상'/'v1 형식')
-    v1 형식(12-24 13:59 시험 자료, '확인한 때'·과목 칸)은 비교 기준으로 쓰지 않고 첫 기준 규칙(800곳·구별 150곳)을 적용."""
+    """기준 파일 읽기 — 새 자료와 같은 검사. (공개 대상 줄, '없음'/'정상'/'손상'/'v1 변환')
+    [v3 P3] v1 형식(12-24 시험 자료)은 버리지 않고 같은 규칙으로 변환해 비교 기준으로 씀(큰 감소를 그냥 통과시키지 않게)."""
     if not os.path.exists(path):
-        return {}, "없음"
+        return [], "없음"
     d = fd._read_json(path)
-    if isinstance(d, dict) and "확인한 때" in d and "자료 받은 때" not in d:
-        return {}, "v1 형식"
     try:
         L, n = d["목록"], d["건수"]
         if not isinstance(L, list) or not L or type(n) is not int or n != len(L):
-            return {}, "손상"
+            return [], "손상"
+        if "확인한 때" in d and "자료 받은 때" not in d:
+            rows, _ = prepare([dict(r) for r in L if isinstance(r, dict)])
+            return [r for r in rows if "보류" not in r], "v1 변환"
+        if set(d) != {"자료 받은 때", "출처", "건수", "목록"} or not d["출처"] or not isinstance(d["자료 받은 때"], str):
+            return [], "손상"
         final_check([dict(r) for r in L])
+        if any("보류" in r for r in L):
+            return [], "손상"
+        return L, "정상"
     except Exception:
-        return {}, "손상"
-    return d, "정상"
+        return [], "손상"
 
 
 def main(out=None):
@@ -253,12 +370,13 @@ def main(out=None):
     data_path, status_path = os.path.join(out, "clinics.json"), os.path.join(out, "clinics_status.json")
     now = datetime.now(fd.KST).strftime("%Y-%m-%d %H:%M")
     def fail(msg, extra=None):
-        st = {"자료 받은 때": now, "상태": "실패", "반영": "아니오", "이유": msg[:200]}
+        st = {"자료 받은 때": now, "상태": "실패", "반영": "아니오", "이유": msg[:200], "호출 수": CALLS["n"]}
         st.update(extra or {})
         try:
             fd.write_json_atomic(status_path, st)
         except Exception:
-            pass
+            print("상태 파일도 저장하지 못함")
+            return 2                       # [v3 P4] 상태 쓰기 실패도 드러냄
         print("병·의원 보류:", msg[:200])
         return 1
     if not fd.KEY:
@@ -271,7 +389,7 @@ def main(out=None):
     prev, state = read_prev(data_path)
     if state == "손상":
         return fail("이전 병·의원 자료 파일이 검사를 통과하지 못해 비교할 수 없어 저장하지 않습니다. 사람 확인 필요.", {"사람확인필요": [NAME]})
-    held = fd.check_drop(NAME, data["목록"], prev.get("목록") or [], int(prev.get("건수") or 0), pending_old)
+    held = fd.check_drop(NAME, data["목록"], prev, len(prev), pending_old)     # 공개 대상 건수·구별 급감 검사
     if held:
         return fail(held[0], {"급감대기": {NAME: held[1]}} if held[1] else {"사람확인필요": [NAME]})
     status.update({"자료 받은 때": now, "반영": "예", "출처": data["출처"], "기준 파일": state})
@@ -282,7 +400,7 @@ def main(out=None):
             print("병·의원 복구 실패:", str(e)[:200])
             return 2
         return fail("저장 중 오류(바꾼 파일은 원래대로 되돌림)")
-    print("병·의원 저장:", data["건수"], "곳 · 공개 대상", status["공개 대상"], "곳", status["구별"])
+    print("병·의원 저장: 공개 대상", status["공개 대상"], "곳 / 전체", status["전체"], "곳", status["구별"], "호출", CALLS["n"])
     return 0
 
 

@@ -1,4 +1,7 @@
-/* 동네 병·의원 찾기 (시험 갈래 v2, 2026-12-24, 작성: 클로드)
+/* 동네 병·의원 찾기 (시험 갈래 v3, 2026-12-24, 작성: 클로드)
+   - v3 = HJ-013 v02 피트 재검수 P1·P2·P3 반영: 휴대폰 시계 대신 자료를 받을 때의 서버 시각(Date 머리글)+경과 시간으로 판단,
+     1분마다·화면 다시 볼 때 다시 판정해 오래되면 전화·시간을 함께 숨김, 서버 시각이 없으면 숨김.
+     좌표 범위·출처·이름 길이 검사, 부속·번호 가림·같은 이름+주소 다른 코드는 보류 표시가 없어도 화면이 따로 뺌.
    - 자료: data/clinics.json (국립중앙의료원 전국 병·의원 찾기 서비스, 공공데이터포털)
    - 규칙(대표 결정 2026-12-24 10:00): 공식 대표번호만 · 날짜 표시 · 「가기 전에 전화로 다시 확인」
      · 자료 받은 날로부터 30일(한국 날짜)이 지나면 전화번호와 진료시간을 숨김 · 「지금 진료 중」은 표시하지 않음
@@ -31,6 +34,7 @@
   var MOB = /(?:^|[^0-9])(?:\+?82\D{0,4}0?|0)\D{0,3}1[016789](?:\D{0,3}\d){7,8}(?![0-9])/;
   var TIME = /^dutyTime[1-8][sc]$/;
   var ROWKEYS = /^(hpid|dutyName|dutyAddr|dutyDivNam|dutyTel1|wgs84Lat|wgs84Lon|dutyTime[1-8][sc]|보류)$/;
+  var HOLD_NAME = /부속\s*(의원|치과)|\[번호 가림\]/;
 
   function guOf(addr) { var m = GU_RE.exec(addr || ''); return m ? m[1] : null; }
 
@@ -55,6 +59,15 @@
   }
 
   function fresh(when, now) { var a = ageDays(when, now); return a !== null && a >= 0 && a <= HOLD_DAYS; }
+
+  /* 믿을 수 있는 지금 시각: 자료를 받을 때 서버가 알려 준 시각(Date 머리글) + 그 뒤 흐른 시간(휴대폰 시계를 되돌려도 영향 없음).
+     서버 시각이 없거나 읽을 수 없으면 null → 전화·진료시간 숨김 */
+  function trustedClock(dateHeader, perfNow) {
+    var t = Date.parse(typeof dateHeader === 'string' ? dateHeader : '');
+    if (!dateHeader || isNaN(t)) return null;
+    var p0 = typeof perfNow === 'number' ? perfNow : 0;
+    return function (perfLater) { return new Date(t + Math.max(0, (typeof perfLater === 'number' ? perfLater : p0) - p0)); };
+  }
 
   function mins(t) {
     var m = /^(\d{2})(\d{2})$/.exec(typeof t === 'string' ? t : '');
@@ -89,6 +102,10 @@
     if ('dutyTel1' in r && !TEL.test(r.dutyTel1)) return false;
     if ('dutyDivNam' in r && !/^[가-힣()A-Za-z ]{1,20}$/.test(r.dutyDivNam)) return false;
     if (('wgs84Lat' in r) !== ('wgs84Lon' in r)) return false;
+    if ('wgs84Lat' in r) {
+      var la = +r.wgs84Lat, lo = +r.wgs84Lon;
+      if (!/^[0-9]{2}\.[0-9]{1,15}$/.test(r.wgs84Lat) || !/^[0-9]{3}\.[0-9]{1,15}$/.test(r.wgs84Lon) || la < 33 || la > 39 || lo < 124 || lo > 132) return false;
+    }
     for (var d = 1; d <= 8; d++) {
       var s = r['dutyTime' + d + 's'], c = r['dutyTime' + d + 'c'];
       if ((s === undefined) !== (c === undefined)) return false;
@@ -102,7 +119,7 @@
     if (!d || typeof d !== 'object' || Array.isArray(d)) return false;
     var top = Object.keys(d).sort().join('|');
     if (top !== ['건수', '목록', '자료 받은 때', '출처'].sort().join('|')) return false;
-    if (!parseWhen(d['자료 받은 때']) || typeof d['출처'] !== 'string') return false;
+    if (!parseWhen(d['자료 받은 때']) || typeof d['출처'] !== 'string' || !d['출처'].trim() || d['출처'].length > 200) return false;
     var L = d['목록'];
     if (!Array.isArray(L) || L.length === 0 || d['건수'] !== L.length) return false;
     var seen = {};
@@ -115,14 +132,27 @@
 
   function sortKey(n) { return n.replace(/^(\s*[(（][^)）]{0,20}[)）]\s*)+/, ''); }
 
-  /* 고르기: 구·종류·이름(띄어쓰기 무시). 보류 표시·공개 대상 밖 종류는 언제나 뺌 */
+  /* 이름+주소가 같은데 기관 코드가 다른 줄(공식 확인 전 보류) */
+  function dupKeys(list) {
+    var seen = {}, dup = {};
+    list.forEach(function (r) {
+      if (!r || typeof r.dutyName !== 'string' || typeof r.dutyAddr !== 'string') return;
+      var k = r.dutyName.replace(/\s+/g, '') + '|' + r.dutyAddr.replace(/\s+/g, '');
+      if (seen[k] && seen[k] !== r.hpid) dup[k] = 1; else seen[k] = r.hpid;
+    });
+    return dup;
+  }
+
+  /* 고르기: 구·종류·이름(띄어쓰기 무시). 보류 표시·공개 대상 밖 종류·부속·번호 가림·같은 이름+주소 다른 코드는 언제나 뺌 */
   function filter(list, opt) {
+    var dup = dupKeys(list);
     var kind = null;
     for (var k = 0; k < KINDS.length; k++) if (KINDS[k].key === opt.kind) kind = KINDS[k];
     var q = (opt.q || '').replace(/\s+/g, '');
     return list.filter(function (r) {
       if (!r || typeof r.dutyName !== 'string' || typeof r.dutyAddr !== 'string') return false;
-      if ('보류' in r || !PUBLIC[r.dutyDivNam]) return false;
+      if ('보류' in r || !PUBLIC[r.dutyDivNam] || HOLD_NAME.test(r.dutyName) || HOLD_NAME.test(r.dutyAddr)) return false;
+      if (dup[r.dutyName.replace(/\s+/g, '') + '|' + r.dutyAddr.replace(/\s+/g, '')]) return false;
       var g = guOf(r.dutyAddr);
       if (!g || (opt.gu && g !== opt.gu)) return false;
       if (kind && !kind.test(r.dutyDivNam)) return false;
@@ -131,7 +161,7 @@
     }).sort(function (a, b) { var x = sortKey(a.dutyName), y = sortKey(b.dutyName); return x < y ? -1 : x > y ? 1 : 0; });
   }
 
-  var api = { guOf: guOf, ageDays: ageDays, fresh: fresh, hours: hours, phone: phone, filter: filter,
+  var api = { trustedClock: trustedClock, guOf: guOf, ageDays: ageDays, fresh: fresh, hours: hours, phone: phone, filter: filter,
     validData: validData, rowOk: rowOk, KINDS: KINDS, GU: GU, HOLD_DAYS: HOLD_DAYS };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
   root.HJClinics = api;
@@ -155,12 +185,15 @@
     var box = document.getElementById('hj-clinics');
     if (!box) return;
     var state = { gu: '', kind: 'clinic', q: '', shown: PAGE };
-    var data = null;
+    var data = null, clock = null;
+    function now() { return clock ? clock(performance.now()) : null; }
     var msg = el('div', 'font-size:20px;line-height:1.5;color:#6A4A33', '병·의원 목록을 불러오고 있어요…');
     box.appendChild(msg);
 
     fetch('data/clinics.json?hjfresh=' + Date.now(), { cache: 'no-store' }).then(function (r) {
-      if (!r.ok || r.headers.get('x-hj-src') === 'cache') throw 0; return r.json();
+      if (!r.ok || r.headers.get('x-hj-src') === 'cache') throw 0;
+      clock = trustedClock(r.headers.get('date'), performance.now());
+      return r.json();
     }).then(function (d) {
       if (!validData(d)) throw 0;
       data = d; box.removeChild(msg); build();
@@ -169,7 +202,7 @@
     });
 
     function build() {
-      var ok = fresh(data['자료 받은 때'], new Date());
+      var ok = !!now() && fresh(data['자료 받은 때'], now());
       box.appendChild(el('div', 'font-size:20px;line-height:1.5;font-weight:800;color:#5A3300;background:#FFE7B5;border-radius:14px;padding:12px',
         '병원이 공공기관에 알린 시간표예요. 실제 진료·휴진은 꼭 전화로 확인하세요.'));
       var form = el('form', 'display:flex;flex-direction:column;gap:12px;margin:0');
@@ -196,10 +229,17 @@
       nameIn.type = 'search'; nameIn.placeholder = '병원 이름으로 찾기'; nameIn.setAttribute('aria-label', '병원 이름으로 찾기');
       nameIn.oninput = function () { state.q = nameIn.value; state.shown = PAGE; draw(); };
       form.appendChild(nameIn);
-      if (!ok) {
-        box.appendChild(el('div', 'font-size:20px;line-height:1.5;background:#FFE7B5;border-radius:14px;padding:12px;color:#5A3300',
-          '자료를 받은 지 ' + HOLD_DAYS + '일이 넘었거나 휴대폰 날짜를 확인할 수 없어 전화번호와 진료시간은 숨겼어요. 이름과 주소만 보여 드려요.'));
+      var oldNote = el('div', 'font-size:20px;line-height:1.5;background:#FFE7B5;border-radius:14px;padding:12px;color:#5A3300',
+        '자료를 받은 지 ' + HOLD_DAYS + '일이 넘었거나 날짜를 확인할 수 없어 전화번호와 진료시간은 숨겼어요. 이름과 주소만 보여 드려요.');
+      oldNote.hidden = ok;
+      box.appendChild(oldNote);
+      function recheck() {                 // 1분마다·화면을 다시 볼 때 다시 판정 — 오래되면 전화·시간을 함께 숨김
+        var o = !!now() && fresh(data['자료 받은 때'], now());
+        if (o !== ok) { ok = o; oldNote.hidden = ok; draw(); }
       }
+      setInterval(recheck, 60000);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) recheck(); });
+      root.addEventListener('pageshow', recheck);
       var count = el('div', 'font-size:20px;font-weight:700;color:#3B2314');
       count.setAttribute('aria-live', 'polite');
       var list = el('div', 'display:flex;flex-direction:column;gap:14px');
@@ -213,7 +253,7 @@
         var found = filter(data['목록'], state);
         count.textContent = found.length + '곳을 찾았어요.';
         list.textContent = '';
-        found.slice(0, state.shown).forEach(function (r) { list.appendChild(card(r, ok, data['자료 받은 때'])); });
+        found.slice(0, state.shown).forEach(function (r) { list.appendChild(card(r, ok, data['자료 받은 때'], now)); });
         more.style.display = found.length > state.shown ? 'block' : 'none';
       }
       draw();
@@ -223,7 +263,7 @@
     }
   }
 
-  function card(r, ok, when) {
+  function card(r, ok, when, now) {
     var c = el('div', 'background:#fff;border:2px solid #F3C48E;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px');
     c.appendChild(el('div', 'font-size:22px;font-weight:900;color:#3B2314;overflow-wrap:anywhere', r.dutyName));
     if (r.dutyDivNam) c.appendChild(el('div', 'font-size:18px;color:#8A4B1F', r.dutyDivNam));
@@ -240,7 +280,8 @@
       a.href = 'tel:' + tel.replace(/-/g, '');
       a.setAttribute('aria-label', r.dutyName + ' 대표번호 ' + tel + ' 로 전화하기');
       a.addEventListener('click', function (e) {           // P2: 누르는 순간 날짜를 다시 확인(화면을 오래 열어 둔 경우)
-        if (!fresh(when, new Date())) {
+        var n = now();
+        if (!n || !fresh(when, n)) {
           e.preventDefault();
           a.removeAttribute('href');
           a.textContent = '자료가 오래되어 전화번호를 숨겼어요';
