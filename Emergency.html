@@ -248,7 +248,7 @@ function phApply(d0){
  var heldNow=st.hasAttribute('data-hj-ph-held');
  if(!d){if(!heldNow)phFail();return;}
  phDate(d);   /* [v69 F3] 검사를 통과한 자료면 멈추더라도 그 자료 날짜를 보여 줌(오래된 자료임을 알림) */
- if(phHeld(d0)){if(!heldNow)phHold(d);else if(clockBad())st.textContent=clockText();return;}   /* 오래된 자료면 멈춤 안내 */
+ if(phHeld(d0)){phHold(d);return;}   /* [v80 피트 P3-B] 오래된 자료면 늘 같은 자료로 멈춤 안내를 다시 씀 → 상태 문장·자료 날짜 줄이 같은 날짜 */
  RAW=d;DATA=d;DUP=null;cur=null;rows=[];shown=0;ls.textContent='';
  if(heldNow){st.removeAttribute('data-hj-ph-held');st.removeAttribute('role');st.textContent='';window.__hjPharmacyHeld=null;
   var g=document.querySelector('[data-hj-gubox][data-hj-held-hide]');if(g){g.style.display='';g.removeAttribute('data-hj-held-hide');}
@@ -270,7 +270,7 @@ setInterval(phAgain,60000);
 function phAgain(){if(phCheck())return;if(!DATA){if(st.hasAttribute('data-hj-ph-held')&&clockBad())st.textContent=clockText();phResume();return;}if(cur)pick(cur);}
 if(window.hjMedicalMaps&&window.hjMedicalMaps.watchClock)window.hjMedicalMaps.watchClock();
 document.addEventListener('visibilitychange',function(){if(!document.hidden)phAgain();});
-window.addEventListener('hj-clock',phAgain);
+window.addEventListener('hj-clock',function(){if(clockBad())phCancel();phAgain();});   /* [v80 피트 P3-A] 인터넷은 되는데 서버 시각 확인만 실패해도(시각 신뢰 상실) 받는 중인 요청을 무효화한 뒤 다시 검사 */
 })();
 </script>
 <script src="site.js?v=20261030m1"></script>
