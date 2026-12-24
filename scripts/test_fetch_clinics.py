@@ -155,6 +155,18 @@ class RunTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             self.assertEqual(self.run_main(world(extra=bad), {}, t), 1)
 
+    def test_one_dept_failure_keeps_list(self):
+        depts = {"D001": ["A0000001"]}
+        base = world(depts=depts)
+        def call(path, params):
+            if params.get("QD") == "D005":
+                raise RuntimeError("공공데이터 요청 실패 (URLError)")
+            return base(path, params)
+        with tempfile.TemporaryDirectory() as t:
+            self.assertEqual(self.run_main(call, depts, t), 0)
+            s = json.loads(rd(os.path.join(t, "clinics_status.json")))
+            self.assertEqual(s["과목"]["조회 실패 코드"], ["D005"]); self.assertEqual(s["건수"], 900)
+
     def test_no_key(self):
         with tempfile.TemporaryDirectory() as t, patch.object(fd, "KEY", ""):
             self.assertEqual(fc.main(t), 1)

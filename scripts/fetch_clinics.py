@@ -174,7 +174,10 @@ def info_names(hpid):
 
 def build(now):
     """받기 → 검사 → (자료, 상태). 실패하면 RuntimeError."""
-    rows, per_gu_raw = fetch_gu()
+    try:
+        rows, per_gu_raw = fetch_gu()
+    except Exception as e:
+        raise RuntimeError("기관 목록 받기 실패: " + str(e)[:120])
     if not rows:
         raise RuntimeError("0건")
     rows, log = clean_rows(rows)
@@ -194,14 +197,18 @@ def build(now):
     if dup > n0 * fd.MAX_DUP_RATIO:
         raise RuntimeError(f"같은 기관이 {dup}건 겹쳐 수집 이상으로 보고 저장하지 않습니다.")
     # 진료과목
-    dept_rows = {}
+    dept_rows, dept_fail = {}, []
     for code in DEPT_CODES:
         fd.time.sleep(0.3)          # [v1-3] 호출 간격(240번 넘게 부르므로 한꺼번에 몰리지 않게)
-        got, _ = fetch_gu({"QD": code})
+        try:
+            got, _ = fetch_gu({"QD": code})
+        except Exception:
+            dept_fail.append(code)  # [v1-4] 과목 하나 조회가 실패해도 기관 목록은 살림 — 그 과목만 빼고 기록
+            continue
         dept_rows[code] = [g.get("hpid") for g in got if isinstance(g.get("hpid"), str)]
     table, unsure = map_departments(dept_rows, info_names)
     used = [c for c, ids in dept_rows.items() if ids]
-    dept_ok = bool(used) and len(unsure) <= len(used) * MAX_DEPT_HOLD
+    dept_ok = bool(used) and len(unsure) <= len(used) * MAX_DEPT_HOLD and len(dept_fail) <= len(DEPT_CODES) * MAX_DEPT_HOLD
     ids = {r["hpid"] for r in rows}
     if dept_ok:
         by = {}
@@ -214,7 +221,7 @@ def build(now):
                 r["과목"] = sorted(by[r["hpid"]])
     status = {"상태": "수집 성공", "건수": len(rows), "구별": fd.gu_counts(rows), "받은 건수(구별)": per_gu_raw,
               "뺀 줄": log["뺀 줄"], "보류 칸": log["보류 칸"], "고친 칸": log.get("고친 칸", {}),
-              "과목": {"반영": "예" if dept_ok else "아니오", "확정 코드 수": len(table), "확정 못 한 코드": unsure}}
+              "과목": {"반영": "예" if dept_ok else "아니오", "확정 코드 수": len(table), "확정 못 한 코드": unsure, "조회 실패 코드": dept_fail}}
     if dup:
         status["겹친 줄"] = dup
     data = {"확인한 때": now, "출처": "국립중앙의료원 전국 병·의원 찾기 서비스(공공데이터포털)",
