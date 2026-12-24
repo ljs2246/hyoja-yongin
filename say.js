@@ -48,7 +48,7 @@ if(path==='Emergency.html'){
 
 /* 모든 화면: 눌러서 이동·전화·열기 하는 버튼마다 🔊 한 개. 🔊는 전화를 걸거나 화면을 옮기지 않고 읽어 주기만 함. */
 if(path!=='Review.html'){
-  var SKIP='#hj-voice-ask,[data-hjnav],[data-hjfoot],#hj-readbar,#hj-sizebar,#hj-sndbar,#sizeBtns,#hj-share-x,#hj-kakao,#hj-offline,footer,header,.hj-tw,.hj-tw2,.hj-say2,.hj-say,.home-nav,details.home-sound-settings,form,[role=tablist]';
+  var SKIP='#hj-voice-ask,#hj-install-help,[data-hjnav],[data-hjfoot],#hj-readbar,#hj-sizebar,#hj-sndbar,#sizeBtns,#hj-share-x,#hj-kakao,#hj-offline,footer,header,.hj-tw,.hj-tw2,.hj-say2,.hj-say,.home-nav,details.home-sound-settings,form,[role=tablist]';
   var busy=false;
   function pass(){
     if(busy)return;busy=true;
