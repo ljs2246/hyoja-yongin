@@ -58,12 +58,14 @@
   });
 
   function start() {
+    var busy = false;
     var btn = document.getElementById('hj-install');
     var box = document.getElementById('hj-install-help');
     if (!btn || !box) return;
     if (standalone(root)) { btn.hidden = true; box.hidden = true; return; }
+    var installed = false;                // [HJ-014 v03 P1] 설치 끝난 뒤에는 늦게 온 이전 요청 응답을 무시
     root.addEventListener('appinstalled', function () {
-      deferred = null;
+      installed = true; deferred = null; busy = false;
       box.hidden = false;
       box.textContent = '';
       var p = document.createElement('p'); p.textContent = '설치했어요. 휴대폰 첫 화면의 효자 아이콘을 누르면 바로 열려요.';
@@ -72,12 +74,11 @@
       btn.setAttribute('aria-expanded', 'false');
       box.focus();
     });
-    var busy = false;
     btn.addEventListener('click', function () {
-      if (busy) return;                     // 두 번 눌러도 설치 창은 한 번만(HJ-014 P1)
+      if (busy || installed) return;                     // 두 번 눌러도 설치 창은 한 번만(HJ-014 P1)
       if (deferred) {
         var d = deferred; deferred = null; busy = true;
-        var done = function (accepted) { busy = false; if (!accepted) show(); };
+        var done = function (accepted) { busy = false; if (!accepted && !installed) show(); };
         try {
           var p = d.prompt();                 // 설치 창 띄우기 실패(약속 거절 포함)·취소면 따라 하기 안내를 보여 줌
           var choice = d.userChoice;
@@ -89,6 +90,7 @@
       show();
     });
     function show(forced) {
+      if (installed) return;
       var k = forced || kind(root.navigator.userAgent);
       box.textContent = '';
       STEPS[k].forEach(function (line, i) {
