@@ -56,14 +56,21 @@ fd.MIN_FIRST.setdefault(NAME, 800)        # 첫 기준 자료: 800곳 이상 (12
 fd.MIN_GU_FIRST.setdefault(NAME, 150)     # 첫 기준 자료: 세 구 모두 150곳 이상 (시험 291·507·497)
 
 
+_Q1 = {}   # [v1-5] 구마다 결과가 나온 검색어 형식을 기억 — 과목 조회 때 빈 결과로 두 번 부르지 않게
+
+
 def fetch_gu(params=None):
-    """세 구를 다 받아 (줄 목록, 구별 건수). 구마다 띄어쓰기 두 형식을 시도(시험 때는 붙여 쓴 형식에서만 결과가 나옴)."""
+    """세 구를 다 받아 (줄 목록, 구별 건수). 구마다 띄어쓰기 두 형식을 시도(시험 때는 붙여 쓴 형식에서만 결과가 나옴).
+    과목 조회(params 있음)는 기관 목록 때 결과가 나온 형식 하나만 씀."""
     rows, per = [], {}
     for gu in fd.GU:
         got = []
-        for q1 in (f"용인시{gu}", f"용인시 {gu}"):
+        forms = [_Q1[gu]] if (params and gu in _Q1) else [f"용인시{gu}", f"용인시 {gu}"]
+        for q1 in forms:
             got = fd.call(LIST_OP, dict({"Q0": "경기도", "Q1": q1}, **(params or {})))
             if got:
+                if not params:
+                    _Q1[gu] = q1
                 break
         per[gu] = len(got)
         rows += got
