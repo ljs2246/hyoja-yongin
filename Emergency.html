@@ -142,6 +142,7 @@ svg[role=img]{animation:bob 3.2s ease-in-out infinite, glow 3.2s ease-in-out inf
 <button class="gu" data-gu="기흥구" style="min-height:52px;border-radius:26px;border:2px solid #D9A066;background:#fff;color:#B8501A;font-size:19px;font-weight:700;font-family:inherit">기흥구</button>
 <button class="gu" data-gu="수지구" style="min-height:52px;border-radius:26px;border:2px solid #D9A066;background:#fff;color:#B8501A;font-size:19px;font-weight:700;font-family:inherit">수지구</button>
 </div>
+<div data-hj-119-fixed="약국" style="font-size:18px;line-height:1.5;color:#7A3510;font-weight:700">응급상황에는 약국 목록과 상관없이 바로 119로 전화하세요.</div><!-- [v77 HJ-011 피트 P1·대표 20:37] 119 안내는 자바스크립트가 바꾸지 않는 고정 문장 -->
 <div id="phStatus" style="font-size:18px;line-height:1.5;color:#6A4A33"></div>
 <div id="phList" style="display:flex;flex-direction:column;gap:10px"></div>
 <button id="phMore" style="display:none;min-height:52px;border-radius:26px;border:2px solid #D9A066;background:#fff;color:#B8501A;font-size:19px;font-weight:700;font-family:inherit">더 보기</button>
@@ -196,6 +197,13 @@ function render(){
   ls.appendChild(box);}
  more.style.display=rows.length>shown?'block':'none';
 }
+/* [v77 HJ-011 피트 P1] 처음 약국 자료를 못 받았을 때(503·JSON 오류·저장본 거부·검사 실패): 구 단추·안내를 숨기고, 상태 문장은 phResume가 다시 켤 때까지 덮이지 않게 '멈춤'으로 표시 */
+function phFail(){DATA=null;cur=null;rows=[];shown=0;ls.textContent='';more.style.display='none';
+ var guBox=document.querySelector('[data-hj-gubox]');if(guBox&&guBox.style.display!=='none'){guBox.style.display='none';guBox.setAttribute('data-hj-held-hide','1');}
+ var guHint=document.querySelector('[data-hj-gu-hint]');if(guHint)guHint.style.display='none';
+ st.setAttribute('role','note');st.setAttribute('data-hj-ph-held','1');
+ st.textContent='지금은 약국 자료를 불러오지 못했어요. 응급의료포털에서 확인해 주세요. 응급상황에는 119로 연락해 주세요.';
+ var wrap=document.getElementById('phList');if(wrap&&!wrap.querySelector('[data-hj-eg]')){var eg=document.createElement('a');eg.setAttribute('data-hj-eg','1');eg.href='https://www.e-gen.or.kr/egen/search_pharmacy.do';eg.target='_blank';eg.rel='noopener';eg.textContent='응급의료포털에서 문 연 약국 찾기 ›';eg.style.cssText='display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:26px;border:2px solid #D9A066;background:#fff;color:#B8501A;font-size:19px;font-weight:700;text-decoration:none;padding:8px 12px;text-align:center';wrap.appendChild(eg);}}
 function phHold(d){var when=String((d&&d['확인한 때'])||''),m=/^(\d{4})-(\d{2})-(\d{2})/.exec(when);
  var fut=m&&(m[1]+'-'+m[2]+'-'+m[3])>new Date(nowMs()+9*3600000).toISOString().slice(0,10);
  if(cur)pendingGu=cur;DATA=null;cur=null;rows=[];shown=0;ls.textContent='';more.style.display='none';
@@ -223,7 +231,7 @@ function phResume(){if(DATA||resuming)return false;resuming=true;
  return true;}
 function phEnable(){var bs=document.querySelectorAll('.gu');for(var i=0;i<bs.length;i++)bs[i].onclick=function(){pick(this.getAttribute('data-gu'));};
  if(pendingGu){var g=pendingGu;pendingGu=null;pick(g);}}
-(function(){var bs=document.querySelectorAll('.gu');for(var i=0;i<bs.length;i++)bs[i].onclick=function(){pendingGu=this.getAttribute('data-gu');st.textContent='지금 시각과 약국 자료를 확인하고 있어요. 잠시만 기다려 주세요.';};})();
+(function(){var bs=document.querySelectorAll('.gu');for(var i=0;i<bs.length;i++)bs[i].onclick=function(){pendingGu=this.getAttribute('data-gu');if(!st.hasAttribute('data-hj-ph-held'))st.textContent='지금 시각과 약국 자료를 확인하고 있어요. 잠시만 기다려 주세요.';};})();   /* [v77] 멈춤·실패 문장(119 포함)은 덮지 않음 */
 var DH='';/* [v65 ④5] 검사 프로그램이 없거나 고장 나도 약국 목록은 멈춤(안전 쪽) */
 function phHeld(d){var M=window.hjMedicalMaps;return !M||typeof M.pharmacyHeldNow!=='function'||M.pharmacyHeldNow(d,DH);}
 function phCheck(){if(DATA&&phHeld(DATA)){phHold(DATA);return true;}return false;}
@@ -242,7 +250,8 @@ function pick(gu){
 var CK=window.hjMedicalMaps&&window.hjMedicalMaps.checkClock?window.hjMedicalMaps.checkClock():Promise.resolve();   // [v66] 서버 시각을 먼저 확인한 뒤 목록을 켬
 /* [v70 HJ-008 v10 · 피트 v09 P1] 처음 읽을 때도 저장본(x-hj-src: cache) 답은 새 자료로 쓰지 않음 → '불러오지 못함'으로 두고, 인터넷에서 새로 받으면(1분마다·화면 복귀) 켬 */
 fetch('data/pharmacy.json?hjfresh='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok||r.headers.get('x-hj-src')==='cache')throw 0;DH=r.headers.get('date')||'';return r.json();}).then(function(j){return CK.then(function(){return j;});}).then(function(d0){
- var d=(window.hjMedicalMaps&&window.hjMedicalMaps.cleanData)?(window.hjMedicalMaps.cleanData(d0,'pharmacy')||d0):d0;
+ var d=(window.hjMedicalMaps&&window.hjMedicalMaps.cleanData)?window.hjMedicalMaps.cleanData(d0,'pharmacy'):null;   /* [v77] 검사 프로그램이 없거나 검사 실패면 원래 자료를 쓰지 않고 실패 처리 */
+ if(!d)throw 0;
  DATA=d;var when=String(d['확인한 때']||''),m=/^(\d{4})-(\d{2})-(\d{2})/.exec(when);
  phDate(d);
  // [v62 HJ-008 ④7] 약국 자료가 2일보다 오래됐거나 날짜를 알 수 없으면 '운영 예정' 목록을 보여 주지 않아요(오래된 자료를 최신처럼 보이지 않게).
@@ -250,7 +259,7 @@ fetch('data/pharmacy.json?hjfresh='+Date.now(),{cache:'no-store'}).then(function
  RAW=d;if(phHeld(d0)){phHold(d);return;}
  if(false){var w=document.createElement('p');w.setAttribute('role','alert');w.style.cssText='font-size:18px;line-height:1.6;color:#86384a;margin:8px 0';w.textContent='자료 확인일이 오래됐어요. 반드시 응급의료포털에서 먼저 확인해 주세요. 급하면 119로 전화해 주세요.';document.getElementById('phSrc').parentNode.appendChild(w);}
  phEnable();
-}).catch(function(){st.textContent='지금은 약국 자료를 불러오지 못했어요. 응급의료포털에서 확인해 주세요. 응급상황에는 119로 연락해 주세요.';/* [v71 HJ-008 v11 · 대표 결정 12-22 B] 약국 자료는 휴대폰에 저장하지 않음 → 인터넷에서 못 받으면 응급의료포털 안내 단추로 대체 */var wrap=document.getElementById('phList');if(wrap&&!wrap.querySelector('[data-hj-eg]')){var eg=document.createElement('a');eg.setAttribute('data-hj-eg','1');eg.href='https://www.e-gen.or.kr/egen/search_pharmacy.do';eg.target='_blank';eg.rel='noopener';eg.textContent='응급의료포털에서 문 연 약국 찾기 ›';eg.style.cssText='display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:26px;border:2px solid #D9A066;background:#fff;color:#B8501A;font-size:19px;font-weight:700;text-decoration:none;padding:8px 12px;text-align:center';wrap.appendChild(eg);}});
+}).catch(function(){phFail();});   /* [v77 HJ-011 피트 P1] 처음 읽기 실패도 멈춤과 같게 처리 */
 more.onclick=function(){if(phCheck())return;shown+=10;render();};
 /* [v64 피트 F3] 열어 둔 화면도 1분마다·화면 복귀 때 다시 검사해, 기준을 넘으면 목록을 바로 지움 */
 setInterval(phAgain,60000);
