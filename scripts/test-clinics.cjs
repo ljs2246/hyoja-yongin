@@ -79,4 +79,7 @@ assert.equal(c.phone(Object.assign({},ok,{dutyTel1:'050-1234-5678'})),null);
 assert.deepEqual(c.filter([Object.assign({},ok,{dutyDivNam:'toString'})],{}),[]);
 assert.equal(c.validData(D([ok],{'출처':'가'.repeat(201)})),false);
 assert.equal(c.validData(D([ok],{'출처':'가'.repeat(200)})),true);
-console.log('병·의원 화면 규칙 시험 v5 통과');
+// v6 P2-3 휴대폰 모양: 전각 숫자·특수 공백·다른 숫자 문자도 거부(수집기와 같게), 일반 전화는 통과
+['가상 ０１０-１２３４-５６７８','가상 010\u3000 1234 5678','가상 ０10１２３４５６７８','가상 +82 10-1234-5678'].forEach(n=>assert.equal(c.validData(D([Object.assign({},ok,{dutyName:n})])),false,n));
+assert.equal(c.validData(D([Object.assign({},ok,{dutyName:'가상의원 031-333-4444'})])),true);
+console.log('병·의원 화면 규칙 시험 v6 통과');

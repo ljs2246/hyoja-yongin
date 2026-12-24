@@ -1,4 +1,4 @@
-/* 동네 병·의원 찾기 (시험 갈래 v5, — v5 = HJ-013 v04 피트 P2-1(허용 종류를 hasOwnProperty로 정확히)·P2-2(출처 200자 제한 수집기와 같게)
+/* 동네 병·의원 찾기 (시험 갈래 v6 — v6 = HJ-013 v05 피트 P2-3: 휴대폰 모양 검사를 수집기와 같게(전각 숫자·특수 공백) / v5 = HJ-013 v04 피트 P2-1(허용 종류를 hasOwnProperty로 정확히)·P2-2(출처 200자 제한 수집기와 같게)
    (이전 표기: 시험 갈래 v4, 2026-12-24, 작성: 클로드)
    - v4 = HJ-013 v03 피트 재검수 P1·P2 반영: 절전 뒤 경과 시간이 멈출 수 있어 화면 복귀·시계 어긋남 때 서버 시각을 다시 받고,
      받기 전·실패 때는 전화·진료시간을 숨김(119 안내는 그대로). 숨길 때 화면 읽기 이름표에서도 번호 제거.
@@ -36,7 +36,10 @@
   var GU_RE = /^경기도\s*용인시\s*(처인구|기흥구|수지구)(?=\s|,|\(|$)/;
   var HPID = /^[A-Z][0-9]{7}$/;
   var CTRL = /[\x00-\x1f\x7f]/;
-  var MOB = /(?:^|[^0-9])(?:\+?82\D{0,4}0?|0)\D{0,3}1[016789](?:\D{0,3}\d){7,8}(?![0-9])/;
+  /* [v6 P2-3] 수집기 fetch_data._MOB_WIDE·_norm과 같은 규칙: NFKC로 전각 숫자 등을 바꾸고 특수 공백을 띄어쓰기로, 숫자는 유니코드 숫자 전체 */
+  var MOB = /(?<![0-9])(?:\+?82\P{Nd}{0,4}0?|0)\P{Nd}{0,3}1[016789](?:\P{Nd}{0,3}\p{Nd}){7,8}(?![0-9])/u;
+  var SP = /[\u00a0\u1680\u2000-\u200b\u202f\u205f\u3000\ufeff]/g;
+  function norm(v) { return (v.normalize ? v.normalize('NFKC') : v).replace(SP, ' '); }
   var TIME = /^dutyTime[1-8][sc]$/;
   var ROWKEYS = /^(hpid|dutyName|dutyAddr|dutyDivNam|dutyTel1|wgs84Lat|wgs84Lon|dutyTime[1-8][sc]|보류)$/;
   var HOLD_NAME = /부속\s*(의원|치과)|\[번호 가림\]/;
@@ -102,7 +105,7 @@
     for (var i = 0; i < ks.length; i++) {
       var k = ks[i], v = r[k];
       if (!ROWKEYS.test(k) || typeof v !== 'string' || CTRL.test(v)) return false;
-      if (k !== 'wgs84Lat' && k !== 'wgs84Lon' && MOB.test(v)) return false;
+      if (k !== 'wgs84Lat' && k !== 'wgs84Lon' && MOB.test(norm(v))) return false;
     }
     if (!HPID.test(r.hpid || '') || !r.dutyName || r.dutyName.length > 200 || !guOf(r.dutyAddr) || r.dutyAddr.length > 200) return false;
     if ('dutyTel1' in r && !TEL.test(r.dutyTel1)) return false;
