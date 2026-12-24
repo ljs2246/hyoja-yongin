@@ -58,10 +58,21 @@ class CleanTests(unittest.TestCase):
         self.assertEqual(log["뺀 줄"], {})
 
     def test_bad_phone_held_not_row(self):
-        rows, log = fc.clean_rows([row(1, dutyTel1="010-1234-5678"), row(2, dutyTel1="없음")])
+        rows, log = fc.clean_rows([row(1, dutyTel1="010-1234-5678"), row(2, dutyTel1="없음")])  # 휴대폰·글자는 고치지 않고 숨김
         self.assertEqual(len(rows), 2)
         self.assertTrue(all("dutyTel1" not in r for r in rows))
         self.assertEqual(log["보류 칸"]["대표전화"], 2)
+
+    def test_phone_shapes_fixed(self):
+        cases = {"0313334444": "031-333-4444", "03133334444": "031-3333-4444", "031)333-4444": "031-333-4444",
+                 "031--333-4444": "031-333-4444", "031-333-4444~6": "031-333-4444", "0507-1234-5678": "0507-1234-5678",
+                 "15881234": "1588-1234", "0212345678": "02-1234-5678", "0313-3333-4444": None, "0101234567": None, "01012345678": None}
+        for raw, want in cases.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(fc.normalize_tel(raw), want)
+        rows, log = fc.clean_rows([row(1, dutyTel1="0313334444"), row(2, dutyTel1="010-1234-5678")])
+        self.assertEqual(rows[0]["dutyTel1"], "031-333-4444"); self.assertNotIn("dutyTel1", rows[1])
+        self.assertEqual(log["고친 칸"]["대표전화 모양"], 1); self.assertEqual(log["보류 칸"]["대표전화"], 1)
 
     def test_bad_time_drops_only_that_day(self):
         rows, log = fc.clean_rows([row(1, dutyTime2s="2600", dutyTime2c="1800")])
@@ -140,7 +151,7 @@ class RunTests(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(t, "clinics.json")))
 
     def test_many_bad_phones_not_saved(self):
-        bad = {"기흥구": [row(800000 + i, "기흥구", dutyTel1="??") for i in range(200)]}
+        bad = {"기흥구": [row(800000 + i, "기흥구", dutyTel1="없음") for i in range(200)]}
         with tempfile.TemporaryDirectory() as t:
             self.assertEqual(self.run_main(world(extra=bad), {}, t), 1)
 

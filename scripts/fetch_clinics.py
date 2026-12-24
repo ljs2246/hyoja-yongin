@@ -18,7 +18,7 @@ _spec.loader.exec_module(fd)
 NAME = "clinic"
 LIST_OP = "HsptlAsembySearchService/getHsptlMdcncListInfoInqire"
 INFO_OP = "HsptlAsembySearchService/getHsptlBassInfoInqire"
-DEPT_CODES = [f"D{i:03d}" for i in range(1, 35)]
+DEPT_CODES = [f"D{i:03d}" for i in range(1, 81)]   # v1-2: 치과·한방 과목(D035~D056 확인)까지 넓힘. 건수 0인 코드는 건너뜀
 SAMPLES_PER_CODE = 5
 TIME_DAYS = range(1, 9)            # 1~7 월~일, 8 공휴일
 CLINIC_FIELDS = {"hpid", "dutyName", "dutyAddr", "dutyDivNam", "dutyTel1", "wgs84Lat", "wgs84Lon"} | {
@@ -27,6 +27,29 @@ MAX_ROW_DROP = 0.05                # 이상해서 뺀 줄이 5%를 넘으면 저
 MAX_FIELD_HOLD = 0.10              # 한 종류의 칸(전화·좌표·종류)이 10% 넘게 보류되면 저장 안 함
 MAX_DEPT_HOLD = 0.34               # 과목 코드의 1/3 넘게 이름을 확정 못 하면 과목 자료는 저장 안 함
 _DIV = re.compile(r"^[가-힣()A-Za-z ]{1,20}$")
+_TEL_OK = re.compile(fd._TEL.pattern + r"|^050[2-8]-\d{4}-\d{4}$")   # v1-2: 050X 안심번호(병원이 등록한 대표번호)도 허용
+
+
+def normalize_tel(v):
+    """[v1-2] 대표전화 모양 맞추기: 숫자만 붙어 있거나 괄호·겹친 줄표·'~9'(여러 회선)로 적힌 번호를 표준 모양으로.
+    휴대폰(01X)은 절대 고치지 않고 None. 고칠 수 없으면 None."""
+    t = v.split("~")[0]
+    d = re.sub(r"[^0-9]", "", t)
+    if d.startswith("01"):
+        return None
+    if d.startswith("02") and len(d) in (9, 10):
+        out = f"02-{d[2:-4]}-{d[-4:]}"
+    elif re.match(r"^050[2-8]", d) and len(d) == 12:
+        out = f"{d[:4]}-{d[4:8]}-{d[8:]}"
+    elif re.match(r"^0(?:[3-6][1-5]|70|80)", d) and len(d) in (10, 11):
+        out = f"{d[:3]}-{d[3:-4]}-{d[-4:]}"
+    elif re.match(r"^1[5-9]", d) and len(d) == 8:
+        out = f"{d[:4]}-{d[4:]}"
+    else:
+        return None
+    return out if _TEL_OK.match(out) else None
+
+
 _SAFE_TEXT = re.compile(r"^[^\x00-\x1f\x7f]{1,200}$")
 
 fd.MIN_FIRST.setdefault(NAME, 800)        # 첫 기준 자료: 800곳 이상 (12-24 시험 1,295곳)
@@ -71,8 +94,12 @@ def clean_rows(rows):
             drop("이름·주소 없음 또는 너무 김"); continue
         if fd.gu_of(r["dutyAddr"]) is None:
             drop("주소에서 용인시 구를 못 찾음"); continue
-        if "dutyTel1" in r and not fd._TEL.match(r["dutyTel1"]):
-            del r["dutyTel1"]; hold("대표전화")
+        if "dutyTel1" in r and not _TEL_OK.match(r["dutyTel1"]):
+            fixed = normalize_tel(r["dutyTel1"])
+            if fixed:
+                r["dutyTel1"] = fixed; log.setdefault("고친 칸", {}); log["고친 칸"]["대표전화 모양"] = log["고친 칸"].get("대표전화 모양", 0) + 1
+            else:
+                del r["dutyTel1"]; hold("대표전화")
         if "dutyDivNam" in r and not _DIV.match(r["dutyDivNam"]):
             del r["dutyDivNam"]; hold("종류")
         lat, lon = r.get("wgs84Lat"), r.get("wgs84Lon")
@@ -185,7 +212,7 @@ def build(now):
             if r["hpid"] in by:
                 r["과목"] = sorted(by[r["hpid"]])
     status = {"상태": "수집 성공", "건수": len(rows), "구별": fd.gu_counts(rows), "받은 건수(구별)": per_gu_raw,
-              "뺀 줄": log["뺀 줄"], "보류 칸": log["보류 칸"],
+              "뺀 줄": log["뺀 줄"], "보류 칸": log["보류 칸"], "고친 칸": log.get("고친 칸", {}),
               "과목": {"반영": "예" if dept_ok else "아니오", "확정 코드 수": len(table), "확정 못 한 코드": unsure}}
     if dup:
         status["겹친 줄"] = dup
