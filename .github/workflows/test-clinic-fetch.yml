@@ -10,6 +10,8 @@ permissions:
 concurrency:
   group: test-clinic-fetch
   cancel-in-progress: false
+env:
+  PYTHONDONTWRITEBYTECODE: "1"   # [v1-1] 시험 실행이 만드는 __pycache__ 때문에 '파일 밖 변경' 검사에 걸린 것으로 추정 — 만들지 않게 함
 jobs:
   fetch:
     if: github.ref == 'refs/heads/test/clinic-probe-20261224'
