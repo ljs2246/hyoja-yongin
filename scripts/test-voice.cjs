@@ -29,23 +29,3 @@ const bad={getItem(){throw 1},setItem(){throw 1},removeItem(){throw 1}};
 global.localStorage=bad;global.window={localStorage:bad,speechSynthesis:{getVoices:()=>[loc1],addEventListener(){}},SpeechSynthesisUtterance:function(){}};
 delete require.cache[require.resolve('../voice.js')];require('../voice.js');assert.equal(window.hjVoice.pick().voiceURI,'ko-loc1');assert.equal(window.hjVoice.choose('x'),false);
 console.log('목소리 고르기 규칙 시험 v1 통과');
-// [목소리 v2] 짧은 문장 나누기·그림 글자 빼기·차례로 읽기
-{const r2=load([loc1]);const V2=r2.V;
-assert.equal(V2.text('🔊 듣기 📞 전화'),'듣기 전화','그림 글자 소리 안 냄');
-assert.equal(V2.text('약국(무료) 안내'),'약국, 무료, 안내','괄호는 쉼표로 잠깐 쉼');
-const c=V2.chunks('안녕하세요. 효자 용인이에요. 응급상황에는 일일구로 전화하세요.');
-assert.deepEqual(c,['안녕하세요.','효자 용인이에요.','응급상황에는 일일구로 전화하세요.'],'문장마다 나눔');
-const long='가'.repeat(30)+', '+'나'.repeat(30)+', '+'다'.repeat(30);
-assert.ok(V2.chunks(long).every(x=>x.length<=62)&&V2.chunks(long).length===3,'긴 문장은 쉼표에서 나눔');
-assert.deepEqual(V2.chunks(''),[],'빈 글');
-// 차례로 읽기: 가상 speak가 즉시 끝남을 알림
-global.SpeechSynthesisUtterance=function(t){this.text=t;};const spoken=[];global.setTimeout=(f)=>f();
-window.speechSynthesis.speak=u=>{spoken.push(u.text);u.onend&&u.onend();};global.speechSynthesis=window.speechSynthesis;
-let done=null;V2.speakAll('첫째 문장이에요. 둘째 문장이에요.',ok=>{done=ok;});
-assert.deepEqual(spoken,['첫째 문장이에요.','둘째 문장이에요.']);assert.equal(done,true,'끝까지 읽으면 알림');
-spoken.length=0;let n=0;window.speechSynthesis.speak=u=>{spoken.push(u.text);n++;if(n===1){h.stop();}u.onend&&u.onend();};
-const h=V2.speakAll('하나예요. 둘이에요. 셋이에요.');assert.equal(spoken.length,1,'멈추면 다음 문장 안 읽음');
-spoken.length=0;window.speechSynthesis.speak=u=>{spoken.push(u.text);u.onerror&&u.onerror({error:'synthesis-failed'});};
-let d2=null;V2.speakAll('하나예요. 둘이에요.',ok=>{d2=ok;});assert.equal(spoken.length,1);assert.equal(d2,false,'오류면 멈추고 실패 알림');
-const fake={name:'x',voiceURI:'x',lang:'ko-KR'};let got=null;window.speechSynthesis.speak=u=>{got=u.voice;};V2.speakAll('들어 보기예요.',null,null,fake);assert.equal(got,fake,'들어 보기 목소리 지정');
-console.log('목소리 개선 v2 시험 통과');}

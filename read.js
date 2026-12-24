@@ -33,20 +33,21 @@
     var parts=text.split(/(?<=[.!?])\s+/),chunks=[],cur='';
     parts.forEach(function(p){if((cur+' '+p).length>110&&cur){chunks.push(cur);cur=p;}else cur=cur?cur+' '+p:p;});
     if(cur)chunks.push(cur);return chunks;}
-  function pickVoice(){var v=speechSynthesis.getVoices()||[];for(var i=0;i<v.length;i++){if(/^ko/i.test(v[i].lang))return v[i];}return null;}
-  function next(){
-    if(!speaking||!queue.length){speaking=false;label();return;}
-    var u=new SpeechSynthesisUtterance(queue.shift());
-    if(window.hjVoice)window.hjVoice.apply(u);else{u.lang='ko-KR';u.rate=0.9;var v=pickVoice();if(v)u.voice=v;}   /* [목소리 v1] 버튼 읽기와 같은 목소리·빠르기 */
-    u.onend=function(){setTimeout(next,180);};u.onerror=function(ev){var er=ev&&ev.error;if(er==='interrupted'||er==='canceled'){speaking=false;queue=[];label();return;}speaking=false;queue=[];label();msg.style.display='block';msg.textContent='이 폰에서는 소리 읽기가 잘 되지 않아요.';};
-    speechSynthesis.speak(u);}
-  function stop(){speaking=false;queue=[];try{if(supported)speechSynthesis.cancel();}catch(e){}label();}
+  /* [목소리 v3] 하나뿐인 읽기 조종기(voice.js)로만 읽음. 다른 🔊를 누르거나 화면을 떠나면 확실히 멈춤 */
+  function stop(){if(window.hjVoice&&window.hjVoice.stop)window.hjVoice.stop();speaking=false;label();}
   btn.onclick=function(){
     if(!supported){msg.style.display='block';msg.textContent='지금 열린 화면(카카오톡 등 앱 안 화면)에서는 소리 읽기를 쓸 수 없어요. 오른쪽 위 ⋮ 메뉴에서 「다른 브라우저로 열기」를 눌러 크롬이나 삼성 인터넷으로 열어 주세요.';return;}
     if(speaking){stop();return;}
+    var V=window.hjVoice;
+    if(!V||!V.play){msg.style.display='block';msg.textContent='소리 읽기를 준비하지 못했어요. 화면을 닫았다가 다시 열어 주세요.';return;}
     msg.style.display='none';queue=collect();
     if(!queue.length){msg.style.display='block';msg.textContent='읽을 내용이 없어요.';return;}
-    speaking=true;label();try{speechSynthesis.cancel();}catch(e){}setTimeout(next,120);};
+    if(/Emergency\.html$/.test(location.pathname))queue.unshift('응급상황에는 바로 일일구로 전화하세요.');   /* [목소리 v3] 응급 화면은 119 안내를 맨 먼저 */
+    try{window.__hjSayErr=null;}catch(e){}
+    speaking=true;label();
+    var started=V.play(queue,{done:function(ok){speaking=false;label();
+      if(!ok&&window.__hjSayErr){msg.style.display='block';msg.textContent='이 폰에서는 소리 읽기가 잘 되지 않아요.';}}});
+    if(!started){speaking=false;label();}};
   window.addEventListener('pagehide',stop);
   label();
 })();

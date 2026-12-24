@@ -11,16 +11,15 @@ function say(t){t=t.replace(/([가-힣A-Za-z)])(\d)/g,'$1 $2');
   .replace(/\d{2,4}-\d{3,4}-\d{4}|\d{4}-\d{4}|\d{7,}|\b1\d{2,3}\b(?![\d월일년명원개번회시분세%])/g,function(m){return m.split('-').map(digits).join(', ');})
   .replace(/[›↗!]/g,' ').replace(/·/g,', ').replace(/\s+/g,' ').trim();}
 function clean(a){return (a.textContent||'').replace(/\s+/g,' ').trim();}
-function reset(){document.querySelectorAll('.hj-say2').forEach(function(b){if(b._run){try{b._run.stop();}catch(x){}b._run=null;}b.setAttribute('aria-pressed','false');b.textContent='🔊';});cur=null;}
+function reset(){document.querySelectorAll('.hj-say2').forEach(function(b){b.setAttribute('aria-pressed','false');b.textContent='🔊';});cur=null;}
 function speak(b,text){
   if(!OK){window.__hjSayNotice();return;}
-  if(cur===b){try{speechSynthesis.cancel();}catch(x){}reset();return;}
-  try{speechSynthesis.cancel();}catch(x){}reset();cur=b;b.setAttribute('aria-pressed','true');b.textContent='■';
-  setTimeout(function(){
-    if(cur!==b)return;
-    if(window.hjVoice&&window.hjVoice.speakAll){var me=b;b._run=window.hjVoice.speakAll(window.hjVoice.text(text),function(){if(cur===me)reset();});return;}   /* [목소리 v2] 짧은 문장으로 나눠 잠깐씩 쉬며 읽기 */
-    var u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.rate=0.9;
-    u.onend=u.onerror=function(){if(cur===b)reset();};speechSynthesis.speak(u);},120);}
+  var V=window.hjVoice;
+  if(!V||!V.play){window.__hjSayNotice();return;}   /* [목소리 v3] 조종기가 없으면 읽지 않음(목소리를 확인하지 않고 읽지 않기) */
+  if(cur===b){V.stop();reset();return;}
+  reset();cur=b;b.setAttribute('aria-pressed','true');b.textContent='■';
+  var me=b;   /* [목소리 v3] 하나뿐인 읽기 조종기: 다른 읽기·멈춤·화면 떠남이 이 읽기를 확실히 끝냄 */
+  if(!V.play(V.text(text),{done:function(){if(cur===me)reset();}})&&cur===me)reset();}
 function mkBtn(label,text){var b=document.createElement('button');b.type='button';b.className='hj-say2';b.textContent='🔊';
   b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',label+' 소리로 듣기');
   b.onclick=function(e){e.preventDefault();e.stopPropagation();speak(b,text);};return b;}
@@ -53,7 +52,7 @@ if(path==='Emergency.html'){
 
 /* 모든 화면: 눌러서 이동·전화·열기 하는 버튼마다 🔊 한 개. 🔊는 전화를 걸거나 화면을 옮기지 않고 읽어 주기만 함. */
 if(path!=='Review.html'){
-  var SKIP='[data-hjnav],[data-hjfoot],#hj-readbar,#hj-sizebar,#hj-sndbar,#sizeBtns,#hj-share-x,#hj-kakao,#hj-offline,footer,header,.hj-tw,.hj-tw2,.hj-say2,.hj-say,.home-nav,details.home-sound-settings,form,[role=tablist]';
+  var SKIP='#hj-voice-ask,[data-hjnav],[data-hjfoot],#hj-readbar,#hj-sizebar,#hj-sndbar,#sizeBtns,#hj-share-x,#hj-kakao,#hj-offline,footer,header,.hj-tw,.hj-tw2,.hj-say2,.hj-say,.home-nav,details.home-sound-settings,form,[role=tablist]';
   var busy=false;
   function pass(){
     if(busy)return;busy=true;
@@ -79,5 +78,5 @@ if(path!=='Review.html'){
   try{var tm=null,obs=new MutationObserver(function(){if(tm)return;tm=setTimeout(function(){tm=null;pass();try{obs.takeRecords();}catch(x){}},300);});
     obs.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','open']});obs.observe(document.documentElement,{attributes:true,attributeFilter:['class','style']});}catch(x){}
 }
-window.addEventListener('pagehide',function(){try{if(OK)speechSynthesis.cancel();}catch(x){}});
+window.addEventListener('pagehide',function(){try{if(window.hjVoice&&window.hjVoice.stop)window.hjVoice.stop();else if(OK)speechSynthesis.cancel();}catch(x){}reset();});
 }catch(e){}})();
