@@ -7,7 +7,7 @@ const OPTIONAL=["./", "index.html"];  // 지문 검사 없이 내용 검사만 �
 const HASH={
 "install.js": "ca12b1564df314b70a4bb2e0f4ea6557f8714cebd86cb19a1e213e17bfe44554",
 "home.html": "6944cb6b4074a3bc1c2181a506ec7289a8d220e20c2e8b1bdc058d8a82d46cf0",
-"Emergency.html": "cdc43ceffca98bb0f6e8798494a75b7be12d58006ccc4741ac40715b987a5f1f",
+"Emergency.html": "9d6803fe855de149ebcbe91e8f49b7aa94587063649da18b4580c395a70fbd22",
 "All.html": "2485d9ae35506d1a671cac4027fc1f65d052873da46c89bd3b64e5a3b9debfed",
 "Centers.html": "1bd6ba7efd5a5ce97b605476e0e15df3d84ed70707a1afc10dfc37292b7c9595",
 "Culture.html": "613869d457a0df9fa690ad3f096957458a12ca8e33b491f504ae06e138f3383b",
