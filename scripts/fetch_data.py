@@ -11,34 +11,66 @@ GU = ["처인구", "기흥구", "수지구"]
 KST = timezone(timedelta(hours=9))
 OUT = os.path.join(os.path.dirname(__file__), "..", "data")
 RETRY_WAITS = (3, 10, 30, 60)   # [HJ-017] 쪽마다 다시 시도 전 기다림(초) — 최대 5번 시도
+# [HJ-017 v02 · 피트 P1-1·P2-2] 다시 시도는 '잠깐 끊긴 경우'만. 인증·한도·결과 코드·자료 모양 오류는 바로 멈춤.
+MAX_CALLS_PER_RUN = 60     # 한 번 실행에서 공공데이터 요청 상한(정상 약 8번: 2개 자료 × 3개 구 + 주소 표기 대체 조회. 다시 시도 포함)
+MAX_CALLS_PER_DAY = 240    # 하루(한국시각) 요청 상한 — 넘으면 요청하지 않고 멈춤(상태 파일에 날짜별로 셈)
+TRANSIENT_EXIT = 75        # 일시적 연결 장애로만 실패했을 때의 종료 번호 — 워크플로는 이때만 10분 뒤 다시 실행
+TRANSIENT_HTTP = {500, 502, 503, 504}
+CALLS = {"run": 0, "day_base": 0}
+
+class TransientError(RuntimeError):
+    """서버 연결이 잠깐 끊긴 경우(다시 시도로 풀릴 수 있음)"""
+
+class CallLimitError(RuntimeError):
+    """요청 상한에 닿음 — 다시 시도하지 않음"""
+
+def _is_transient(e):
+    import http.client, socket, urllib.error
+    if isinstance(e, urllib.error.HTTPError):        # URLError의 하위 — 먼저 봄. 429(한도)·401/403(인증)은 일시적 아님
+        return e.code in TRANSIENT_HTTP
+    return isinstance(e, (urllib.error.URLError, http.client.RemoteDisconnected, http.client.IncompleteRead,
+                          ConnectionError, TimeoutError, socket.timeout))
+
+def _count_call():
+    if CALLS["run"] >= MAX_CALLS_PER_RUN:
+        raise CallLimitError(f"한 번 실행 요청 상한({MAX_CALLS_PER_RUN}번)에 닿아 멈춥니다. 사람 확인 필요.")
+    if CALLS["day_base"] + CALLS["run"] >= MAX_CALLS_PER_DAY:
+        raise CallLimitError(f"하루 요청 상한({MAX_CALLS_PER_DAY}번)에 닿아 멈춥니다. 사람 확인 필요.")
+    CALLS["run"] += 1
 
 def call_page(path, params, page):
     q = {"serviceKey": KEY, "pageNo": str(page), "numOfRows": "200"}
     q.update(params)
     url = f"{BASE}/{path}?" + urllib.parse.urlencode(q, safe=":/")
     last = None
-    # [HJ-017 2026-12-25] 12-25 예약 실행에서 수지구 약국 요청이 서버 쪽 연결 끊김(RemoteDisconnected)으로 3번 모두 실패.
-    # 한 쪽(페이지)당 5번까지, 기다리는 시간을 3·10·30·60초로 늘려 다시 시도(서버가 잠깐 끊겼다 돌아오는 경우 대비).
+    # [HJ-017 2026-12-25] 12-25 예약 실행에서 수지구 약국 요청이 서버 쪽 연결 끊김(RemoteDisconnected)으로 실패.
+    # 한 쪽(페이지)당 5번까지, 기다리는 시간을 3·10·30·60초로 늘려 다시 시도 — 잠깐 끊긴 경우에만(v02).
     waits = RETRY_WAITS
     for i in range(len(waits) + 1):
+        _count_call()
         try:
             with urllib.request.urlopen(url, timeout=30) as r:
                 body = r.read()
-            root = ET.fromstring(body)
-            code = (root.findtext(".//resultCode") or "").strip()
-            if code not in ("00", ""):
-                raise RuntimeError("API 결과 코드 " + code + " " + (root.findtext(".//resultMsg") or ""))
-            items = [{c.tag: (c.text or "").strip() for c in it} for it in root.iter("item")]
-            total_text = root.findtext(".//totalCount")
-            total = int(total_text) if total_text is not None else None
-            if total is not None and total < 0:
-                raise ValueError("invalid totalCount")
-            return items, total
         except Exception as e:  # 키가 들어간 주소는 오류 문구에 넣지 않음
-            last = "공공데이터 요청 실패 (" + type(e).__name__ + ")"
+            name = type(e).__name__ + (" " + str(e.code) if hasattr(e, "code") and isinstance(getattr(e, "code"), int) else "")
+            if not _is_transient(e):
+                raise RuntimeError("공공데이터 요청 실패 (" + name + ") — 일시적 장애가 아니어서 다시 시도하지 않음")
+            last = "공공데이터 요청 실패 (" + name + ")"
             if i < len(waits):
                 time.sleep(waits[i])
-    raise RuntimeError(last)
+            continue
+        # 응답을 받은 뒤의 오류(결과 코드·모양)는 다시 시도하지 않음 — 인증·한도(예: 22)·자료 이상
+        root = ET.fromstring(body)
+        code = (root.findtext(".//resultCode") or "").strip()
+        if code not in ("00", ""):
+            raise RuntimeError("API 결과 코드 " + code + " " + (root.findtext(".//resultMsg") or "")[:80] + " — 다시 시도하지 않음")
+        items = [{c.tag: (c.text or "").strip() for c in it} for it in root.iter("item")]
+        total_text = root.findtext(".//totalCount")
+        total = int(total_text) if total_text is not None else None
+        if total is not None and total < 0:
+            raise ValueError("invalid totalCount")
+        return items, total
+    raise TransientError(last)
 
 def call(path, params):
     rows = []
@@ -409,8 +441,16 @@ def main():
         sys.exit(1)
     now = datetime.now(KST).strftime("%Y-%m-%d %H:%M")
     status = {"확인한 때": now, "출처": "국립중앙의료원(공공데이터포털)"}
-    pending_old = _read_json(os.path.join(OUT, "status.json")).get("급감대기") or {}
+    old_status = _read_json(os.path.join(OUT, "status.json"))
+    pending_old = old_status.get("급감대기") or {}
     pending_new = {}
+    # [HJ-017 v02 · 피트 P2-2] 오늘(한국시각) 앞선 실행의 요청 수를 이어서 셈
+    day = now[:10]
+    prev_calls = old_status.get("요청 수") or {}
+    CALLS["run"] = 0
+    CALLS["day_base"] = int(prev_calls.get("횟수") or 0) if prev_calls.get("날짜") == day else 0
+    decided = set()        # 이번 실행에서 급감 판단까지 간 자료(그 밖의 자료는 이전 대기·사람 확인 기록을 그대로 이어감)
+    transient_only = True  # 실패가 모두 '잠깐 끊김'이었는지
     ok = True
     ready = {}
     for name, path, label in [
@@ -448,6 +488,7 @@ def main():
                 raise RuntimeError("이전 자료 파일이 손상됐거나 검사를 통과하지 못해 비교할 수 없어 저장하지 않습니다. 사람 확인 필요.")
             prev = int(prev_data.get("건수") or 0)
             held = check_drop(name, rows, prev_data.get("목록") or [], prev, pending_old)
+            decided.add(name)
             if held:
                 if held[1]:
                     pending_new[name] = held[1]
@@ -464,6 +505,8 @@ def main():
                 status[name]["빼낸 줄"] = {"건수": removed, "이유": "이름 또는 주소 없음"}
         except Exception as e:
             ok = False
+            if not isinstance(e, TransientError):
+                transient_only = False
             status[name] = {"상태": "실패", "반영": "아니오", "이유": str(e)[:200]}
             print(label, "실패:", str(e)[:200])
     # [v06 · 피트 v05 F4] 두 자료가 모두 통과했을 때만 함께 반영(하나라도 실패하면 아무 자료도 바꾸지 않음 → 상태 표시와 실제 게시 파일이 늘 같음)
@@ -473,6 +516,19 @@ def main():
         else:
             status[name]["반영"] = "아니오"
             status[name]["이유"] = "다른 자료가 실패해 함께 반영하지 않음(기존 게시 자료 유지)"
+    # [HJ-017 v02 · 피트 P1-1] 이번에 판단하지 못한 자료는 이전 급감 대기·사람 확인 기록을 지우지 않음(명시적 해제는 급감 규칙으로만)
+    #  저장하지 못한 실행(하나라도 실패·묶음 저장 실패)에서는 판단을 마친 자료의 대기 기록도 지우지 않음 — 실제 저장된 때만 해제
+    carry_all = {n: rec for n, rec in pending_old.items() if n not in pending_new}
+    for n, rec in carry_all.items():
+        if n not in decided or not ok:
+            pending_new[n] = rec
+    for n in old_status.get("사람확인필요") or []:
+        if n not in decided and n not in status.get("사람확인필요", []):
+            status.setdefault("사람확인필요", []).append(n)
+            status.setdefault("이어온 사람 확인", []).append(n)
+    if status.get("사람확인필요"):
+        transient_only = False
+    status["요청 수"] = {"날짜": day, "횟수": CALLS["day_base"] + CALLS["run"]}
     if pending_new:
         status["급감대기"] = pending_new
     if ok:
@@ -481,11 +537,13 @@ def main():
             write_bundle([(os.path.join(OUT, n + ".json"), {"확인한 때": now, "건수": len(r), "목록": r}) for n, r in ready.items()]
                          + [(os.path.join(OUT, "status.json"), status)])
         except Exception as e:
-            fail = {"확인한 때": now, "상태": "실패", "이유": str(e)[:200]}
+            fail = {"확인한 때": now, "상태": "실패", "이유": str(e)[:200], "요청 수": status["요청 수"]}
+            if pending_new or carry_all:
+                fail["급감대기"] = dict(carry_all, **pending_new)
             for n in ready:
                 fail[n] = {"상태": "실패", "반영": "아니오", "이유": "묶음 저장 실패"}
             if "복구 실패" in str(e):
-                fail["사람확인필요"] = list(ready)
+                fail["사람확인필요"] = sorted(set(ready) | set(status.get("사람확인필요") or []))
             try:
                 write_json_atomic(os.path.join(OUT, "status.json"), fail)
             except Exception:
@@ -494,7 +552,7 @@ def main():
             sys.exit(1)
         sys.exit(0)
     write_json_atomic(os.path.join(OUT, "status.json"), status)
-    sys.exit(1)
+    sys.exit(TRANSIENT_EXIT if transient_only else 1)
 
 if __name__ == "__main__":
     main()
