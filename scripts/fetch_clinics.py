@@ -105,6 +105,7 @@ NO_RETRY_HTTP = {401, 403, 429}
 NO_RETRY_CODES = {"20", "22", "30", "31", "32", "33"}   # 등록 안 됨·한도 초과·키 오류 등(포털 공통 오류 코드) — 다시 부르지 않음
 CALLS = {"n": 0}
 MAX_CALLS = 40                    # [v3 P4] 한 번 실행에 최대 호출 수(정상은 구마다 2~3쪽 × 3구 ≈ 9번)
+DAILY_MAX = 120                   # [HJ-019 v2 · 피트 보완] 하루(한국시각) 전체 호출 상한 — 손 실행·다시 실행 포함. 한 번 실행 상한(40)이 남아 있을 때만 시작(공식 하루 한도는 미확인이라 보수적으로)
 
 
 def page(params, n):
@@ -394,9 +395,25 @@ def main(out=None):
     os.makedirs(out, exist_ok=True)
     data_path, status_path = os.path.join(out, "clinics.json"), os.path.join(out, "clinics_status.json")
     now = datetime.now(fd.KST).strftime("%Y-%m-%d %H:%M")
+    old_st = fd._read_json(status_path)
+    today = now[:10]
+    _log = old_st.get("오늘 호출")
+    used = _log.get("수", 0) if isinstance(_log, dict) and _log.get("날짜") == today and isinstance(_log.get("수"), int) and _log.get("수") >= 0 else 0
+    def day_log():
+        return {"날짜": today, "수": used + CALLS["n"]}      # [HJ-019 v2] 성공·실패 모두 오늘 쓴 호출 수를 남김
     def fail(msg, extra=None):
-        st = {"자료 받은 때": now, "상태": "실패", "반영": "아니오", "이유": msg[:200], "호출 수": CALLS["n"]}
+        st = {"자료 받은 때": now, "상태": "실패", "반영": "아니오", "이유": msg[:200], "호출 수": CALLS["n"], "오늘 호출": day_log()}
+        # [HJ-019 v1 · 피트 HJ-017 원칙 3] 저장하지 못한 실행은 이전 급감 대기·사람 확인 기록을 지우지 않음(실제 저장 때만 해제)
+        if old_st.get("급감대기") and not (extra or {}).get("급감대기"):
+            st["급감대기"] = old_st["급감대기"]
+        keep = list(old_st.get("사람확인필요") or [])
         st.update(extra or {})
+        if keep:
+            st["사람확인필요"] = sorted(set(keep) | set(st.get("사람확인필요") or []))
+        if old_st.get("반영") == "예" and old_st.get("자료 받은 때"):
+            st["공개 중인 자료 받은 때"] = old_st["자료 받은 때"]     # 지금 화면에 보이는 자료의 날짜(31일째 숨김 기준)
+        elif old_st.get("공개 중인 자료 받은 때"):
+            st["공개 중인 자료 받은 때"] = old_st["공개 중인 자료 받은 때"]
         try:
             fd.write_json_atomic(status_path, st)
         except Exception:
@@ -406,6 +423,8 @@ def main(out=None):
         return 1
     if not fd.KEY:
         return fail("인증키(DATA_GO_KR_KEY)를 찾지 못함")
+    if used + MAX_CALLS > DAILY_MAX:
+        return fail(f"오늘 이미 {used}번 불러 하루 상한({DAILY_MAX})에 가까워 받지 않습니다. 내일 다시 받습니다.")
     pending_old = fd._read_json(status_path).get("급감대기") or {}
     try:
         data, status = build(now)
@@ -417,7 +436,7 @@ def main(out=None):
     held = fd.check_drop(NAME, data["목록"], prev, len(prev), pending_old)     # 공개 대상 건수·구별 급감 검사
     if held:
         return fail(held[0], {"급감대기": {NAME: held[1]}} if held[1] else {"사람확인필요": [NAME]})
-    status.update({"자료 받은 때": now, "반영": "예", "출처": data["출처"], "기준 파일": state})
+    status.update({"자료 받은 때": now, "반영": "예", "출처": data["출처"], "기준 파일": state, "오늘 호출": day_log()})
     try:
         fd.write_bundle([(data_path, data), (status_path, status)])
     except Exception as e:

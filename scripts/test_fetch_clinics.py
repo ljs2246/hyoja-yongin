@@ -287,6 +287,64 @@ class RunTests(unittest.TestCase):
             self.assertEqual(fc.main(t), 1)
             self.assertIn("인증키", rd(os.path.join(t, "clinics_status.json")))
 
+    def test_hj019_failure_keeps_pending_and_human_check(self):
+        # [HJ-019] 급감 대기 뒤 연결 실패 → 대기 기록·공개 중 자료 날짜 유지, 실제 저장 때만 해제
+        def boom(path, params):
+            raise fc.ApiError("연결")
+        with tempfile.TemporaryDirectory() as t:
+            self.assertEqual(self.run_main(world(), t), 0)
+            saved_at = json.loads(rd(os.path.join(t, "clinics_status.json")))["자료 받은 때"]
+            self.assertEqual(self.run_main(world(n_per_gu=200), t), 1)            # 900 → 600: 급감(대기 또는 사람 확인)
+            st1 = json.loads(rd(os.path.join(t, "clinics_status.json")))
+            mark = {k: st1[k] for k in ("급감대기", "사람확인필요") if k in st1}
+            self.assertTrue(mark)
+            self.assertEqual(self.run_main(boom, t), 1)
+            st2 = json.loads(rd(os.path.join(t, "clinics_status.json")))
+            for k, v in mark.items():
+                self.assertEqual(st2[k], v, k)
+            self.assertEqual(st2["공개 중인 자료 받은 때"], saved_at)
+            with patch.object(fd, "KEY", ""):
+                self.assertEqual(fc.main(t), 1)
+            st3 = json.loads(rd(os.path.join(t, "clinics_status.json")))
+            for k, v in mark.items():
+                self.assertEqual(st3[k], v, k)
+            self.assertEqual(self.run_main(world(), t), 0)                       # 정상 저장 → 기록 해제
+            st4 = json.loads(rd(os.path.join(t, "clinics_status.json")))
+            self.assertNotIn("급감대기", st4); self.assertNotIn("사람확인필요", st4)
+
+    def test_hj019_workflow_main_only_and_saves_only_clinic_files(self):
+        import yaml
+        w = yaml.safe_load(rd(os.path.join(os.path.dirname(__file__), "..", ".github", "workflows", "update-clinics.yml")))
+        on = w.get(True) or w.get("on")
+        self.assertIn("schedule", on); self.assertIn("workflow_dispatch", on)
+        self.assertEqual(w["jobs"]["update"]["if"], "github.ref == 'refs/heads/main'")
+        self.assertEqual(w["concurrency"], {"group": "clinic-api", "cancel-in-progress": False})
+        run = "\n".join(st.get("run", "") for st in w["jobs"]["update"]["steps"])
+        self.assertIn("cross_check_clinics.py 3000 1", run); self.assertIn("data/clinics(_status)?", run)
+        self.assertNotIn("pharmacy", run); self.assertNotIn("sleep", run)
+
+    def test_hj019_daily_call_cap(self):
+        # [HJ-019 v2 · 피트 보완] 하루 전체 호출 상한: 손 실행·다시 실행을 합쳐 120을 넘지 않음, 날이 바뀌면 다시 0부터
+        with tempfile.TemporaryDirectory() as t:
+            self.assertEqual(self.run_main(world(), t), 0)
+            st = json.loads(rd(os.path.join(t, "clinics_status.json")))
+            today = st["자료 받은 때"][:10]
+            self.assertEqual(st["오늘 호출"]["날짜"], today); self.assertIsInstance(st["오늘 호출"]["수"], int)  # (가상 시험은 호출 함수를 바꿔 끼워 수가 0으로 셈)
+            st["오늘 호출"] = {"날짜": today, "수": fc.DAILY_MAX - fc.MAX_CALLS + 1}
+            open(os.path.join(t, "clinics_status.json"), "w", encoding="utf-8").write(json.dumps(st, ensure_ascii=False))
+            before = rd(os.path.join(t, "clinics.json"))
+            called = []
+            def spy(path, params):
+                called.append(1); raise fc.ApiError("부르면 안 됨")
+            self.assertEqual(self.run_main(spy, t), 1)
+            self.assertEqual(called, [])                                          # 한 번도 부르지 않음
+            self.assertEqual(rd(os.path.join(t, "clinics.json")), before)         # 공개 자료 그대로
+            st2 = json.loads(rd(os.path.join(t, "clinics_status.json")))
+            self.assertIn("하루 상한", st2["이유"]); self.assertEqual(st2["오늘 호출"]["수"], fc.DAILY_MAX - fc.MAX_CALLS + 1)
+            st2["오늘 호출"] = {"날짜": "2000-01-01", "수": 999}                  # 지난날 기록은 오늘 수로 치지 않음
+            open(os.path.join(t, "clinics_status.json"), "w", encoding="utf-8").write(json.dumps(st2, ensure_ascii=False))
+            self.assertEqual(self.run_main(world(), t), 0)
+
     def test_pharmacy_files_untouched(self):
         with tempfile.TemporaryDirectory() as t:
             self.run_main(world(), t)
