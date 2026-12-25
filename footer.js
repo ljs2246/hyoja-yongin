@@ -1,4 +1,4 @@
-window.HJ_BUILD='hyoja-v75vki-20261225j';
+window.HJ_BUILD='hyoja-v75vks-20261225a';
 (function(){
   var kids=document.body.children,wrap=null;
   for(var i=0;i<kids.length;i++){if(kids[i].tagName==='DIV'){wrap=kids[i];break;}}
