@@ -443,6 +443,8 @@ def check_drop(name, rows, prev_rows, prev_count, pending, today=None):
 def finalize_status(status, old_status, decided, saved, transient_only, day):
     saved = set(saved)
     released = set(decided) & saved
+    if len(saved) == 2:            # 두 자료를 모두 검사 통과해 저장함 → 이전 사람 확인 기록(다른 이름 포함)도 해소
+        released |= set(old_status.get("사람확인필요") or [])
     pend = dict(status.get("급감대기") or {})
     for n, rec in (old_status.get("급감대기") or {}).items():
         if n not in pend and n not in released:
@@ -492,8 +494,7 @@ def main():
     CALLS["day_base"] = max(int(prev_calls.get("횟수") or 0) if prev_calls.get("날짜") == day else 0, _prior_runs_floor())
     if not KEY:
         print("DATA_GO_KR_KEY 가 비어 있습니다.")
-        status.update({"상태": "실패", "이유": "인증키(DATA_GO_KR_KEY)를 찾지 못함"})
-        status.setdefault("사람확인필요", []).append("인증키")
+        status.update({"상태": "실패", "이유": "인증키(DATA_GO_KR_KEY)를 찾지 못함"})      # 실패 종류 '확인 필요'로 남음(다시 시도 없음)
         _finish(status, old_status, set(), set(), False, day)
     pending_old = old_status.get("급감대기") or {}
     pending_new = {}

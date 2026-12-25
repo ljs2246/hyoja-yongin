@@ -648,6 +648,13 @@ class RetryHJ017(unittest.TestCase):
         self.assertEqual(code, 0); self.assertNotIn("사람확인필요", st); self.assertNotIn("실패 종류", st)
         self.assertEqual(_jl(os.path.join(tmp, "pharmacy.json"))["건수"], 290)
 
+    def test_v03_full_save_returns_0_even_with_stray_old_record(self):
+        # 이전 기록에 자료 이름이 아닌 항목이 있어도, 두 자료 저장에 성공하면 종료 0(저장한 자료를 되돌리는 일 없음)
+        tmp, _ = self._env({"사람확인필요": ["인증키", "pharmacy"]})
+        fake = lambda path, label: self.rows(3) if "Egyt" in path else self.rows(290)
+        code, st = self._main(tmp, fake)
+        self.assertEqual(code, 0); self.assertNotIn("사람확인필요", st)
+
     def test_v03_missing_key_keeps_count_and_pending(self):
         from datetime import datetime
         today = datetime.now(data.KST).strftime("%Y-%m-%d")
@@ -659,6 +666,7 @@ class RetryHJ017(unittest.TestCase):
         st = _jl(os.path.join(tmp, "status.json"))
         self.assertEqual(e.exception.code, 1)
         self.assertEqual(st["요청 수"]["횟수"], data.MAX_CALLS_PER_DAY); self.assertEqual(st["급감대기"], pend)
+        self.assertEqual(st["실패 종류"], "확인 필요"); self.assertNotIn("사람확인필요", st)
         with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), \
              patch.object(data.urllib.request, "urlopen", side_effect=AssertionError("요청하면 안 됨")) as u:
             with self.assertRaises(SystemExit) as e2:
