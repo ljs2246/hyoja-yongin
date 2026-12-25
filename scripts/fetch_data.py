@@ -12,8 +12,8 @@ KST = timezone(timedelta(hours=9))
 OUT = os.path.join(os.path.dirname(__file__), "..", "data")
 RETRY_WAITS = (3, 10, 30, 60)   # [HJ-017] 쪽마다 다시 시도 전 기다림(초) — 최대 5번 시도
 # [HJ-017 v02 · 피트 P1-1·P2-2] 다시 시도는 '잠깐 끊긴 경우'만. 인증·한도·결과 코드·자료 모양 오류는 바로 멈춤.
-MAX_CALLS_PER_RUN = 60     # 한 번 실행에서 공공데이터 요청 상한(정상 약 8번: 2개 자료 × 3개 구 + 주소 표기 대체 조회. 다시 시도 포함)
-MAX_CALLS_PER_DAY = 240    # 하루(한국시각) 요청 상한 — 넘으면 요청하지 않고 멈춤(상태 파일에 날짜별로 셈)
+MAX_CALLS_PER_RUN = 40     # 받기 1번의 공공데이터 요청 상한(정상 약 7~8번: 2개 자료 × 3개 구 + 주소 표기 대체 조회. 다시 시도 포함, 8번 × 5번 시도 = 40)
+MAX_CALLS_PER_DAY = 240    # 하루(한국시각) 요청 상한 — 넘으면 요청하지 않고 멈춤(상태 파일 셈과 GitHub 실행 이력 추정 중 큰 값)
 TRANSIENT_EXIT = 75        # 일시적 연결 장애로만 실패했을 때의 종료 번호 — 워크플로는 이때만 10분 뒤 다시 실행
 TRANSIENT_HTTP = {500, 502, 503, 504}
 CALLS = {"run": 0, "day_base": 0}
@@ -25,9 +25,12 @@ class CallLimitError(RuntimeError):
     """요청 상한에 닿음 — 다시 시도하지 않음"""
 
 def _is_transient(e):
-    import http.client, socket, urllib.error
+    import http.client, socket, ssl, urllib.error
     if isinstance(e, urllib.error.HTTPError):        # URLError의 하위 — 먼저 봄. 429(한도)·401/403(인증)은 일시적 아님
         return e.code in TRANSIENT_HTTP
+    # [HJ-017 v03 · 피트 v02 P2-1] 인증서 검증 실패 등 보안 연결 오류는 다시 시도하지 않음(urlopen은 URLError 안에 싸서 줌)
+    if isinstance(e, ssl.SSLError) or isinstance(getattr(e, "reason", None), ssl.SSLError):
+        return False
     return isinstance(e, (urllib.error.URLError, http.client.RemoteDisconnected, http.client.IncompleteRead,
                           ConnectionError, TimeoutError, socket.timeout))
 
@@ -433,23 +436,68 @@ def check_drop(name, rows, prev_rows, prev_count, pending, today=None):
             {"건수": n, "횟수": times, "날짜": today, "기준건수": prev_count, "기준지문": base_fp, "빠진 기관": missing,
              "줄어든 구": sorted(gu_soft), "구별": g_new})
 
+# [HJ-017 v03 · 피트 v02 P1-1·P1-2·P2-2] 모든 실패·성공 경로가 지나는 하나의 상태 마무리.
+#  - 급감 대기·사람 확인 기록은 '실제로 저장한 실행'에서 그 자료를 판단했을 때만 해제. 그 밖에는 이전 기록을 그대로 이어감.
+#  - 오늘 요청 수는 이전 기록·이번 실행·GitHub 실행 이력 추정값 가운데 큰 값으로 남김(인증키 없음·저장 실패로도 줄지 않음).
+#  - '실패 종류'(일시적/확인 필요)를 남겨 낮 보조 예약이 판단에 씀.
+def finalize_status(status, old_status, decided, saved, transient_only, day):
+    saved = set(saved)
+    released = set(decided) & saved
+    pend = dict(status.get("급감대기") or {})
+    for n, rec in (old_status.get("급감대기") or {}).items():
+        if n not in pend and n not in released:
+            pend[n] = rec
+    if pend:
+        status["급감대기"] = pend
+    else:
+        status.pop("급감대기", None)
+    human = list(status.get("사람확인필요") or [])
+    for n in old_status.get("사람확인필요") or []:
+        if n not in human and n not in released:
+            human.append(n)
+            status.setdefault("이어온 사람 확인", []).append(n)
+    if human:
+        status["사람확인필요"] = human
+    prev = old_status.get("요청 수") or {}
+    prev_n = int(prev.get("횟수") or 0) if prev.get("날짜") == day else 0
+    status["요청 수"] = {"날짜": day, "횟수": max(prev_n, CALLS["day_base"] + CALLS["run"])}
+    if saved and not human and len(saved) == 2:
+        status.pop("실패 종류", None)
+        return 0
+    kind = "일시적" if (transient_only and not human) else "확인 필요"
+    status["실패 종류"] = kind
+    return TRANSIENT_EXIT if kind == "일시적" else 1
+
+def _prior_runs_floor():
+    """GitHub 실행 이력으로 본 오늘 앞선 실행 수 × 실행당 최대 요청(워크플로가 PRIOR_RUNS_TODAY로 넘김). 상태 파일이 저장되지 못해도 하루 상한이 풀리지 않게."""
+    try:
+        n = int(os.environ.get("PRIOR_RUNS_TODAY", "0") or 0)
+    except ValueError:
+        n = 0
+    return max(0, n) * MAX_CALLS_PER_RUN * 2     # 실행 1번 = 받기 최대 2번(10분 뒤 재시도 포함)
+
+def _finish(status, old_status, decided, saved, transient_only, day):
+    code = finalize_status(status, old_status, decided, saved, transient_only, day)
+    write_json_atomic(os.path.join(OUT, "status.json"), status)
+    sys.exit(code)
+
 def main():
     os.makedirs(OUT, exist_ok=True)
+    now = datetime.now(KST).strftime("%Y-%m-%d %H:%M")
+    day = now[:10]
+    old_status = _read_json(os.path.join(OUT, "status.json"))
+    status = {"확인한 때": now, "출처": "국립중앙의료원(공공데이터포털)"}
+    CALLS["run"] = 0
+    prev_calls = old_status.get("요청 수") or {}
+    CALLS["day_base"] = max(int(prev_calls.get("횟수") or 0) if prev_calls.get("날짜") == day else 0, _prior_runs_floor())
     if not KEY:
         print("DATA_GO_KR_KEY 가 비어 있습니다.")
-        write_json_atomic(os.path.join(OUT, "status.json"), {"상태": "실패", "이유": "인증키(DATA_GO_KR_KEY)를 찾지 못함"})
-        sys.exit(1)
-    now = datetime.now(KST).strftime("%Y-%m-%d %H:%M")
-    status = {"확인한 때": now, "출처": "국립중앙의료원(공공데이터포털)"}
-    old_status = _read_json(os.path.join(OUT, "status.json"))
+        status.update({"상태": "실패", "이유": "인증키(DATA_GO_KR_KEY)를 찾지 못함"})
+        status.setdefault("사람확인필요", []).append("인증키")
+        _finish(status, old_status, set(), set(), False, day)
     pending_old = old_status.get("급감대기") or {}
     pending_new = {}
-    # [HJ-017 v02 · 피트 P2-2] 오늘(한국시각) 앞선 실행의 요청 수를 이어서 셈
-    day = now[:10]
-    prev_calls = old_status.get("요청 수") or {}
-    CALLS["run"] = 0
-    CALLS["day_base"] = int(prev_calls.get("횟수") or 0) if prev_calls.get("날짜") == day else 0
-    decided = set()        # 이번 실행에서 급감 판단까지 간 자료(그 밖의 자료는 이전 대기·사람 확인 기록을 그대로 이어감)
+    decided = set()        # 이번 실행에서 급감 판단까지 간 자료
     transient_only = True  # 실패가 모두 '잠깐 끊김'이었는지
     ok = True
     ready = {}
@@ -516,43 +564,26 @@ def main():
         else:
             status[name]["반영"] = "아니오"
             status[name]["이유"] = "다른 자료가 실패해 함께 반영하지 않음(기존 게시 자료 유지)"
-    # [HJ-017 v02 · 피트 P1-1] 이번에 판단하지 못한 자료는 이전 급감 대기·사람 확인 기록을 지우지 않음(명시적 해제는 급감 규칙으로만)
-    #  저장하지 못한 실행(하나라도 실패·묶음 저장 실패)에서는 판단을 마친 자료의 대기 기록도 지우지 않음 — 실제 저장된 때만 해제
-    carry_all = {n: rec for n, rec in pending_old.items() if n not in pending_new}
-    for n, rec in carry_all.items():
-        if n not in decided or not ok:
-            pending_new[n] = rec
-    for n in old_status.get("사람확인필요") or []:
-        if n not in decided and n not in status.get("사람확인필요", []):
-            status.setdefault("사람확인필요", []).append(n)
-            status.setdefault("이어온 사람 확인", []).append(n)
-    if status.get("사람확인필요"):
-        transient_only = False
-    status["요청 수"] = {"날짜": day, "횟수": CALLS["day_base"] + CALLS["run"]}
     if pending_new:
         status["급감대기"] = pending_new
     if ok:
         # [v07 · 피트 v06 P3] 약국·응급·상태 세 파일을 한 묶음으로 교체(중간 오류 시 모두 원래대로)
+        code = finalize_status(status, old_status, decided, set(ready), True, day)
         try:
             write_bundle([(os.path.join(OUT, n + ".json"), {"확인한 때": now, "건수": len(r), "목록": r}) for n, r in ready.items()]
                          + [(os.path.join(OUT, "status.json"), status)])
         except Exception as e:
-            fail = {"확인한 때": now, "상태": "실패", "이유": str(e)[:200], "요청 수": status["요청 수"]}
-            if pending_new or carry_all:
-                fail["급감대기"] = dict(carry_all, **pending_new)
+            fail = {"확인한 때": now, "출처": status["출처"], "상태": "실패", "이유": str(e)[:200]}
+            if pending_new:
+                fail["급감대기"] = pending_new
             for n in ready:
                 fail[n] = {"상태": "실패", "반영": "아니오", "이유": "묶음 저장 실패"}
             if "복구 실패" in str(e):
-                fail["사람확인필요"] = sorted(set(ready) | set(status.get("사람확인필요") or []))
-            try:
-                write_json_atomic(os.path.join(OUT, "status.json"), fail)
-            except Exception:
-                pass
+                fail["사람확인필요"] = sorted(ready)
             print("저장 실패:", str(e)[:200])
-            sys.exit(1)
-        sys.exit(0)
-    write_json_atomic(os.path.join(OUT, "status.json"), status)
-    sys.exit(TRANSIENT_EXIT if transient_only else 1)
+            _finish(fail, old_status, decided, set(), False, day)     # 저장 못 함 → 아무 기록도 해제하지 않음, 다시 시도 안 함
+        sys.exit(code)
+    _finish(status, old_status, decided, set(), transient_only, day)
 
 if __name__ == "__main__":
     main()

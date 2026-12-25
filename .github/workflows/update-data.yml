@@ -11,6 +11,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read      # [HJ-017 v03] 오늘 실행 이력(하루 요청 상한) 읽기 전용
 concurrency:
   group: update-data
   cancel-in-progress: false
@@ -25,11 +26,22 @@ jobs:
       - name: 오늘 이미 갱신했나(보조 예약만)
         id: gate
         run: python3 scripts/should_run.py "${{ github.event.schedule }}" >> "$GITHUB_OUTPUT"
+      - name: 오늘 앞선 실행 수(하루 요청 상한 — 상태 파일 저장이 실패해도 풀리지 않게)
+        id: runs
+        if: steps.gate.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # 못 읽으면 이 단계가 실패해 자료 받기를 하지 않음(모르면 멈춤)
+        run: |
+          since=$(date -u -d "$(TZ=Asia/Seoul date +%Y-%m-%d) 00:00 +0900" +%Y-%m-%dT%H:%M:%SZ)
+          gh api "repos/${{ github.repository }}/actions/workflows/update-data.yml/runs?created=%3E%3D${since}&per_page=100" > "$RUNNER_TEMP/runs.json"
+          python3 scripts/should_run.py --prior-runs "$RUNNER_TEMP/runs.json" "${{ github.run_id }}" "${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
       - name: 자료 가져오기
         id: fetch
         if: steps.gate.outputs.run == 'true'
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          PRIOR_RUNS_TODAY: ${{ steps.runs.outputs.prior }}
         # [HJ-017 v02] 종료 번호 75(잠깐 끊김으로만 실패)일 때만 10분 뒤 1번 더. 그 전에 자료 두 파일을 저장소 원본으로 되돌림(상태 파일은 대기·요청 수를 이어 쓰려고 둠)
         run: |
           rc=0; python3 scripts/fetch_data.py || rc=$?

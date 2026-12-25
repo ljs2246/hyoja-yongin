@@ -628,6 +628,86 @@ class RetryHJ017(unittest.TestCase):
         code, st = self._main(tmp, fake)
         self.assertEqual(code, data.TRANSIENT_EXIT); self.assertEqual(st["급감대기"], pend)
 
+    # ===== [v03 · 피트 v02 P1-1·P1-2·P2-1] =====
+    def test_v03_human_check_kept_when_other_fails(self):
+        # 피트 재현: 응급에 사람 확인 기록 → 응급은 통과, 약국은 잠깐 끊김 → 아무것도 저장 못 함 → 기록 유지·다시 시도 안 함
+        tmp, snap = self._env({"확인한 때": "2026-12-25 06:30", "사람확인필요": ["emergency"]})
+        def fake(path, label):
+            if "Egyt" in path:
+                return self.rows(3)
+            raise data.TransientError("x")
+        code, st = self._main(tmp, fake)
+        self.assertEqual(code, 1); self.assertIn("emergency", st["사람확인필요"]); self.assertEqual(st["실패 종류"], "확인 필요")
+        for n in snap:
+            self.assertEqual(_rd(os.path.join(tmp, n)), snap[n])
+
+    def test_v03_human_check_released_only_by_real_save(self):
+        tmp, _ = self._env({"확인한 때": "2026-12-24 06:30", "사람확인필요": ["pharmacy"]})
+        fake = lambda path, label: self.rows(3) if "Egyt" in path else self.rows(290)
+        code, st = self._main(tmp, fake)
+        self.assertEqual(code, 0); self.assertNotIn("사람확인필요", st); self.assertNotIn("실패 종류", st)
+        self.assertEqual(_jl(os.path.join(tmp, "pharmacy.json"))["건수"], 290)
+
+    def test_v03_missing_key_keeps_count_and_pending(self):
+        from datetime import datetime
+        today = datetime.now(data.KST).strftime("%Y-%m-%d")
+        pend = {"pharmacy": {"건수": 200, "횟수": 1, "날짜": "2026-12-24"}}
+        tmp, _ = self._env({"요청 수": {"날짜": today, "횟수": data.MAX_CALLS_PER_DAY}, "급감대기": pend})
+        with patch.object(data, "OUT", tmp), patch.object(data, "KEY", ""):
+            with self.assertRaises(SystemExit) as e:
+                data.main()
+        st = _jl(os.path.join(tmp, "status.json"))
+        self.assertEqual(e.exception.code, 1)
+        self.assertEqual(st["요청 수"]["횟수"], data.MAX_CALLS_PER_DAY); self.assertEqual(st["급감대기"], pend)
+        with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), \
+             patch.object(data.urllib.request, "urlopen", side_effect=AssertionError("요청하면 안 됨")) as u:
+            with self.assertRaises(SystemExit) as e2:
+                data.main()
+        self.assertEqual(e2.exception.code, 1); self.assertEqual(u.call_count, 0)     # 다음 실행도 요청 0번
+
+    def test_v03_run_history_floor_when_status_lost(self):
+        # 상태 파일이 저장되지 못해(또는 GitHub 저장 실패) 오늘 셈이 없어도, 실행 이력 3번이면 하루 상한에 닿아 요청 0번
+        tmp, snap = self._env()
+        with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), patch.dict(os.environ, {"PRIOR_RUNS_TODAY": "3"}), \
+             patch.object(data.urllib.request, "urlopen", side_effect=AssertionError("요청하면 안 됨")) as u:
+            with self.assertRaises(SystemExit) as e:
+                data.main()
+        self.assertEqual(e.exception.code, 1); self.assertEqual(u.call_count, 0)
+        self.assertGreaterEqual(_jl(os.path.join(tmp, "status.json"))["요청 수"]["횟수"], data.MAX_CALLS_PER_DAY)
+        # 이력 2번이면 아직 여유(80번) → 요청함
+        data.CALLS.update(run=0, day_base=0)
+        with patch.dict(os.environ, {"PRIOR_RUNS_TODAY": "2"}):
+            self.assertEqual(data._prior_runs_floor(), 2 * 2 * data.MAX_CALLS_PER_RUN)
+            self.assertLess(data._prior_runs_floor(), data.MAX_CALLS_PER_DAY)
+
+    def test_v03_status_write_failure_does_not_lower_count(self):
+        # 마무리 저장이 실패하면 종료(예외)하고 이전 상태 파일이 그대로 남음 → 셈이 줄지 않음
+        from datetime import datetime
+        today = datetime.now(data.KST).strftime("%Y-%m-%d")
+        tmp, _ = self._env({"요청 수": {"날짜": today, "횟수": 100}})
+        def fake(path, label):
+            raise data.TransientError("x")
+        with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), patch.object(data, "fetch", fake), \
+             patch.object(data, "write_json_atomic", side_effect=OSError("가상 저장 실패")):
+            with self.assertRaises(OSError):
+                data.main()
+        self.assertEqual(_jl(os.path.join(tmp, "status.json"))["요청 수"]["횟수"], 100)
+
+    def test_v03_ssl_errors_not_retried(self):
+        import ssl
+        for e in (URLError(ssl.SSLCertVerificationError(1, "certificate verify failed")), ssl.SSLError(1, "x")):
+            data.CALLS.update(run=0)
+            got, calls, sleeps, err = self._page([e] * 5)
+            self.assertIsNotNone(err); self.assertNotIsInstance(err, data.TransientError)
+            self.assertEqual(calls, 1); self.assertEqual(sleeps, [])
+
+    def test_v03_failure_kind_recorded(self):
+        tmp, _ = self._env()
+        code, st = self._main(tmp, lambda p, l: (_ for _ in ()).throw(data.TransientError("x")))
+        self.assertEqual((code, st["실패 종류"]), (data.TRANSIENT_EXIT, "일시적"))
+        code, st = self._main(tmp, lambda p, l: (_ for _ in ()).throw(RuntimeError("API 결과 코드 22")))
+        self.assertEqual((code, st["실패 종류"]), (1, "확인 필요"))
+
     def test_daily_limit_stops_before_any_request(self):
         from datetime import datetime
         today = datetime.now(data.KST).strftime("%Y-%m-%d")
@@ -655,7 +735,7 @@ class ShouldRunHJ017(unittest.TestCase):
         sp = importlib.util.spec_from_file_location("should_run", __file__.replace("test_fetch_data.py", "should_run.py"))
         self.m = importlib.util.module_from_spec(sp); sp.loader.exec_module(self.m)
 
-    def st(self, when, ph="예", em="예", **kw):
+    def st(self, when, ph="예", em="예", 실패종류=None, **kw):
         return dict({"확인한 때": when, "pharmacy": {"반영": ph}, "emergency": {"반영": em}}, **kw)
 
     def test_cases(self):
@@ -664,10 +744,23 @@ class ShouldRunHJ017(unittest.TestCase):
         self.assertTrue(d("", self.st("2026-12-25 06:30"), "2026-12-25")[0])                # 손 실행은 늘 실행
         self.assertFalse(d(B, self.st("2026-12-25 06:31"), "2026-12-25")[0])                # 오늘 정상 → 건너뜀
         self.assertTrue(d(B, self.st("2026-12-24 06:31"), "2026-12-25")[0])                 # 어제 기록 → 실행(날짜 경계)
-        self.assertTrue(d(B, self.st("2026-12-25 06:31", ph="아니오"), "2026-12-25")[0])     # 오늘 실패 → 실행
-        self.assertTrue(d(B, self.st("2026-12-25 06:31", 사람확인필요=["pharmacy"]), "2026-12-25")[0])
+        self.assertTrue(d(B, self.st("2026-12-25 06:31", ph="아니오", 실패종류=None) | {"실패 종류": "일시적"}, "2026-12-25")[0])   # 오늘 잠깐 끊김 → 실행
+        self.assertFalse(d(B, self.st("2026-12-25 06:31", ph="아니오") | {"실패 종류": "확인 필요"}, "2026-12-25")[0])   # [v03] 오늘 확인 필요 → 건너뜀
+        self.assertFalse(d(B, self.st("2026-12-25 06:31", ph="아니오", 사람확인필요=["pharmacy"]) | {"실패 종류": "일시적"}, "2026-12-25")[0])
+        self.assertFalse(d(B, self.st("2026-12-25 06:31", ph="아니오"), "2026-12-25")[0])   # 오늘 실패인데 종류 모름 → 건너뜀(사람 확인)
+        self.assertTrue(d(B, self.st("2026-12-24 06:31", ph="아니오") | {"실패 종류": "확인 필요"}, "2026-12-25")[0])   # 어제 기록뿐 → 실행
         self.assertTrue(d(B, None, "2026-12-25")[0])                                        # 상태 파일 없음·깨짐 → 실행
-        self.assertTrue(d(B, {"상태": "실패", "확인한 때": "2026-12-25 06:31"}, "2026-12-25")[0])
+
+    def test_prior_runs(self):
+        pr = self.m.prior_runs
+        runs = [{"id": 1, "created_at": "2026-12-24T21:30:05Z", "run_attempt": 1},
+                {"id": 2, "created_at": "2026-12-25T03:30:04Z", "run_attempt": 2},
+                {"id": 3, "created_at": "2026-12-25T04:00:00Z", "run_attempt": 1},
+                {"id": 9, "created_at": "2026-12-25T05:00:00Z", "run_attempt": 1}]
+        self.assertEqual(pr(runs, 3, 1), 3)          # 1번 1회 + 2번 재실행 포함 2회, 나보다 뒤(9번)는 빼고
+        self.assertEqual(pr(runs, 3, 2), 4)          # 내 재실행이면 내 앞선 시도 1회 더
+        self.assertEqual(pr([], 5, 1), 0)
+        self.assertEqual(pr(runs, 1, 1), 0)
 
 
 class WorkflowRetryHJ017(unittest.TestCase):
@@ -688,6 +781,15 @@ class WorkflowRetryHJ017(unittest.TestCase):
               .replace("sleep 600", "echo SLEEP").replace("git checkout -- data/pharmacy.json data/emergency.json", "echo RESTORE"))
         r = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", sc], capture_output=True, text=True)
         return r.returncode, int(_rd(os.path.join(d, "count"))), r.stdout
+
+    def test_v03_run_history_step_wired(self):
+        import yaml
+        wf = yaml.safe_load(_rd(__file__.replace("scripts/test_fetch_data.py", ".github/workflows/update-data.yml")))
+        self.assertEqual(wf["permissions"].get("actions"), "read")
+        steps = {s.get("id"): s for s in wf["jobs"]["update"]["steps"] if s.get("id")}
+        self.assertIn("--prior-runs", steps["runs"]["run"]); self.assertEqual(steps["runs"]["if"], steps["fetch"]["if"])
+        self.assertIn("steps.runs.outputs.prior", steps["fetch"]["env"]["PRIOR_RUNS_TODAY"])
+        self.assertFalse(wf["concurrency"]["cancel-in-progress"])
 
     def test_branches(self):
         self.assertEqual(self._sim([0])[:2], (0, 1))
