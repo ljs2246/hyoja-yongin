@@ -472,29 +472,230 @@ class CoordV08Tests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             data.check_values(rows)
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class RetryHJ017(unittest.TestCase):
-    """[HJ-017] 쪽마다 기다림을 늘려 5번까지 다시 시도, 성공하면 그 자료를 씀"""
-    def test_recovers_after_disconnects(self):
-        from http.client import RemoteDisconnected
-        body = b"<response><header><resultCode>00</resultCode></header><body><items><item><dutyName>A</dutyName></item></items><totalCount>1</totalCount></body></response>"
+    GU = ["처인구", "기흥구", "수지구"]
+    """[HJ-017 v02 · 피트 P1-1·P2-1·P2-2·P2-3] 잠깐 끊김만 다시 시도 · 상한 · 종료 번호 · 대기 기록 유지 · 보조 예약 생략 · 워크플로 분기"""
+    OK = b"<response><header><resultCode>00</resultCode></header><body><items><item><dutyName>A</dutyName></item></items><totalCount>1</totalCount></body></response>"
+
+    def setUp(self):
+        data.CALLS.update(run=0, day_base=0)
+
+    @staticmethod
+    def resp(body):
         class R:
             def __enter__(s): return s
             def __exit__(s, *a): return False
             def read(s): return body
-        calls = [RemoteDisconnected("x")] * 3 + [R()]
-        with patch.object(data.urllib.request, "urlopen", side_effect=calls), patch.object(data.time, "sleep") as sl:
-            items, total = data.call_page("path", {}, 1)
-        self.assertEqual(total, 1); self.assertEqual(items[0]["dutyName"], "A")
-        self.assertEqual([c.args[0] for c in sl.call_args_list], [3, 10, 30])
+        return R()
 
-    def test_gives_up_after_five(self):
+    def _page(self, side):
+        with patch.object(data.urllib.request, "urlopen", side_effect=side) as u, patch.object(data.time, "sleep") as sl:
+            try:
+                return data.call_page("path", {}, 1), u.call_count, [c.args[0] for c in sl.call_args_list], None
+            except Exception as e:
+                return None, u.call_count, [c.args[0] for c in sl.call_args_list], e
+
+    # --- 쪽 하나 ---
+    def test_each_number_of_failures_then_success(self):
         from http.client import RemoteDisconnected
-        with patch.object(data.urllib.request, "urlopen", side_effect=RemoteDisconnected("x")) as u, patch.object(data.time, "sleep") as sl:
-            with self.assertRaises(RuntimeError) as cm:
-                data.call_page("path", {}, 1)
-        self.assertEqual(u.call_count, 5); self.assertEqual([c.args[0] for c in sl.call_args_list], [3, 10, 30, 60])
-        self.assertIn("RemoteDisconnected", str(cm.exception))
+        for n in range(1, 5):
+            data.CALLS.update(run=0)
+            got, calls, sleeps, err = self._page([RemoteDisconnected("x")] * n + [self.resp(self.OK)])
+            self.assertIsNone(err, n); self.assertEqual(got[1], 1); self.assertEqual(calls, n + 1)
+            self.assertEqual(sleeps, list(data.RETRY_WAITS[:n]))
+
+    def test_gives_up_after_five_as_transient(self):
+        from http.client import RemoteDisconnected
+        got, calls, sleeps, err = self._page(RemoteDisconnected("x"))
+        self.assertIsInstance(err, data.TransientError); self.assertEqual(calls, 5); self.assertEqual(sleeps, [3, 10, 30, 60])
+        self.assertIn("RemoteDisconnected", str(err))
+
+    def test_timeout_and_5xx_are_retried(self):
+        import urllib.error, socket
+        for e in (socket.timeout("t"), TimeoutError("t"), URLError("down"), urllib.error.HTTPError("u", 503, "x", {}, None)):
+            data.CALLS.update(run=0)
+            got, calls, _, err = self._page([e, self.resp(self.OK)])
+            self.assertIsNone(err, repr(e)); self.assertEqual(calls, 2)
+
+    def test_permanent_errors_stop_at_once(self):
+        import urllib.error
+        bad = b"<response><header><resultCode>22</resultCode><resultMsg>LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS</resultMsg></header></response>"
+        cases = [[self.resp(bad)], [urllib.error.HTTPError("u", 429, "x", {}, None)], [urllib.error.HTTPError("u", 401, "x", {}, None)],
+                 [urllib.error.HTTPError("u", 403, "x", {}, None)], [self.resp(b"<html>oops")]]
+        for side in cases:
+            data.CALLS.update(run=0)
+            got, calls, sleeps, err = self._page(side * 5)
+            self.assertIsNotNone(err); self.assertNotIsInstance(err, data.TransientError)
+            self.assertEqual(calls, 1); self.assertEqual(sleeps, [])
+            self.assertNotIn("serviceKey", str(err))
+
+    def test_failure_in_middle_page_recovers(self):
+        from http.client import RemoteDisconnected
+        def body(n, total):
+            its = "".join(f"<item><dutyName>A{i}</dutyName></item>" for i in range(n))
+            return f"<response><header><resultCode>00</resultCode></header><body><items>{its}</items><totalCount>{total}</totalCount></body></response>".encode()
+        side = [self.resp(body(200, 201)), RemoteDisconnected("x"), RemoteDisconnected("x"), self.resp(body(1, 201))]
+        with patch.object(data.urllib.request, "urlopen", side_effect=side), patch.object(data.time, "sleep"):
+            rows = data.call("path", {})
+        self.assertEqual(len(rows), 201)
+
+    def test_run_call_limit(self):
+        from http.client import RemoteDisconnected
+        with patch.object(data, "MAX_CALLS_PER_RUN", 3):
+            got, calls, _, err = self._page(RemoteDisconnected("x"))
+        self.assertIsInstance(err, data.CallLimitError); self.assertEqual(calls, 3)
+
+    # --- 전체 실행 ---
+    def rows(self, n, gus=("처인구", "기흥구", "수지구")):
+        return DropTests.rows(self, n, list(gus))
+
+    def _env(self, status=None):
+        tmp = tempfile.mkdtemp()
+        _jd({"확인한 때": "2026-12-01 19:03", "건수": 300, "목록": self.rows(300)}, os.path.join(tmp, "pharmacy.json"))
+        _jd({"건수": 3, "목록": self.rows(3)}, os.path.join(tmp, "emergency.json"))
+        if status is not None:
+            _jd(status, os.path.join(tmp, "status.json"))
+        return tmp, {n: _rd(os.path.join(tmp, n)) for n in ("pharmacy.json", "emergency.json")}
+
+    def _main(self, tmp, fake):
+        with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), patch.object(data, "fetch", fake):
+            with self.assertRaises(SystemExit) as e:
+                data.main()
+        return e.exception.code, _jl(os.path.join(tmp, "status.json"))
+
+    def test_transient_only_exit_75_keeps_files_and_pending(self):
+        pend = {"pharmacy": {"건수": 200, "횟수": 1, "날짜": "2026-12-24"}}
+        tmp, snap = self._env({"확인한 때": "2026-12-24 06:30", "급감대기": pend})
+        def fake(path, label):
+            if "Egyt" in path:
+                return self.rows(3)
+            raise data.TransientError("공공데이터 요청 실패 (RemoteDisconnected)")
+        code, st = self._main(tmp, fake)
+        self.assertEqual(code, data.TRANSIENT_EXIT)
+        self.assertEqual(st["급감대기"], pend)                                  # 후속 연결 장애로 대기 기록이 사라지지 않음
+        for n in snap:
+            self.assertEqual(_rd(os.path.join(tmp, n)), snap[n])
+        self.assertIn("요청 수", st)
+
+    def test_permanent_failure_exit_1(self):
+        tmp, _ = self._env()
+        def fake(path, label):
+            raise RuntimeError("API 결과 코드 22 — 다시 시도하지 않음")
+        code, _ = self._main(tmp, fake)
+        self.assertEqual(code, 1)
+
+    def test_previous_human_check_blocks_retry_and_is_kept(self):
+        tmp, _ = self._env({"확인한 때": "2026-12-25 06:30", "사람확인필요": ["pharmacy"]})
+        def fake(path, label):
+            raise data.TransientError("x")
+        code, st = self._main(tmp, fake)
+        self.assertEqual(code, 1)                                              # 사람 확인이 남아 있으면 자동 재실행 안 함
+        self.assertIn("pharmacy", st["사람확인필요"]); self.assertIn("pharmacy", st["이어온 사람 확인"])
+
+    def test_restore_failure_is_human_check_not_retry(self):
+        # 피트 재현: 두 번째 파일 교체 실패 + 첫 파일 되돌리기 실패 → 종료 1(75 아님)·사람 확인, 대기 기록 유지
+        pend = {"emergency": {"건수": 2, "횟수": 1, "날짜": "2026-12-24"}}
+        tmp, _ = self._env({"급감대기": pend})
+        fake = lambda path, label: self.rows(3) if "Egyt" in path else self.rows(290)
+        real = os.replace
+        n = {"i": 0}
+        def flaky(a, b):
+            n["i"] += 1
+            if n["i"] in (2, 3):                                               # 두 번째 파일 교체 실패 + 첫 파일 되돌리기 실패
+                raise OSError("가상 교체 실패")
+            return real(a, b)
+        with patch.object(data.os, "replace", flaky):
+            with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), patch.object(data, "fetch", fake):
+                with self.assertRaises(SystemExit) as e:
+                    data.main()
+        self.assertEqual(e.exception.code, 1)                                  # 75가 아니므로 워크플로는 다시 실행하지 않음
+        st = _jl(os.path.join(tmp, "status.json"))
+        self.assertIn("복구 실패", st["이유"]); self.assertTrue(st["사람확인필요"])
+        self.assertEqual(st["급감대기"], pend)
+        # 같은 작업 공간에서 바로 다시 돌리면(예: 다음 실행) 사람 확인이 남아 있어 종료 1 — 성공으로 바뀌며 표시가 사라지지 않음
+        fake2 = lambda path, label: (_ for _ in ()).throw(data.TransientError("x"))
+        code2, st2 = self._main(tmp, fake2)
+        self.assertEqual(code2, 1); self.assertTrue(st2["사람확인필요"])
+
+    def test_pending_kept_when_other_data_fails(self):
+        # 응급은 통과(대기 해제 조건)했지만 약국이 잠깐 끊겨 아무것도 저장 못 함 → 응급 대기 기록도 그대로
+        pend = {"emergency": {"건수": 2, "횟수": 1, "날짜": "2026-12-24"}}
+        tmp, _ = self._env({"급감대기": pend})
+        def fake(path, label):
+            if "Egyt" in path:
+                return self.rows(3)
+            raise data.TransientError("x")
+        code, st = self._main(tmp, fake)
+        self.assertEqual(code, data.TRANSIENT_EXIT); self.assertEqual(st["급감대기"], pend)
+
+    def test_daily_limit_stops_before_any_request(self):
+        from datetime import datetime
+        today = datetime.now(data.KST).strftime("%Y-%m-%d")
+        tmp, snap = self._env({"요청 수": {"날짜": today, "횟수": data.MAX_CALLS_PER_DAY}})
+        with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), \
+             patch.object(data.urllib.request, "urlopen", side_effect=AssertionError("요청하면 안 됨")) as u:
+            with self.assertRaises(SystemExit) as e:
+                data.main()
+        self.assertEqual(e.exception.code, 1); self.assertEqual(u.call_count, 0)
+        st = _jl(os.path.join(tmp, "status.json"))
+        self.assertIn("하루 요청 상한", st["pharmacy"]["이유"])
+        for n in snap:
+            self.assertEqual(_rd(os.path.join(tmp, n)), snap[n])
+
+    def test_daily_count_resets_on_new_day(self):
+        tmp, _ = self._env({"요청 수": {"날짜": "2000-01-01", "횟수": 9999}})
+        fake = lambda path, label: self.rows(3) if "Egyt" in path else self.rows(290)
+        code, st = self._main(tmp, fake)
+        self.assertEqual(code, 0); self.assertEqual(st["요청 수"]["횟수"], 0)
+
+
+class ShouldRunHJ017(unittest.TestCase):
+    """[HJ-017 v02 · 피트 P2-1] 낮 보조 예약은 오늘 정상 반영이 없을 때만"""
+    def setUp(self):
+        sp = importlib.util.spec_from_file_location("should_run", __file__.replace("test_fetch_data.py", "should_run.py"))
+        self.m = importlib.util.module_from_spec(sp); sp.loader.exec_module(self.m)
+
+    def st(self, when, ph="예", em="예", **kw):
+        return dict({"확인한 때": when, "pharmacy": {"반영": ph}, "emergency": {"반영": em}}, **kw)
+
+    def test_cases(self):
+        d, B = self.m.decide, self.m.BACKUP_CRON
+        self.assertTrue(d("30 21 * * *", self.st("2026-12-25 06:30"), "2026-12-25")[0])     # 아침 예약은 늘 실행
+        self.assertTrue(d("", self.st("2026-12-25 06:30"), "2026-12-25")[0])                # 손 실행은 늘 실행
+        self.assertFalse(d(B, self.st("2026-12-25 06:31"), "2026-12-25")[0])                # 오늘 정상 → 건너뜀
+        self.assertTrue(d(B, self.st("2026-12-24 06:31"), "2026-12-25")[0])                 # 어제 기록 → 실행(날짜 경계)
+        self.assertTrue(d(B, self.st("2026-12-25 06:31", ph="아니오"), "2026-12-25")[0])     # 오늘 실패 → 실행
+        self.assertTrue(d(B, self.st("2026-12-25 06:31", 사람확인필요=["pharmacy"]), "2026-12-25")[0])
+        self.assertTrue(d(B, None, "2026-12-25")[0])                                        # 상태 파일 없음·깨짐 → 실행
+        self.assertTrue(d(B, {"상태": "실패", "확인한 때": "2026-12-25 06:31"}, "2026-12-25")[0])
+
+
+class WorkflowRetryHJ017(unittest.TestCase):
+    """[HJ-017 v02] 워크플로 '자료 가져오기' 단계를 그대로 꺼내 가짜 프로그램으로 돌려 봄(실제 호출 없음)"""
+    def _script(self):
+        import yaml
+        wf = yaml.safe_load(_rd(__file__.replace("scripts/test_fetch_data.py", ".github/workflows/update-data.yml")))
+        step = [s for s in wf["jobs"]["update"]["steps"] if s.get("id") == "fetch"][0]
+        return step["run"]
+
+    def _sim(self, codes):
+        import subprocess
+        d = tempfile.mkdtemp()
+        _wr(os.path.join(d, "codes"), "\n".join(map(str, codes)) + "\n")
+        fake = os.path.join(d, "fake.sh")
+        _wr(fake, 'n=$(cat "%s/count" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/count"; c=$(sed -n "${n}p" "%s/codes"); exit ${c:-0}\n' % (d, d, d))
+        sc = (self._script().replace("python3 scripts/fetch_data.py", "bash " + fake)
+              .replace("sleep 600", "echo SLEEP").replace("git checkout -- data/pharmacy.json data/emergency.json", "echo RESTORE"))
+        r = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", sc], capture_output=True, text=True)
+        return r.returncode, int(_rd(os.path.join(d, "count"))), r.stdout
+
+    def test_branches(self):
+        self.assertEqual(self._sim([0])[:2], (0, 1))
+        rc, n, out = self._sim([75, 0]); self.assertEqual((rc, n), (0, 2)); self.assertIn("RESTORE", out); self.assertIn("SLEEP", out)
+        self.assertEqual(self._sim([75, 75])[:2], (75, 2))                       # 두 번째도 실패 → 실패로 끝남(세 번째 없음)
+        rc, n, out = self._sim([1]); self.assertEqual((rc, n), (1, 1)); self.assertNotIn("SLEEP", out)   # 사람 확인·복구 실패 등 → 다시 안 함
+        self.assertEqual(self._sim([2])[:2], (2, 1))
+
+
+if __name__ == "__main__":
+    unittest.main()
