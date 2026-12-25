@@ -28,6 +28,9 @@ def _wr(p, text):
     with open(p, "w", encoding="utf-8") as f:
         f.write(text)
 
+
+os.environ.setdefault("PRIOR_RUNS_TODAY", "0")   # [HJ-017 v04] 워크플로가 늘 넘기는 값. 없을 때 멈추는지는 따로 시험
+
 class FetchTests(unittest.TestCase):
     def test_collects_all_pages(self):
         first = [{"id": str(i)} for i in range(200)]
@@ -655,6 +658,37 @@ class RetryHJ017(unittest.TestCase):
         code, st = self._main(tmp, fake)
         self.assertEqual(code, 0); self.assertNotIn("사람확인필요", st)
 
+    def test_v04_no_budget_info_no_request(self):
+        # [피트 v03 원칙 2] 앞선 실행 수를 모르면 요청하지 않음
+        tmp, snap = self._env()
+        env = dict(os.environ); env.pop("PRIOR_RUNS_TODAY", None)
+        for bad in (None, "", "abc", "-1"):
+            e2 = dict(env)
+            if bad is not None:
+                e2["PRIOR_RUNS_TODAY"] = bad
+            with patch.dict(os.environ, e2, clear=True), patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키"), \
+                 patch.object(data.urllib.request, "urlopen", side_effect=AssertionError("요청하면 안 됨")) as u:
+                with self.assertRaises(SystemExit) as e:
+                    data.main()
+            st = _jl(os.path.join(tmp, "status.json"))
+            self.assertEqual(e.exception.code, 1, bad); self.assertEqual(u.call_count, 0)
+            self.assertEqual(st["실패 종류"], "확인 필요"); self.assertIn("앞선 실행 수", st["이유"])
+        for n in snap:
+            self.assertEqual(_rd(os.path.join(tmp, n)), snap[n])
+
+    def test_v04_pete_p1_1_key_error_then_recovery_consistent(self):
+        # 피트 v03 재현: 인증키 오류 기록 뒤 복구 → 약국 300→290 정상 수집 → 종료 0, 게시 파일과 상태 기록이 같음
+        tmp, _ = self._env()
+        with patch.object(data, "OUT", tmp), patch.object(data, "KEY", ""):
+            with self.assertRaises(SystemExit):
+                data.main()
+        fake = lambda path, label: self.rows(3) if "Egyt" in path else self.rows(290)
+        code, st = self._main(tmp, fake)
+        self.assertEqual(code, 0)
+        self.assertEqual(_jl(os.path.join(tmp, "pharmacy.json"))["건수"], 290)
+        self.assertEqual((st["pharmacy"]["반영"], st["pharmacy"]["건수"]), ("예", 290))
+        self.assertNotIn("실패 종류", st); self.assertNotIn("사람확인필요", st)
+
     def test_v03_missing_key_keeps_count_and_pending(self):
         from datetime import datetime
         today = datetime.now(data.KST).strftime("%Y-%m-%d")
@@ -758,6 +792,10 @@ class ShouldRunHJ017(unittest.TestCase):
         self.assertFalse(d(B, self.st("2026-12-25 06:31", ph="아니오"), "2026-12-25")[0])   # 오늘 실패인데 종류 모름 → 건너뜀(사람 확인)
         self.assertTrue(d(B, self.st("2026-12-24 06:31", ph="아니오") | {"실패 종류": "확인 필요"}, "2026-12-25")[0])   # 어제 기록뿐 → 실행
         self.assertTrue(d(B, None, "2026-12-25")[0])                                        # 상태 파일 없음·깨짐 → 실행
+        # [v04 · 피트 v03 P1-2] 오늘 앞선 실행이 있었는데 오늘 상태 기록이 없음(저장 실패 등) → 원인 모름, 건너뜀
+        self.assertFalse(d(B, self.st("2026-12-24 06:31"), "2026-12-25", prior=1)[0])
+        self.assertTrue(d(B, self.st("2026-12-24 06:31"), "2026-12-25", prior=0)[0])
+        self.assertTrue(d("", self.st("2026-12-24 06:31"), "2026-12-25", prior=3)[0])       # 손 실행은 늘 실행(요청 상한은 받기 프로그램이 지킴)
 
     def test_prior_runs(self):
         pr = self.m.prior_runs
@@ -765,10 +803,10 @@ class ShouldRunHJ017(unittest.TestCase):
                 {"id": 2, "created_at": "2026-12-25T03:30:04Z", "run_attempt": 2},
                 {"id": 3, "created_at": "2026-12-25T04:00:00Z", "run_attempt": 1},
                 {"id": 9, "created_at": "2026-12-25T05:00:00Z", "run_attempt": 1}]
-        self.assertEqual(pr(runs, 3, 1), 3)          # 1번 1회 + 2번 재실행 포함 2회, 나보다 뒤(9번)는 빼고
-        self.assertEqual(pr(runs, 3, 2), 4)          # 내 재실행이면 내 앞선 시도 1회 더
+        self.assertEqual(pr(runs, 3, 1), 4)          # [v04] 다른 실행 전부(1번 1 + 2번 2 + 9번 1) — 만든 시각으로 거르지 않음
+        self.assertEqual(pr(runs, 3, 2), 5)          # 내 재실행이면 내 앞선 시도 1회 더
         self.assertEqual(pr([], 5, 1), 0)
-        self.assertEqual(pr(runs, 1, 1), 0)
+        self.assertEqual(pr(runs, 1, 2), 5)          # 피트 v03 재현: 오늘 첫 실행을 나중에 다시 돌려도 앞선 실행이 모두 세어짐(2+1+1 + 내 1)
 
 
 class WorkflowRetryHJ017(unittest.TestCase):
@@ -795,7 +833,10 @@ class WorkflowRetryHJ017(unittest.TestCase):
         wf = yaml.safe_load(_rd(__file__.replace("scripts/test_fetch_data.py", ".github/workflows/update-data.yml")))
         self.assertEqual(wf["permissions"].get("actions"), "read")
         steps = {s.get("id"): s for s in wf["jobs"]["update"]["steps"] if s.get("id")}
-        self.assertIn("--prior-runs", steps["runs"]["run"]); self.assertEqual(steps["runs"]["if"], steps["fetch"]["if"])
+        self.assertIn("--prior-runs", steps["runs"]["run"]); self.assertNotIn("if", steps["runs"])   # [v04] 늘 먼저 셈
+        order = [s.get("id") for s in wf["jobs"]["update"]["steps"] if s.get("id")]
+        self.assertLess(order.index("runs"), order.index("gate")); self.assertLess(order.index("gate"), order.index("fetch"))
+        self.assertIn("steps.runs.outputs.prior", steps["gate"]["run"])
         self.assertIn("steps.runs.outputs.prior", steps["fetch"]["env"]["PRIOR_RUNS_TODAY"])
         self.assertFalse(wf["concurrency"]["cancel-in-progress"])
 

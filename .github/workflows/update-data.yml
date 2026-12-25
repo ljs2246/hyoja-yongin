@@ -23,12 +23,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: 최신 main으로 맞추기(앞 실행이 끝나기를 기다린 경우 대비)
         run: git fetch -q --depth=1 origin main && git reset -q --hard origin/main
-      - name: 오늘 이미 갱신했나(보조 예약만)
-        id: gate
-        run: python3 scripts/should_run.py "${{ github.event.schedule }}" >> "$GITHUB_OUTPUT"
       - name: 오늘 앞선 실행 수(하루 요청 상한 — 상태 파일 저장이 실패해도 풀리지 않게)
         id: runs
-        if: steps.gate.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         # 못 읽으면 이 단계가 실패해 자료 받기를 하지 않음(모르면 멈춤)
@@ -36,6 +32,9 @@ jobs:
           since=$(date -u -d "$(TZ=Asia/Seoul date +%Y-%m-%d) 00:00 +0900" +%Y-%m-%dT%H:%M:%SZ)
           gh api "repos/${{ github.repository }}/actions/workflows/update-data.yml/runs?created=%3E%3D${since}&per_page=100" > "$RUNNER_TEMP/runs.json"
           python3 scripts/should_run.py --prior-runs "$RUNNER_TEMP/runs.json" "${{ github.run_id }}" "${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+      - name: 오늘 이미 갱신했나(보조 예약만 — 오늘 앞선 실행이 있었는데 기록이 없으면 건너뜀)
+        id: gate
+        run: python3 scripts/should_run.py "${{ github.event.schedule }}" "${{ steps.runs.outputs.prior }}" >> "$GITHUB_OUTPUT"
       - name: 자료 가져오기
         id: fetch
         if: steps.gate.outputs.run == 'true'

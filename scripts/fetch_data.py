@@ -470,13 +470,16 @@ def finalize_status(status, old_status, decided, saved, transient_only, day):
     status["실패 종류"] = kind
     return TRANSIENT_EXIT if kind == "일시적" else 1
 
+class BudgetUnknown(RuntimeError):
+    """오늘 앞선 실행 수를 확인하지 못함 — 요청하지 않음"""
+
 def _prior_runs_floor():
-    """GitHub 실행 이력으로 본 오늘 앞선 실행 수 × 실행당 최대 요청(워크플로가 PRIOR_RUNS_TODAY로 넘김). 상태 파일이 저장되지 못해도 하루 상한이 풀리지 않게."""
-    try:
-        n = int(os.environ.get("PRIOR_RUNS_TODAY", "0") or 0)
-    except ValueError:
-        n = 0
-    return max(0, n) * MAX_CALLS_PER_RUN * 2     # 실행 1번 = 받기 최대 2번(10분 뒤 재시도 포함)
+    """[HJ-017 v04 · 피트 v03 원칙 1·2] 요청 전에 쓸 수 있는 양을 GitHub 실행 이력(GitHub가 실행 시작 때 스스로 남기는 기록)으로 확정.
+    오늘 앞선 실행·재실행 수 × 80(받기 2번 × 40). 값이 없거나 잘못되면 요청하지 않음."""
+    raw = os.environ.get("PRIOR_RUNS_TODAY")
+    if raw is None or not str(raw).strip().isdigit():
+        raise BudgetUnknown("오늘 앞선 실행 수를 확인하지 못해 요청하지 않음(PRIOR_RUNS_TODAY 없음). 사람 확인 필요.")
+    return int(raw) * MAX_CALLS_PER_RUN * 2
 
 def _finish(status, old_status, decided, saved, transient_only, day):
     code = finalize_status(status, old_status, decided, saved, transient_only, day)
@@ -491,7 +494,13 @@ def main():
     status = {"확인한 때": now, "출처": "국립중앙의료원(공공데이터포털)"}
     CALLS["run"] = 0
     prev_calls = old_status.get("요청 수") or {}
-    CALLS["day_base"] = max(int(prev_calls.get("횟수") or 0) if prev_calls.get("날짜") == day else 0, _prior_runs_floor())
+    prev_n = int(prev_calls.get("횟수") or 0) if prev_calls.get("날짜") == day else 0
+    try:
+        CALLS["day_base"] = max(prev_n, _prior_runs_floor())
+    except BudgetUnknown as e:
+        CALLS["day_base"] = prev_n
+        status.update({"상태": "실패", "이유": str(e)})
+        _finish(status, old_status, set(), set(), False, day)
     if not KEY:
         print("DATA_GO_KR_KEY 가 비어 있습니다.")
         status.update({"상태": "실패", "이유": "인증키(DATA_GO_KR_KEY)를 찾지 못함"})      # 실패 종류 '확인 필요'로 남음(다시 시도 없음)
@@ -569,7 +578,7 @@ def main():
         status["급감대기"] = pending_new
     if ok:
         # [v07 · 피트 v06 P3] 약국·응급·상태 세 파일을 한 묶음으로 교체(중간 오류 시 모두 원래대로)
-        code = finalize_status(status, old_status, decided, set(ready), True, day)
+        finalize_status(status, old_status, decided, set(ready), True, day)   # 두 자료 저장 → 이전 기록 해소, 실패 종류 없음
         try:
             write_bundle([(os.path.join(OUT, n + ".json"), {"확인한 때": now, "건수": len(r), "목록": r}) for n, r in ready.items()]
                          + [(os.path.join(OUT, "status.json"), status)])
@@ -583,7 +592,7 @@ def main():
                 fail["사람확인필요"] = sorted(ready)
             print("저장 실패:", str(e)[:200])
             _finish(fail, old_status, decided, set(), False, day)     # 저장 못 함 → 아무 기록도 해제하지 않음, 다시 시도 안 함
-        sys.exit(code)
+        sys.exit(0)   # [v04 · 피트 v03 원칙 3] 실제 저장에 성공한 경우에만, 그리고 이 경우엔 언제나 '성공'(저장한 자료가 워크플로에서 되돌려지는 일 없음)
     _finish(status, old_status, decided, set(), transient_only, day)
 
 if __name__ == "__main__":
