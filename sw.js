@@ -31,7 +31,7 @@ const HASH={
 "assets/family-final.webp": "03f5aef5902dbdd246b74a9b178f1726a70194a377a9bdc174352ef6f07a4c6f",
 "assets/hero-father-daughter-temp.webp": "0647fb28ba6bd7a282618dd0863738321c24b4492ee5d2b0d41ddd1b040f85a8",
 "assets/hyoja-ruby-coral.png": "d6e72fe1c1cb53e3cef874a9bb673d98e56c88ab355fb826b199ebaeec62202c",
-"footer.js": "bcc3094dbef754de63be97f16871bea217d89783e92e4553f34b427e9a219189",
+"footer.js": "f0d79d963c47b993ead93d00a1d06c9f1cc84f6f8d1b1bd11597ed04462bb833",
 "read.js": "996f06a8a9779d16eab7fb8da7a42ffd10a39594ae436e0cd6c1eb6e8c742a35",
 "voice.js": "bf88a9e2815256bc82df7b59730326e0007eaf62c0c544c1a118ada53f92905a",
 "say.js": "eb56c0dcdc930d30e499dd1f71b3ca5660a735418fb82e3f11d51b9338f8b806",
@@ -73,7 +73,8 @@ const BLOCKED=/\/(Ad2?\.html|Review\.html|ad_lagrills\.jpg|data\/pharmacy\.json|
 const PHRE=/\/(data\/(pharmacy|clinics|clinics_status)\.json|Clinics\.html|clinics\.js)$/;   // [HJ-013 v02·v03] 병·의원 자료·화면도 가로채지 않음     // [v71] 약국 자료는 이 장치가 가로채지 않음 → 늘 인터넷에서 새로(no-store), 휴대폰에 저장 안 함
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>(x.indexOf(PREFIX)===0&&x!==V)||x===MAINT).map(x=>caches.delete(x)))).then(()=>caches.keys()).then(k=>Promise.all(k.filter(n=>n.indexOf(PREFIX)===0).map(n=>caches.open(n).then(c=>c.keys().then(rs=>Promise.all(rs.filter(r=>BLOCKED.test(new URL(r.url).pathname)).map(r=>c.delete(r)))))))).then(()=>self.clients.claim()));});
 // [HJ-021 v1] 화면의 「새 판으로 바꾸기」 단추가 보낸 신호를 받으면, 이미 모든 검사를 통과해 기다리는 이 판을 바로 켬
-self.addEventListener('message',e=>{if(e.data&&e.data.type==='HJ_APPLY_UPDATE')self.skipWaiting();});
+// [HJ-021 v2 · 제미나이 보완] 같은 사이트의 효자 화면(창)에서 온 신호만 받음. 켜지는 판은 어차피 설치 때 모든 지문 검사를 통과한 판뿐
+self.addEventListener('message',e=>{const s=e.source;if(!(e.data&&e.data.type==='HJ_APPLY_UPDATE'))return;if(!s||s.type!=='window')return;try{if(new URL(s.url).origin!==self.location.origin)return;}catch(x){return;}self.skipWaiting();});
 function own(req){return caches.open(V).then(c=>c.match(req,{ignoreSearch:true}));}
 // 자료(data/*.json) 내용 검사(피트 P5): 구조·필수 항목·날짜·전화 형식. 문법만 맞는 빈 자료 {}도 거부.
 function realDate(s){const m=/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?$/.exec(String(s||''));if(!m)return false;

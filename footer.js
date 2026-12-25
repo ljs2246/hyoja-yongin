@@ -112,7 +112,8 @@ window.HJ_BUILD='hyoja-v80j-20261225a';
       if(!sw||!sw.getRegistration){fail();return;}
       sw.getRegistration().then(function(reg){
         if(!reg){fail();return;}
-        function go(w){try{w.postMessage({type:'HJ_APPLY_UPDATE'});}catch(e){fail();}}
+        // [HJ-021 v2 · 피트 보완] 신호를 보낸 뒤 15초 안에 새 판으로 바뀌지 않으면(응답 없음) 단추를 다시 쓸 수 있게 하고 안내
+        function go(w){try{w.postMessage({type:'HJ_APPLY_UPDATE'});}catch(e){fail();return;}setTimeout(function(){if(!hjReloaded)fail();},15000);}
         if(reg.waiting){go(reg.waiting);return;}
         try{reg.update();}catch(e){}
         var n=0,iv=setInterval(function(){if(reg.waiting){clearInterval(iv);go(reg.waiting);}else if(++n>=20){clearInterval(iv);fail();}},1000);
@@ -124,7 +125,7 @@ window.HJ_BUILD='hyoja-v80j-20261225a';
              // [v62 HJ-008 HJ-006 이월] 저장본이 아닌 화면에서 연결만 끊긴 경우 '저장된 정보'라고 잘못 말하지 않게 따로 안내
              weak:'인터넷 연결이 불안정해요. 화면의 정보가 최신이 아닐 수 있어요.',
              offlive:'인터넷이 끊겼어요. 지금 화면은 마지막으로 받은 정보예요.',
-             update:'새 안내가 준비됐어요. 아래 「새 판으로 바꾸기」를 누르면 바로 바뀌어요. 지금은 확인된 이전 안내를 보여 드려요.'};
+             update:'새 안내가 준비됐어요. 아래 「새 판으로 바꾸기」를 누르면 바로 바뀌어요. 열려 있는 효자 화면이 모두 한 번 새로 열려요. 지금은 확인된 이전 안내를 보여 드려요.'};
     function setBar(kind){
       if(!bar){
         bar=document.createElement('div');bar.id='hj-offline';bar.setAttribute('role','status');bar.setAttribute('aria-live','polite');
