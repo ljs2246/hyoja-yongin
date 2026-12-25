@@ -1,0 +1,29 @@
+name: 시험 - 병의원 자료 받기 확인
+# [시험 전용 2026-12-24 · 클로드] test/clinic-probe-20261224 갈래에 올릴 때만 실행. main·운영 사이트에는 영향 없음.
+# 결과(건수·칸 이름·비율만)를 같은 시험 갈래의 data_test/ 에 저장한다.
+on:
+  push:
+    branches: [ "test/clinic-probe-20261224" ]
+    paths: [ "scripts/test_clinic_probe.py", ".github/workflows/test-clinic-probe.yml" ]
+permissions:
+  contents: write
+concurrency:
+  group: clinic-api
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/test/clinic-probe-20261224'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 병의원 자료 받기 시험
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python3 scripts/test_clinic_probe.py
+      - name: 요약만 저장
+        run: |
+          git config user.name "시험 실행"
+          git config user.email "actions@users.noreply.github.com"
+          git add data_test/clinic_probe_summary.json
+          test -z "$(git status --porcelain | grep -v -E '^A  data_test/clinic_probe_summary\.json$|^M  data_test/clinic_probe_summary\.json$')" || { echo "요약 파일 밖 변경 — 저장 안 함"; exit 1; }
+          git diff --cached --quiet || (git commit -m "시험 결과: 병의원 자료 받기 요약(운영 미반영)" && git push)

@@ -1,4 +1,4 @@
-const V='hyoja-v75vki-20261225j';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
+const V='hyoja-v75vkc-20261225a';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
 const PREFIX='hyoja-v';
 const MAINT='hyoja-maintenance-20261221';   // [v72 대표 결정 12-22 B] 「새 단장 안내」 판 저장 공간 — 정확히 이 이름만 지움(다른 서비스 저장 공간은 건드리지 않음)
 const CORE=["home.html", "Emergency.html", "All.html", "Centers.html", "Culture.html", "Guide.html", "Info.html", "Health.html", "Jobs.html", "Transit.html", "Welfare.html", "site.js", "voice.js", "theme.css", "events.js", "family.js", "Regions.html", "region-core.js", "region-profiles.js", "region-catalog.js", "region-ui.js", "medical-maps.js", "medical-search.js", "assets/family-final.webp", "assets/hero-father-daughter-temp.webp", "assets/hyoja-ruby-coral.png", "footer.js", "read.js", "say.js", "places.js", "sound.js", "install.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "data/emergency.json", "fonts/noto-sans-kr.css", "fonts/noto-sans-kr-a.woff"];
@@ -69,8 +69,8 @@ self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>
     .then(()=>Promise.all(OPTIONAL.map(u=>fetch(u,{cache:'no-cache'}).then(r=>check(u,r)).then(stamp).then(r=>c.put(u,r)).catch(()=>{}))))
   ).catch(err=>caches.delete(V).then(()=>{throw err;})));});
 // [v62 HJ-008 ④10] 광고·내부 주소는 옛 설치본·저장본에 남아 있어도 활성화 때 모든 저장소에서 지운다(새 판 저장소 포함).
-const BLOCKED=/\/(Ad2?\.html|Review\.html|ad_lagrills\.jpg|data\/pharmacy\.json)$/;   // [v71 대표 결정 12-22 B] 옛 판이 저장한 약국 자료(?값 붙은 것 포함)도 활성화 때 모두 지움
-const PHRE=/\/data\/pharmacy\.json$/;   // [v71] 약국 자료는 이 장치가 가로채지 않음 → 늘 인터넷에서 새로(no-store), 휴대폰에 저장 안 함
+const BLOCKED=/\/(Ad2?\.html|Review\.html|ad_lagrills\.jpg|data\/pharmacy\.json|data\/clinics(_status)?\.json|Clinics\.html|clinics\.js)$/;   // [HJ-013 v02·v03 피트 P3·P5] 병·의원 자료·화면도 저장본을 남기지 않음     // [v71 대표 결정 12-22 B] 옛 판이 저장한 약국 자료(?값 붙은 것 포함)도 활성화 때 모두 지움
+const PHRE=/\/(data\/(pharmacy|clinics|clinics_status)\.json|Clinics\.html|clinics\.js)$/;   // [HJ-013 v02·v03] 병·의원 자료·화면도 가로채지 않음     // [v71] 약국 자료는 이 장치가 가로채지 않음 → 늘 인터넷에서 새로(no-store), 휴대폰에 저장 안 함
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>(x.indexOf(PREFIX)===0&&x!==V)||x===MAINT).map(x=>caches.delete(x)))).then(()=>caches.keys()).then(k=>Promise.all(k.filter(n=>n.indexOf(PREFIX)===0).map(n=>caches.open(n).then(c=>c.keys().then(rs=>Promise.all(rs.filter(r=>BLOCKED.test(new URL(r.url).pathname)).map(r=>c.delete(r)))))))).then(()=>self.clients.claim()));});
 function own(req){return caches.open(V).then(c=>c.match(req,{ignoreSearch:true}));}
 // 자료(data/*.json) 내용 검사(피트 P5): 구조·필수 항목·날짜·전화 형식. 문법만 맞는 빈 자료 {}도 거부.
