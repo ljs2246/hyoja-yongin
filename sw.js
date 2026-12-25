@@ -1,4 +1,4 @@
-const V='hyoja-v80m-20261225a';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
+const V='hyoja-v80c-20261225a';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
 const PREFIX='hyoja-v';
 const MAINT='hyoja-maintenance-20261221';   // [v72 대표 결정 12-22 B] 「새 단장 안내」 판 저장 공간 — 정확히 이 이름만 지움(다른 서비스 저장 공간은 건드리지 않음)
 const CORE=["home.html", "Emergency.html", "All.html", "Centers.html", "Culture.html", "Guide.html", "Info.html", "Health.html", "Jobs.html", "Transit.html", "Welfare.html", "site.js", "voice.js", "theme.css", "events.js", "family.js", "Regions.html", "region-core.js", "region-profiles.js", "region-catalog.js", "region-ui.js", "medical-maps.js", "medical-search.js", "assets/family-final.webp", "assets/hero-father-daughter-temp.webp", "assets/hyoja-ruby-coral.png", "footer.js", "read.js", "say.js", "places.js", "sound.js", "install.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "data/emergency.json", "fonts/noto-sans-kr.css", "fonts/noto-sans-kr-a.woff"];
@@ -6,9 +6,9 @@ const OPTIONAL=["./", "index.html"];  // 지문 검사 없이 내용 검사만 �
 // 필수 파일 지문(SHA-256). 이 판에 들어갈 파일과 한 글자라도 다르면 설치하지 않아요(피트 L3).
 const HASH={
 "install.js": "ca12b1564df314b70a4bb2e0f4ea6557f8714cebd86cb19a1e213e17bfe44554",
-"home.html": "e4b7f59008b06cc0ebdce771ec75c1fb2a923f528326adac72307c087e7a513f",
-"Emergency.html": "bef04d73491384ae1bb1899a11a1553c316f5c65afcab458c894ec35aa4c5d37",
-"All.html": "ea19517c9c3225cccbe3efd6ac6be2c9b4a9a50cb775d3c02f3495bf9d25611a",
+"home.html": "8eb7cf29999df7399aa30ba3f0b6ef8727ac4bf4c7c04b42ba623f99b1478482",
+"Emergency.html": "4626faf94564b0637805c9cbb1e4017acef43e6cab6faf8188fb7f5c301b6e80",
+"All.html": "262c7fcd930b38b0db2fee5f7ed987d164709638b06a4eebab65877f7ef979b6",
 "Centers.html": "88d6a116aa96d0f174812c0fe69eba003cec86af6eecb48d6d3d8913817493a1",
 "Culture.html": "486668d3d8c44bc0496c09b339796970b0ce61958ddcabe8312ef86c0c5b577a",
 "Guide.html": "041892ce63c74b545710cfa289213fb00729aacdab2ded7d4c55da51dc065b52",
@@ -31,7 +31,7 @@ const HASH={
 "assets/family-final.webp": "03f5aef5902dbdd246b74a9b178f1726a70194a377a9bdc174352ef6f07a4c6f",
 "assets/hero-father-daughter-temp.webp": "0647fb28ba6bd7a282618dd0863738321c24b4492ee5d2b0d41ddd1b040f85a8",
 "assets/hyoja-ruby-coral.png": "d6e72fe1c1cb53e3cef874a9bb673d98e56c88ab355fb826b199ebaeec62202c",
-"footer.js": "0b093466a5b071b3d9bd34a9606b36101ddcaa1b743e155c900026802b8ec43c",
+"footer.js": "d7ffe627c11f28bee14cbf898efffd0ee29399619577b07f523e738f54762cd5",
 "read.js": "996f06a8a9779d16eab7fb8da7a42ffd10a39594ae436e0cd6c1eb6e8c742a35",
 "voice.js": "bf88a9e2815256bc82df7b59730326e0007eaf62c0c544c1a118ada53f92905a",
 "say.js": "eb56c0dcdc930d30e499dd1f71b3ca5660a735418fb82e3f11d51b9338f8b806",
@@ -69,8 +69,8 @@ self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>
     .then(()=>Promise.all(OPTIONAL.map(u=>fetch(u,{cache:'no-cache'}).then(r=>check(u,r)).then(stamp).then(r=>c.put(u,r)).catch(()=>{}))))
   ).catch(err=>caches.delete(V).then(()=>{throw err;})));});
 // [v62 HJ-008 ④10] 광고·내부 주소는 옛 설치본·저장본에 남아 있어도 활성화 때 모든 저장소에서 지운다(새 판 저장소 포함).
-const BLOCKED=/\/(Ad2?\.html|Review\.html|ad_lagrills\.jpg|data\/pharmacy\.json)$/;   // [v71 대표 결정 12-22 B] 옛 판이 저장한 약국 자료(?값 붙은 것 포함)도 활성화 때 모두 지움
-const PHRE=/\/data\/pharmacy\.json$/;   // [v71] 약국 자료는 이 장치가 가로채지 않음 → 늘 인터넷에서 새로(no-store), 휴대폰에 저장 안 함
+const BLOCKED=/\/(Ad2?\.html|Review\.html|ad_lagrills\.jpg|data\/pharmacy\.json|data\/clinics(_status)?\.json|Clinics\.html|clinics\.js)$/;   // [HJ-013 v02·v03 피트 P3·P5] 병·의원 자료·화면도 저장본을 남기지 않음     // [v71 대표 결정 12-22 B] 옛 판이 저장한 약국 자료(?값 붙은 것 포함)도 활성화 때 모두 지움
+const PHRE=/\/(data\/(pharmacy|clinics|clinics_status)\.json|Clinics\.html|clinics\.js)$/;   // [HJ-013 v02·v03] 병·의원 자료·화면도 가로채지 않음     // [v71] 약국 자료는 이 장치가 가로채지 않음 → 늘 인터넷에서 새로(no-store), 휴대폰에 저장 안 함
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>(x.indexOf(PREFIX)===0&&x!==V)||x===MAINT).map(x=>caches.delete(x)))).then(()=>caches.keys()).then(k=>Promise.all(k.filter(n=>n.indexOf(PREFIX)===0).map(n=>caches.open(n).then(c=>c.keys().then(rs=>Promise.all(rs.filter(r=>BLOCKED.test(new URL(r.url).pathname)).map(r=>c.delete(r)))))))).then(()=>self.clients.claim()));});
 function own(req){return caches.open(V).then(c=>c.match(req,{ignoreSearch:true}));}
 // 자료(data/*.json) 내용 검사(피트 P5): 구조·필수 항목·날짜·전화 형식. 문법만 맞는 빈 자료 {}도 거부.
