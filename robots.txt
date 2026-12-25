@@ -1,0 +1,9 @@
+# 효자 용인 — 검색 로봇 안내
+# [HJ-012 v02] /data/ 막기 뺌 — 화면이 읽는 자료(JSON)를 막으면 검색 화면에 '불러오지 못했어요' 문구가 섞임(3AI 공통 지적)
+User-agent: *
+Allow: /
+Disallow: /docs/
+Disallow: /design_pack/
+Disallow: /scripts/
+
+Sitemap: https://hyoja-yongin.com/sitemap.xml
