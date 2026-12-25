@@ -1,4 +1,4 @@
-window.HJ_BUILD='hyoja-v80h-20261225a';
+window.HJ_BUILD='hyoja-v80p-20261225a';
 (function(){
   var kids=document.body.children,wrap=null;
   for(var i=0;i<kids.length;i++){if(kids[i].tagName==='DIV'){wrap=kids[i];break;}}
@@ -99,17 +99,33 @@ window.HJ_BUILD='hyoja-v80h-20261225a';
       if(x.nodeType===1&&(x.matches('a[href^="tel:"],a[data-hj-hosp-tel]')||x.querySelector('a[href^="tel:"],a[data-hj-hosp-tel]'))){holdStale();return;}}}}).observe(document.body,{childList:true,subtree:true});
   }catch(e){}
   try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');}catch(e){}
+  // [HJ-021 v1] 새 판이 켜지면 이미 저장 장치가 있던 화면만 한 번 다시 열어 판이 섞이지 않게 함(처음 설치 때는 다시 열지 않음)
+  try{if('serviceWorker' in navigator){var hjHadCtl=!!navigator.serviceWorker.controller,hjReloaded=false;
+    navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hjHadCtl||hjReloaded)return;hjReloaded=true;location.reload();});}}catch(e){}
   // 최신 정보를 못 불러오면 화면 맨 위에 안내 띠를 보여 줘요(저장된 옛 정보를 최신으로 오해하지 않도록)
   // 한 번 띠가 뜬 화면은 인터넷이 돌아와도 스스로 내리지 않고, 새로 고침을 권해요(화면 내용은 여전히 저장본일 수 있음).
   try{
-    var bar=null,t1=null,btn=null,retry=null,seq=0,stale=false;
+    var bar=null,t1=null,btn=null,upd=null,retry=null,seq=0,stale=false;
+    function applyUpdate(){
+      var sw=navigator.serviceWorker;upd.disabled=true;upd.textContent='바꾸는 중이에요…';
+      function fail(){upd.disabled=false;upd.textContent='새 판으로 바꾸기';t1.textContent='새 판을 아직 받는 중이에요. 잠시 뒤 다시 눌러 주세요. 그래도 안 되면 효자 화면을 모두 닫았다가 다시 열어 주세요.';}
+      if(!sw||!sw.getRegistration){fail();return;}
+      sw.getRegistration().then(function(reg){
+        if(!reg){fail();return;}
+        // [HJ-021 v2 · 피트 보완] 신호를 보낸 뒤 15초 안에 새 판으로 바뀌지 않으면(응답 없음) 단추를 다시 쓸 수 있게 하고 안내
+        function go(w){try{w.postMessage({type:'HJ_APPLY_UPDATE'});}catch(e){fail();return;}setTimeout(function(){if(!hjReloaded)fail();},15000);}
+        if(reg.waiting){go(reg.waiting);return;}
+        try{reg.update();}catch(e){}
+        var n=0,iv=setInterval(function(){if(reg.waiting){clearInterval(iv);go(reg.waiting);}else if(++n>=20){clearInterval(iv);fail();}},1000);
+      }).catch(fail);
+    }
     var MSG={offline:'인터넷이 연결되지 않아 저장된 정보를 보여 드리고 있어요.',
              slow:'최신 정보를 불러오지 못했어요. 저장된 정보를 보여 드리고 있어요.',
              back:'인터넷이 다시 연결됐어요. 지금 화면은 저장된 정보예요. 새로 고침을 눌러 최신 정보를 받아 주세요.',
              // [v62 HJ-008 HJ-006 이월] 저장본이 아닌 화면에서 연결만 끊긴 경우 '저장된 정보'라고 잘못 말하지 않게 따로 안내
              weak:'인터넷 연결이 불안정해요. 화면의 정보가 최신이 아닐 수 있어요.',
              offlive:'인터넷이 끊겼어요. 지금 화면은 마지막으로 받은 정보예요.',
-             update:'새 안내가 준비됐어요. 효자 화면을 모두 닫았다가 다시 열면 바뀌어요. 지금은 확인된 이전 안내를 보여 드려요.'};
+             update:'새 안내가 준비됐어요. 아래 「새 판으로 바꾸기」를 누르면 바로 바뀌어요. 열려 있는 효자 화면이 모두 한 번 새로 열려요. 지금은 확인된 이전 안내를 보여 드려요.'};
     function setBar(kind){
       if(!bar){
         bar=document.createElement('div');bar.id='hj-offline';bar.setAttribute('role','status');bar.setAttribute('aria-live','polite');
@@ -120,10 +136,13 @@ window.HJ_BUILD='hyoja-v80h-20261225a';
         btn=document.createElement('button');btn.type='button';btn.textContent='새로 고침';
         btn.style.cssText='display:none;margin-top:8px;min-height:48px;padding:0 24px;border:0;border-radius:24px;background:#fff;color:#7A3510;font:inherit;font-size:18px;font-weight:900;cursor:pointer';
         btn.onclick=function(){location.reload();};
-        bar.appendChild(t1);bar.appendChild(t2);bar.appendChild(btn);
+        // [HJ-021 v1 2026-12-25 · 피트 권고 3순위] 새 판 단추: 검증을 마치고 기다리는 새 판(설치 때 모든 파일 지문·내용 검사 통과)만 켬. 설정(가족 번호·지역·글자 크기·목소리)은 휴대폰 저장 칸이라 그대로 남음.
+        upd=document.createElement('button');upd.type='button';upd.textContent='새 판으로 바꾸기';upd.setAttribute('data-hj-apply-update','1');
+        upd.style.cssText=btn.style.cssText;upd.onclick=applyUpdate;
+        bar.appendChild(t1);bar.appendChild(t2);bar.appendChild(btn);bar.appendChild(upd);
         document.body.insertBefore(bar,document.body.firstChild);
       }
-      stale=true;bar.setAttribute('data-kind',kind);t1.textContent=MSG[kind];btn.style.display=kind==='back'?'inline-block':'none';
+      stale=true;bar.setAttribute('data-kind',kind);t1.textContent=MSG[kind];btn.style.display=kind==='back'?'inline-block':'none';upd.style.display=kind==='update'?'inline-block':'none';
       if(kind==='back'){if(retry){clearInterval(retry);retry=null;}}else if(!retry)retry=setInterval(ping,60000);
     }
     function realDay(s){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');if(!m)return false;var y=+m[1],mo=+m[2],d=+m[3];
