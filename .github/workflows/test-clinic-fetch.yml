@@ -3,7 +3,9 @@ name: 시험 - 병의원 자료 받기 프로그램
 # 가상 자료 시험을 먼저 통과해야 실제 공공 자료를 받음. (HJ-013 피트 P6)
 #  - 받기 종료 번호 0: 자료·상태 두 파일 저장 / 1: 자료 파일이 바뀌지 않았을 때만 상태 파일 저장 / 2(복구 실패): 아무것도 올리지 않고 실패로 끝냄
 #  - 두 시험 실행(이 파일·test-clinic-probe.yml)은 같은 동시성 묶음 clinic-api 로 한 번에 하나만(호출 몰림 방지)
+# [v5 2026-12-25 · 대표 19:13 "피트 권장대로 진행해"(피트 1b66ef8: 실제 공개용 자료를 정상 형식으로)] v7 수집기 첫 실제 받기 1회. 손 실행(workflow_dispatch)도 이 갈래에서만.
 on:
+  workflow_dispatch:
   push:
     branches: [ "test/clinic-probe-20261224" ]
     paths: [ "scripts/fetch_clinics.py", "scripts/test_fetch_clinics.py", ".github/workflows/test-clinic-fetch.yml" ]
