@@ -323,6 +323,28 @@ class RunTests(unittest.TestCase):
         self.assertIn("cross_check_clinics.py 3000 1", run); self.assertIn("data/clinics(_status)?", run)
         self.assertNotIn("pharmacy", run); self.assertNotIn("sleep", run)
 
+    def test_hj019_daily_call_cap(self):
+        # [HJ-019 v2 · 피트 보완] 하루 전체 호출 상한: 손 실행·다시 실행을 합쳐 120을 넘지 않음, 날이 바뀌면 다시 0부터
+        with tempfile.TemporaryDirectory() as t:
+            self.assertEqual(self.run_main(world(), t), 0)
+            st = json.loads(rd(os.path.join(t, "clinics_status.json")))
+            today = st["자료 받은 때"][:10]
+            self.assertEqual(st["오늘 호출"]["날짜"], today); self.assertIsInstance(st["오늘 호출"]["수"], int)  # (가상 시험은 호출 함수를 바꿔 끼워 수가 0으로 셈)
+            st["오늘 호출"] = {"날짜": today, "수": fc.DAILY_MAX - fc.MAX_CALLS + 1}
+            open(os.path.join(t, "clinics_status.json"), "w", encoding="utf-8").write(json.dumps(st, ensure_ascii=False))
+            before = rd(os.path.join(t, "clinics.json"))
+            called = []
+            def spy(path, params):
+                called.append(1); raise fc.ApiError("부르면 안 됨")
+            self.assertEqual(self.run_main(spy, t), 1)
+            self.assertEqual(called, [])                                          # 한 번도 부르지 않음
+            self.assertEqual(rd(os.path.join(t, "clinics.json")), before)         # 공개 자료 그대로
+            st2 = json.loads(rd(os.path.join(t, "clinics_status.json")))
+            self.assertIn("하루 상한", st2["이유"]); self.assertEqual(st2["오늘 호출"]["수"], fc.DAILY_MAX - fc.MAX_CALLS + 1)
+            st2["오늘 호출"] = {"날짜": "2000-01-01", "수": 999}                  # 지난날 기록은 오늘 수로 치지 않음
+            open(os.path.join(t, "clinics_status.json"), "w", encoding="utf-8").write(json.dumps(st2, ensure_ascii=False))
+            self.assertEqual(self.run_main(world(), t), 0)
+
     def test_pharmacy_files_untouched(self):
         with tempfile.TemporaryDirectory() as t:
             self.run_main(world(), t)
