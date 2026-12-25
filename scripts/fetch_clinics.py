@@ -394,9 +394,20 @@ def main(out=None):
     os.makedirs(out, exist_ok=True)
     data_path, status_path = os.path.join(out, "clinics.json"), os.path.join(out, "clinics_status.json")
     now = datetime.now(fd.KST).strftime("%Y-%m-%d %H:%M")
+    old_st = fd._read_json(status_path)
     def fail(msg, extra=None):
         st = {"자료 받은 때": now, "상태": "실패", "반영": "아니오", "이유": msg[:200], "호출 수": CALLS["n"]}
+        # [HJ-019 v1 · 피트 HJ-017 원칙 3] 저장하지 못한 실행은 이전 급감 대기·사람 확인 기록을 지우지 않음(실제 저장 때만 해제)
+        if old_st.get("급감대기") and not (extra or {}).get("급감대기"):
+            st["급감대기"] = old_st["급감대기"]
+        keep = list(old_st.get("사람확인필요") or [])
         st.update(extra or {})
+        if keep:
+            st["사람확인필요"] = sorted(set(keep) | set(st.get("사람확인필요") or []))
+        if old_st.get("반영") == "예" and old_st.get("자료 받은 때"):
+            st["공개 중인 자료 받은 때"] = old_st["자료 받은 때"]     # 지금 화면에 보이는 자료의 날짜(31일째 숨김 기준)
+        elif old_st.get("공개 중인 자료 받은 때"):
+            st["공개 중인 자료 받은 때"] = old_st["공개 중인 자료 받은 때"]
         try:
             fd.write_json_atomic(status_path, st)
         except Exception:
