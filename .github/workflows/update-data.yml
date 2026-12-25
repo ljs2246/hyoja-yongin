@@ -1,10 +1,12 @@
 name: 병원·약국 자료 자동 갱신
+# [HJ-017 2026-12-25] 실패 대비: 쪽마다 5번 시도(fetch_data.py) · 전체 실패 시 10분 뒤 1번 더 · 낮 12:30 보조 예약
 # [HJ-009 v05 2026-12-21 · 피트 v04 P4] main에서만 실행 · 한 번에 하나만 · 실패하면 status.json만 저장(자료 파일은 그대로)
 #  - push 자동 실행은 뺌(main에 반영하는 순간 저절로 돌지 않게). 매일 예약과 손 실행(main)만.
 # [v06 · 피트 v05 F4] 받기 프로그램이 두 자료를 모두 통과했을 때만 함께 저장하므로, 실패 때 되돌리는 줄은 안전장치로만 남음(상태의 '반영' 칸과 실제 게시 파일이 늘 같음).
 on:
   schedule:
     - cron: "30 21 * * *"   # 매일 한국시간 오전 6시 30분
+    - cron: "30 3 * * *"    # [HJ-017] 보조: 매일 한국시간 낮 12시 30분(아침 예약이 늦거나 실패했을 때 대비, 같은 자료면 바뀐 것 없이 끝남)
   workflow_dispatch:
 permissions:
   contents: write
@@ -21,7 +23,12 @@ jobs:
         id: fetch
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-        run: python3 scripts/fetch_data.py
+        # [HJ-017] 전체가 실패하면 10분 뒤 한 번만 더 시도(서버가 잠깐 불안한 경우). 두 번째도 실패하면 기존처럼 상태만 저장
+        run: |
+          if python3 scripts/fetch_data.py; then exit 0; fi
+          echo "첫 시도 실패 — 10분 뒤 한 번 더 시도합니다"
+          sleep 600
+          python3 scripts/fetch_data.py
       - name: 바뀐 자료 저장(성공했을 때만)
         if: success()
         run: |

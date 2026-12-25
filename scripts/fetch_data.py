@@ -10,13 +10,17 @@ BASE = "https://apis.data.go.kr/B552657"
 GU = ["처인구", "기흥구", "수지구"]
 KST = timezone(timedelta(hours=9))
 OUT = os.path.join(os.path.dirname(__file__), "..", "data")
+RETRY_WAITS = (3, 10, 30, 60)   # [HJ-017] 쪽마다 다시 시도 전 기다림(초) — 최대 5번 시도
 
 def call_page(path, params, page):
     q = {"serviceKey": KEY, "pageNo": str(page), "numOfRows": "200"}
     q.update(params)
     url = f"{BASE}/{path}?" + urllib.parse.urlencode(q, safe=":/")
     last = None
-    for i in range(3):
+    # [HJ-017 2026-12-25] 12-25 예약 실행에서 수지구 약국 요청이 서버 쪽 연결 끊김(RemoteDisconnected)으로 3번 모두 실패.
+    # 한 쪽(페이지)당 5번까지, 기다리는 시간을 3·10·30·60초로 늘려 다시 시도(서버가 잠깐 끊겼다 돌아오는 경우 대비).
+    waits = RETRY_WAITS
+    for i in range(len(waits) + 1):
         try:
             with urllib.request.urlopen(url, timeout=30) as r:
                 body = r.read()
@@ -32,7 +36,8 @@ def call_page(path, params, page):
             return items, total
         except Exception as e:  # 키가 들어간 주소는 오류 문구에 넣지 않음
             last = "공공데이터 요청 실패 (" + type(e).__name__ + ")"
-            time.sleep(3)
+            if i < len(waits):
+                time.sleep(waits[i])
     raise RuntimeError(last)
 
 def call(path, params):
