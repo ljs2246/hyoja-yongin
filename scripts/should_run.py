@@ -16,13 +16,40 @@ def decide(schedule, status, today):
     if not isinstance(status, dict):
         return True, "상태 파일을 읽지 못함 — 실행"
     when = str(status.get("확인한 때") or "")
+    if when[:10] != today:
+        return True, "오늘 실행 기록 없음 — 실행"
+    # [HJ-017 v03 · 피트 v02 P2-1] 오늘 사람 확인이 필요한 오류가 났으면 보조 예약도 다시 돌리지 않음(사람이 원인 확인)
+    if status.get("사람확인필요") or status.get("실패 종류") == "확인 필요":
+        return False, f"오늘({today}) 사람 확인이 필요한 상태 — 보조 예약 건너뜀"
     ok = all(isinstance(status.get(n), dict) and status[n].get("반영") == "예" for n in ("emergency", "pharmacy"))
-    if when[:10] == today and ok and not status.get("사람확인필요"):
+    if ok:
         return False, f"오늘({today}) {when[11:16]}에 두 자료 정상 반영됨 — 보조 예약 건너뜀"
-    return True, "오늘 정상 반영 기록 없음 — 실행"
+    if status.get("실패 종류") == "일시적":
+        return True, "오늘 잠깐 끊김으로 실패 — 보조 예약 실행"
+    return False, "오늘 실패 종류를 알 수 없음 — 보조 예약 건너뜀(사람 확인)"
+
+
+def prior_runs(runs, run_id, attempt):
+    """[HJ-017 v03 · 피트 v02 P1-2] 오늘 이 실행보다 먼저 만들어진 실행(재실행 포함) 수. 상태 파일과 상관없이 GitHub 기록으로 셈."""
+    rid = int(run_id)
+    me = [r for r in runs if int(r.get("id", 0)) == rid]
+    mine_at = me[0].get("created_at") if me else None
+    n = max(0, int(attempt) - 1)
+    for r in runs:
+        if int(r.get("id", 0)) == rid:
+            continue
+        if mine_at is not None and str(r.get("created_at", "")) > str(mine_at):
+            continue          # 나보다 뒤에 만들어져 기다리는 실행은 아직 요청 전
+        n += max(1, int(r.get("run_attempt") or 1))
+    return n
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--prior-runs":      # 쓰는 법: --prior-runs runs.json <run_id> <attempt>
+        with open(sys.argv[2], encoding="utf-8") as f:
+            runs = json.load(f).get("workflow_runs") or []
+        print("prior=" + str(prior_runs(runs, sys.argv[3], sys.argv[4])))
+        return
     schedule = sys.argv[1] if len(sys.argv) > 1 else ""
     try:
         with open(STATUS, encoding="utf-8") as f:
