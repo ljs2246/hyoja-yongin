@@ -474,3 +474,27 @@ class CoordV08Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RetryHJ017(unittest.TestCase):
+    """[HJ-017] 쪽마다 기다림을 늘려 5번까지 다시 시도, 성공하면 그 자료를 씀"""
+    def test_recovers_after_disconnects(self):
+        from http.client import RemoteDisconnected
+        body = b"<response><header><resultCode>00</resultCode></header><body><items><item><dutyName>A</dutyName></item></items><totalCount>1</totalCount></body></response>"
+        class R:
+            def __enter__(s): return s
+            def __exit__(s, *a): return False
+            def read(s): return body
+        calls = [RemoteDisconnected("x")] * 3 + [R()]
+        with patch.object(data.urllib.request, "urlopen", side_effect=calls), patch.object(data.time, "sleep") as sl:
+            items, total = data.call_page("path", {}, 1)
+        self.assertEqual(total, 1); self.assertEqual(items[0]["dutyName"], "A")
+        self.assertEqual([c.args[0] for c in sl.call_args_list], [3, 10, 30])
+
+    def test_gives_up_after_five(self):
+        from http.client import RemoteDisconnected
+        with patch.object(data.urllib.request, "urlopen", side_effect=RemoteDisconnected("x")) as u, patch.object(data.time, "sleep") as sl:
+            with self.assertRaises(RuntimeError) as cm:
+                data.call_page("path", {}, 1)
+        self.assertEqual(u.call_count, 5); self.assertEqual([c.args[0] for c in sl.call_args_list], [3, 10, 30, 60])
+        self.assertIn("RemoteDisconnected", str(cm.exception))
