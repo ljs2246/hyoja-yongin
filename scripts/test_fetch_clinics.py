@@ -455,9 +455,9 @@ class RunTests(ActionsEnv):
             with patch.dict(os.environ, {"RUNNER_TEMP": os.path.join(t, "없는폴더")}):
                 self.assertEqual(self.run_main(self.spy(called), t), 1)
             self.assertEqual(called, [])
-        import subprocess, sys as _s                                                         # 명령으로는 reserve·run만
+        import subprocess, sys as _s                                                         # 명령으로는 reserve·run만 · -B: -I는 PYTHONDONTWRITEBYTECODE를 무시하므로 캐시 파일을 남기지 않게(Actions 연습에서 발견)
         for args in ([], ["all"], ["run", "x"], ["아무거나"]):
-            r = subprocess.run([_s.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "fetch_clinics.py"), *args],
+            r = subprocess.run([_s.executable, "-I", "-B", os.path.join(os.path.dirname(os.path.abspath(__file__)), "fetch_clinics.py"), *args],
                                capture_output=True, env={"PATH": os.environ.get("PATH", ""), "PYTHONDONTWRITEBYTECODE": "1"})
             self.assertEqual(r.returncode, 2, args)
 
