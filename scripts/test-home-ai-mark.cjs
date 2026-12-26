@@ -1,11 +1,12 @@
+// [홈 첫 그림 AI 표시 시험 v2 2026-12-26 · 작성: 클로드] 표시는 그림 바로 아래 갈색 띠 첫 줄(그림·얼굴을 가리지 않음)
 const {chromium}=require(process.env.PW);const http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=process.argv[2];
 (async()=>{const srv=http.createServer((q,r)=>{let f=path.join(ROOT,decodeURIComponent(q.url.split('?')[0]));if(f.endsWith('/'))f+='home.html';fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);r.end();return}const t={'.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.webp':'image/webp','.png':'image/png'}[path.extname(f)];if(t)r.setHeader('Content-Type',t);r.end(d)})}).listen(8766);
 const b=await chromium.launch();let fail=0,n=0;
 for(const w of [340,360,412])for(const k of [0,1,2]){const p=await b.newPage({viewport:{width:w,height:800}});await p.route(u=>!u.href.startsWith('http://localhost'),r=>r.abort());const errs=[];p.on('pageerror',e=>errs.push(String(e)));
 await p.goto('http://localhost:8766/home.html',{waitUntil:'domcontentloaded'});await p.evaluate(k=>{const bs=[...document.querySelectorAll('#sizeBtns button')];bs[k]&&bs[k].click()},k);await p.waitForTimeout(400);
-const r=await p.evaluate(()=>{const m=document.querySelector('.hj-ai-mark'),h=document.querySelector('.hj-hero'),img=h.querySelector('img');const a=m.getBoundingClientRect(),c=h.getBoundingClientRect(),i=img.getBoundingClientRect();
-return {text:m.textContent,fs:parseFloat(getComputedStyle(m).fontSize),inside:a.left>=c.left&&a.right<=c.right&&a.top>=i.top&&a.bottom<=i.bottom,topShare:+((a.bottom-i.top)/i.height).toFixed(2),oneLine:a.height<40,alt:img.alt.startsWith('AI로 만든 그림:'),hscroll:document.documentElement.scrollWidth>innerWidth}});
-n++;const ok=r.text==='AI로 만든 그림'&&r.fs>=16&&r.inside&&r.topShare<0.3&&r.oneLine&&r.alt&&!r.hscroll&&errs.length===0;if(!ok)fail++;
+const r=await p.evaluate(()=>{const m=document.querySelector('.hj-ai-mark'),img=document.querySelector('.hj-hero img'),band=document.querySelector('.hj-hero-copy');const a=m.getBoundingClientRect(),i=img.getBoundingClientRect(),b=band.getBoundingClientRect();
+const cs=getComputedStyle(m);return {text:m.textContent,fs:parseFloat(cs.fontSize),belowImg:a.top>=i.bottom-1&&a.top-i.bottom<24,inBand:a.left>=b.left&&a.right<=b.right&&a.bottom<=b.bottom,firstInBand:band.firstElementChild===m,color:cs.color,alt:img.alt.startsWith('AI 생성 이미지(실제 인물·가족 아님):'),hscroll:document.documentElement.scrollWidth>innerWidth}});
+n++;const ok=r.text==='AI 생성 이미지 · 실제 인물·가족 아님'&&r.fs>=16&&r.belowImg&&r.inBand&&r.firstInBand&&r.alt&&!r.hscroll&&errs.length===0;if(!ok)fail++;
 console.log(ok?'통과':'실패',w+'px',['보통','크게','아주크게'][k],JSON.stringify(r),errs[0]||'');await p.close();}
 console.log(`합계 ${n-fail}/${n} 통과`);await b.close();srv.close();process.exit(fail?1:0)})();
