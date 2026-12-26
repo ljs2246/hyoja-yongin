@@ -1,4 +1,5 @@
 # 용인 일반 병·의원 자료 받기 (시험 갈래 전용 v2, 2026-12-24, 작성: 클로드)
+# [HJ-019 v4.1 2026-12-26] 피트 v4 보완 P1(예약 한 번만·Actions 안에서만)·P2(한국시각 자정 넘으면 중단)
 # [HJ-019 v4 2026-12-26] 피트 v04 지적 2건: ① 예약 먼저(부르기 전에 호출 수를 저장·main 반영) ② 호출 기록 별도 파일·엄격 검사(없음·빈 파일·없는 날짜 거부)
 # 출처: 국립중앙의료원 「전국 병·의원 찾기 서비스」(공공데이터포털 15000736, B552657/HsptlAsembySearchService)
 # v5 = HJ-013 v04 피트 P2-2: 기준 파일 출처 200자 넘으면 손상(화면 validData와 같게)
@@ -105,6 +106,12 @@ class ApiError(RuntimeError):
 NO_RETRY_HTTP = {401, 403, 429}
 NO_RETRY_CODES = {"20", "22", "30", "31", "32", "33"}   # 등록 안 됨·한도 초과·키 오류 등(포털 공통 오류 코드) — 다시 부르지 않음
 CALLS = {"n": 0}
+RES_DAY = {"day": ""}               # [HJ-019 v4.1 · 피트 v4 P2] 이번 실행 예약의 날짜(한국시각). 날짜가 바뀌면 더 부르지 않음
+
+
+def kst_today():
+    """한국시각(고정 +09:00, fd.KST) 오늘 날짜 — 실행 기계의 시간대(UTC)에 기대지 않음."""
+    return datetime.now(fd.KST).strftime("%Y-%m-%d")
 MAX_CALLS = 40                    # [v3 P4] 한 번 실행에 최대 호출 수(정상은 구마다 2~3쪽 × 3구 ≈ 9번)
 DAILY_MAX = 120                   # [HJ-019 v2 · 피트 보완] 하루(한국시각) 전체 호출 상한 — 손 실행·다시 실행 포함. 한 번 실행 상한(40)이 남아 있을 때만 시작(공식 하루 한도는 미확인이라 보수적으로)
 
@@ -118,6 +125,8 @@ def page(params, n):
     for attempt in range(3):
         if CALLS["n"] >= MAX_CALLS:
             raise ApiError("호출 상한", str(MAX_CALLS))
+        if not RES_DAY["day"] or kst_today() != RES_DAY["day"]:
+            raise ApiError("예약 날짜 지남")       # [v4.1 P2] 한국시각 자정이 지나면 전날 예약으로 더 부르지 않음
         CALLS["n"] += 1
         try:
             with urllib.request.urlopen(url, timeout=30) as r:
@@ -394,9 +403,23 @@ _RUN_ID = re.compile(r"^[A-Za-z0-9._-]{1,80}$", re.ASCII)
 
 
 def run_id():
-    """[HJ-019 v4] 이번 실행 이름(워크플로의 실행 번호-시도 번호). 손으로 돌리면 'local'."""
-    v = os.environ.get("CLINIC_RUN_ID", "local")
+    """[HJ-019 v4.1 · 피트 v4 P1] 이번 실행 이름(워크플로의 실행 번호-시도 번호). 없으면 '' — 손 실행용 기본값 없음."""
+    v = os.environ.get("CLINIC_RUN_ID", "")
     return v if _RUN_ID.fullmatch(v) else ""
+
+
+def consume_reservation(rid):
+    """[HJ-019 v4.1 · 피트 v4 P1] 예약 1개는 한 번만 씀. 실행 기계의 임시 폴더(RUNNER_TEMP)에 '이 예약 썼음' 표시를
+    O_EXCL(이미 있으면 실패)로 만들고, 만들지 못하면 부르지 않음. 다른 실행·다시 실행은 실행 이름이 달라 새 예약이 필요."""
+    d = os.environ.get("RUNNER_TEMP", "")
+    if not d or not os.path.isdir(d):
+        return False
+    try:
+        fdno = os.open(os.path.join(d, f"hyoja_clinic_reservation_used_{rid}"), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        os.close(fdno)
+        return True
+    except OSError:
+        return False
 
 
 def read_calls(path, today):
@@ -442,6 +465,10 @@ def main(out=None, mode="all"):
     run은 호출 기록 파일을 절대 바꾸지 않음. mode='all'은 시험·손 실행용(예약 → 받기를 한 번에)."""
     if mode not in ("all", "reserve", "run"):
         return 2
+    # [v4.1 · 피트 v4 P1] 실제 자료 갱신은 GitHub Actions 워크플로(예약 자동 실행·손 실행 버튼) 안에서만. 이 기계에서 직접 돌리면 부르지 않음(가상 시험은 호출 함수를 바꿔 끼워 씀)
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        print("GitHub Actions 밖에서는 받지 않습니다(가상 시험 전용).")
+        return 2
     out = out or fd.OUT
     os.makedirs(out, exist_ok=True)
     data_path, status_path = os.path.join(out, "clinics.json"), os.path.join(out, "clinics_status.json")
@@ -452,6 +479,7 @@ def main(out=None, mode="all"):
         old_st = {}
     today = now[:10]
     CALLS["n"] = 0
+    RES_DAY["day"] = ""
     def fail(msg, extra=None):
         st = {"자료 받은 때": now, "상태": "실패", "반영": "아니오", "이유": msg[:200], "호출 수": CALLS["n"]}
         # [HJ-019 v1 · 피트 HJ-017 원칙 3] 저장하지 못한 실행은 이전 급감 대기·사람 확인 기록을 지우지 않음(실제 저장 때만 해제)
@@ -500,6 +528,9 @@ def main(out=None, mode="all"):
     # 여기부터 실제 호출: 오늘 날짜·이번 실행 이름으로 된 예약(최소 한 번 실행 상한만큼)이 있어야 함
     if rec["날짜"] != today or rec["실행"] != rid or rec["수"] < MAX_CALLS:
         return fail("오늘 이 실행의 호출 예약이 없어 부르지 않습니다.")
+    if not consume_reservation(rid):
+        return fail("이 예약은 이미 썼거나 '썼음' 표시를 남기지 못해 부르지 않습니다.")
+    RES_DAY["day"] = rec["날짜"]
     _ps = fd._read_json(status_path)
     pending_old = (_ps.get("급감대기") if isinstance(_ps, dict) else None) or {}
     try:
@@ -525,4 +556,5 @@ def main(out=None, mode="all"):
 
 
 if __name__ == "__main__":
-    sys.exit(main(mode=sys.argv[1] if len(sys.argv) > 1 else "all"))
+    # [v4.1] 명령으로는 reserve·run만(워크플로 두 단계). all은 가상 시험에서 함수로만 씀
+    sys.exit(main(mode=sys.argv[1]) if len(sys.argv) == 2 and sys.argv[1] in ("reserve", "run") else 2)
