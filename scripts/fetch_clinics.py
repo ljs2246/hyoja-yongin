@@ -14,7 +14,7 @@
 #  - P6 종료 번호: 0 저장 성공 / 1 보류·실패(자료 파일 그대로, 상태 파일만) / 2 복구 실패(사람 확인, 아무것도 올리지 않음).
 # - 인증키는 환경변수 DATA_GO_KR_KEY 로만 읽고 출력하지 않는다(받기 함수는 fetch_data.py 것을 그대로 씀).
 # - 결과(data/clinics.json, data/clinics_status.json)는 약국·응급 자료와 따로 저장한다.
-import importlib.util, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import importlib.util, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime
 
@@ -389,6 +389,33 @@ def read_prev(path):
         return [], "손상"
 
 
+def call_log_problem(status_path, old_st, today):
+    """[HJ-019 v3] 상태 파일의 '오늘 호출' 기록이 믿을 만한지. 문제가 없으면 빈 문자열, 있으면 이유.
+    - 상태 파일이 아예 없음: 처음 실행 → 문제 없음
+    - 파일은 있는데 읽지 못함(깨짐)·모양이 다름 → 문제
+    - '오늘 호출'이 없는데 상태가 오늘 기록 → 문제(누가 지웠을 수 있음)
+    - 날짜·수 모양이 이상하거나 날짜가 오늘보다 뒤 → 문제"""
+    if not os.path.exists(status_path):
+        return ""
+    try:
+        with open(status_path, encoding="utf-8") as f:
+            raw = json.load(f)
+    except Exception:
+        return "상태 파일을 읽지 못함"
+    if not isinstance(raw, dict):
+        return "상태 파일 모양이 다름"
+    log = raw.get("오늘 호출")
+    if log is None:
+        return "오늘 기록인데 호출 수가 없음" if str(raw.get("자료 받은 때", ""))[:10] == today else ""
+    if not isinstance(log, dict) or set(log) != {"날짜", "수"}:
+        return "호출 기록 모양이 다름"
+    d, n = log.get("날짜"), log.get("수")
+    if not (isinstance(d, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d)) or not (isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= 10000):
+        return "호출 기록 값이 이상함"
+    if d > today:
+        return "호출 기록 날짜가 오늘보다 뒤"
+    return ""
+
 def main(out=None):
     """종료 번호(P6): 0 저장 성공 / 1 보류·실패(자료 파일 그대로, 상태 파일만) / 2 복구 실패(사람 확인)."""
     out = out or fd.OUT
@@ -396,9 +423,13 @@ def main(out=None):
     data_path, status_path = os.path.join(out, "clinics.json"), os.path.join(out, "clinics_status.json")
     now = datetime.now(fd.KST).strftime("%Y-%m-%d %H:%M")
     old_st = fd._read_json(status_path)
+    if not isinstance(old_st, dict):
+        old_st = {}                                     # [HJ-019 v3] 모양이 다른 상태 파일은 빈 것으로 읽고, 아래 호출 기록 검사에서 오늘은 막음
     today = now[:10]
+    # [HJ-019 v3 · 피트 v02 보완] 호출 기록을 믿을 수 없으면 '0번'으로 치지 않고 오늘은 부르지 않음(안전한 쪽)
+    log_bad = call_log_problem(status_path, old_st, today)
     _log = old_st.get("오늘 호출")
-    used = _log.get("수", 0) if isinstance(_log, dict) and _log.get("날짜") == today and isinstance(_log.get("수"), int) and _log.get("수") >= 0 else 0
+    used = DAILY_MAX if log_bad else (_log["수"] if isinstance(_log, dict) and _log.get("날짜") == today else 0)
     def day_log():
         return {"날짜": today, "수": used + CALLS["n"]}      # [HJ-019 v2] 성공·실패 모두 오늘 쓴 호출 수를 남김
     def fail(msg, extra=None):
@@ -423,9 +454,12 @@ def main(out=None):
         return 1
     if not fd.KEY:
         return fail("인증키(DATA_GO_KR_KEY)를 찾지 못함")
+    if log_bad:
+        return fail(f"호출 기록을 믿을 수 없어({log_bad}) 오늘은 받지 않습니다. 내일 다시 받거나 사람이 확인합니다.")
     if used + MAX_CALLS > DAILY_MAX:
         return fail(f"오늘 이미 {used}번 불러 하루 상한({DAILY_MAX})에 가까워 받지 않습니다. 내일 다시 받습니다.")
-    pending_old = fd._read_json(status_path).get("급감대기") or {}
+    _ps = fd._read_json(status_path)
+    pending_old = (_ps.get("급감대기") if isinstance(_ps, dict) else None) or {}
     try:
         data, status = build(now)
     except Exception as e:

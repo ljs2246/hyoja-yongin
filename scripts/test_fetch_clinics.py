@@ -345,6 +345,47 @@ class RunTests(unittest.TestCase):
             open(os.path.join(t, "clinics_status.json"), "w", encoding="utf-8").write(json.dumps(st2, ensure_ascii=False))
             self.assertEqual(self.run_main(world(), t), 0)
 
+    def test_hj019_v3_bad_call_log_blocks_today(self):
+        # [HJ-019 v3 · 피트 v02 보완] 호출 기록이 깨지거나 이상하면 '0번'으로 치지 않고 오늘은 한 번도 부르지 않음. 공개 자료 그대로.
+        def spy_factory(called):
+            def spy(path, params):
+                called.append(1); raise fc.ApiError("부르면 안 됨")
+            return spy
+        for name, make in [
+            ("깨진 파일", lambda st, today: "{ 깨짐"),
+            ("목록 모양", lambda st, today: "[1,2]"),
+            ("기록 모양", lambda st, today: json.dumps(dict(st, **{"오늘 호출": [today, 3]}), ensure_ascii=False)),
+            ("수 이상", lambda st, today: json.dumps(dict(st, **{"오늘 호출": {"날짜": today, "수": -5}}), ensure_ascii=False)),
+            ("수 글자", lambda st, today: json.dumps(dict(st, **{"오늘 호출": {"날짜": today, "수": "3"}}), ensure_ascii=False)),
+            ("날짜 이상", lambda st, today: json.dumps(dict(st, **{"오늘 호출": {"날짜": "어제", "수": 3}}), ensure_ascii=False)),
+            ("미래 날짜", lambda st, today: json.dumps(dict(st, **{"오늘 호출": {"날짜": "2999-01-01", "수": 0}}), ensure_ascii=False)),
+            ("오늘 기록인데 호출 수 없음", lambda st, today: json.dumps({k: v for k, v in st.items() if k != "오늘 호출"}, ensure_ascii=False)),
+        ]:
+            with self.subTest(name), tempfile.TemporaryDirectory() as t:
+                self.assertEqual(self.run_main(world(), t), 0)
+                sp = os.path.join(t, "clinics_status.json"); st = json.loads(rd(sp)); today = st["자료 받은 때"][:10]
+                open(sp, "w", encoding="utf-8").write(make(st, today))
+                before = rd(os.path.join(t, "clinics.json")); called = []
+                self.assertEqual(self.run_main(spy_factory(called), t), 1)
+                self.assertEqual(called, [])
+                self.assertEqual(rd(os.path.join(t, "clinics.json")), before)
+                st2 = json.loads(rd(sp))
+                self.assertIn("호출 기록을 믿을 수 없어", st2["이유"]); self.assertEqual(st2["오늘 호출"], {"날짜": today, "수": fc.DAILY_MAX})
+                called2 = []                                                     # 같은 날 다시 실행해도 여전히 부르지 않음
+                self.assertEqual(self.run_main(spy_factory(called2), t), 1); self.assertEqual(called2, [])
+        with tempfile.TemporaryDirectory() as t:                               # 처음 실행(상태 파일 없음)·옛 날짜 기록 없음은 정상
+            self.assertEqual(self.run_main(world(), t), 0)
+            sp = os.path.join(t, "clinics_status.json"); st = json.loads(rd(sp))
+            st.pop("오늘 호출"); st["자료 받은 때"] = "2000-01-01 07:10"
+            open(sp, "w", encoding="utf-8").write(json.dumps(st, ensure_ascii=False))
+            self.assertEqual(self.run_main(world(), t), 0)
+
+    def test_hj019_v3_workflow_reads_latest_main(self):
+        # [HJ-019 v3] 다시 실행도 최신 main을 받아 최신 호출 기록을 읽음
+        y = rd(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows", "update-clinics.yml"))
+        self.assertIn("ref: main", y); self.assertIn('test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"', y)
+        self.assertIn("github.ref == 'refs/heads/main'", y); self.assertNotIn("목록을 숨김", y)
+
     def test_pharmacy_files_untouched(self):
         with tempfile.TemporaryDirectory() as t:
             self.run_main(world(), t)
