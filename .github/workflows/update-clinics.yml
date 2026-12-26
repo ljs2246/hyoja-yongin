@@ -1,0 +1,70 @@
+name: 병·의원 자료 자동 갱신
+# [HJ-019 v1 2026-12-25 · 피트 권고(병·의원 자동 갱신 P1·실패 대응 P1)] 시험 갈래에서 준비, 운영 반영은 대표 승인 뒤.
+# [v3 2026-12-26] 하루 호출 상한 120(scripts/fetch_clinics.py DAILY_MAX) · 호출 기록이 깨지면 그날은 부르지 않음 · 다시 실행도 최신 main 기록을 읽음
+#  - main에서만 실행. 매일 한국시각 오전 7시 10분(약국 갱신 6시 30분과 겹치지 않게) + 손 실행.
+#  - 받기 전에 가상 시험·수집기·화면 같은 판정 대조(3000건)를 통과해야 받음.
+#  - 받기 프로그램(scripts/fetch_clinics.py)의 검사: 누락(구별 0건·큰 감소)·중복(같은 코드·같은 이름+주소)·전화 모양·휴대폰 번호 가림·공개 대상 종류·요청 상한 40·인증/한도 오류는 다시 부르지 않음.
+#  - 종료 0: 자료·상태 저장 / 1: 자료는 그대로 두고 상태만 저장 / 그 밖: 아무것도 저장하지 않고 실패(사람 확인).
+#  - 실패해도 직전 정상 자료는 그대로 공개되며, 자료 받은 날부터 31일째가 되면 화면이 전화번호·진료시간을 숨기고 이름·주소만 보여 줌(clinics.js HOLD_DAYS 30).
+#  - 다시 시도 자동화는 넣지 않음(HJ-017 보류 결정과 같은 판단: 단순하게, 실패하면 다음 날 예약 또는 승인 뒤 손 실행).
+on:
+  schedule:
+    - cron: "10 22 * * *"   # 매일 한국시각 오전 7시 10분
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: clinic-api
+  cancel-in-progress: false
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # [HJ-019 v3 · 피트 v02 보완] '다시 실행'은 처음 실행 때 판(커밋)을 쓰므로, 늘 지금의 main 최신판을 받아 최신 호출 기록을 읽음
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: 최신 main인지 확인(아니면 멈춤)
+        run: |
+          git fetch -q origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" || { echo "최신 main이 아님 — 받지 않음"; exit 1; }
+      - name: 가상 자료 시험
+        run: python3 -m unittest scripts/test_fetch_clinics.py
+      - name: 수집기·화면 같은 판정 대조(무작위 가상 3000건, 차이 있으면 멈춤)
+        run: |
+          node scripts/test-clinics.cjs
+          python3 scripts/cross_check_clinics.py 3000 1
+      - name: 병·의원 자료 받기
+        id: get
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: |
+          set +e
+          python3 scripts/fetch_clinics.py
+          rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          case "$rc" in
+            0|1) exit 0 ;;
+            *) echo "복구 실패 또는 예상하지 못한 종료 번호 $rc — 아무것도 올리지 않음(사람 확인)"; exit 1 ;;
+          esac
+      - name: 결과 저장
+        run: |
+          git config user.name "자동 갱신"
+          git config user.email "actions@users.noreply.github.com"
+          rc="${{ steps.get.outputs.rc }}"
+          case "$rc" in 0|1) ;; *) echo "종료 번호 이상 — 저장 안 함"; exit 1 ;; esac
+          if [ "$rc" = "0" ]; then
+            git add data/clinics.json data/clinics_status.json
+          else
+            git diff --quiet -- data/clinics.json || { echo "실패인데 자료 파일이 바뀜 — 저장 안 함"; exit 1; }
+            git add data/clinics_status.json
+          fi
+          test -z "$(git status --porcelain | grep -v -E '^[AM]  data/clinics(_status)?\.json$')" || { echo "병·의원 파일 밖 변경 — 저장 안 함"; exit 1; }
+          git diff --cached --quiet || (git commit -m "자동 갱신: 병·의원 자료(받기 종료 번호 $rc)" && git pull --rebase -q && git push)
+      - name: 실패 알림 표시
+        if: failure() || steps.get.outputs.rc == '1'
+        run: echo "::warning::병·의원 자료 갱신 실패 — 직전 정상 자료 유지(31일째 전화번호·진료시간 숨김). 원인 확인 뒤 대표 승인으로 손 실행."
