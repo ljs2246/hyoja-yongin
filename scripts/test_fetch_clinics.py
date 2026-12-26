@@ -1,3 +1,4 @@
+# [HJ-019 v4 2026-12-26] 예약 먼저·호출 기록 엄격 검사 시험 추가(피트 v04 지적 2건)
 # 병·의원 받기 프로그램 시험 v3(HJ-013 v02 피트 재검수 P1~P5 사례 추가) · v2 (가상 자료만 사용, 2026-12-24, 작성: 클로드) — HJ-013 피트 P1~P6 재현 사례 포함
 # (v1 시험은 scripts/폐기후보_v1_test_fetch_clinics.py 로 이름만 바꿔 보존)
 import importlib.util, io, json, os, tempfile, unittest, urllib.error
@@ -21,6 +22,15 @@ def row(i, gu="처인구", **kw):
          "dutyTime1s": "0900", "dutyTime1c": "1800", "dutyEtc": "자유 서술", "dutyInf": "소개", "postCdn1": "170"}
     r.update(kw)
     return r
+
+
+def seed_calls(t, rec=None):
+    """[HJ-019 v4] 저장소에 늘 있는 호출 기록 파일(지난날 0번)을 가상 폴더에 만듦."""
+    p = os.path.join(t, fc.CALLS_FILE)
+    if rec is not None or not os.path.exists(p):
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(rec if isinstance(rec, str) else json.dumps(rec or {"날짜": "2026-12-25", "수": 0, "실행": "init"}, ensure_ascii=False))
+    return p
 
 
 def world(n_per_gu=300, extra=None):
@@ -221,9 +231,11 @@ class FinalCheckTests(unittest.TestCase):     # P3
 
 
 class RunTests(unittest.TestCase):
-    def run_main(self, call, out):
+    def run_main(self, call, out, mode="all", seed=True):
+        if seed:
+            seed_calls(out)
         with patch.object(fd, "KEY", "가상키"), patch.object(fc, "call", side_effect=lambda params: call(fc.LIST_OP, params)):
-            return fc.main(out)
+            return fc.main(out, mode)
 
     def test_first_run_saves_without_departments(self):
         call = world(extra={"처인구": [row(99001, dutyName="가상(주)부속의원")]})
@@ -284,13 +296,172 @@ class RunTests(unittest.TestCase):
 
     def test_no_key(self):
         with tempfile.TemporaryDirectory() as t, patch.object(fd, "KEY", ""):
+            seed_calls(t)
             self.assertEqual(fc.main(t), 1)
             self.assertIn("인증키", rd(os.path.join(t, "clinics_status.json")))
+
+    def test_hj019_failure_keeps_pending_and_human_check(self):
+        # [HJ-019] 급감 대기 뒤 연결 실패 → 대기 기록·공개 중 자료 날짜 유지, 실제 저장 때만 해제
+        def boom(path, params):
+            raise fc.ApiError("연결")
+        with tempfile.TemporaryDirectory() as t:
+            self.assertEqual(self.run_main(world(), t), 0)
+            saved_at = json.loads(rd(os.path.join(t, "clinics_status.json")))["자료 받은 때"]
+            self.assertEqual(self.run_main(world(n_per_gu=200), t), 1)            # 900 → 600: 급감(대기 또는 사람 확인)
+            st1 = json.loads(rd(os.path.join(t, "clinics_status.json")))
+            mark = {k: st1[k] for k in ("급감대기", "사람확인필요") if k in st1}
+            self.assertTrue(mark)
+            self.assertEqual(self.run_main(boom, t), 1)
+            st2 = json.loads(rd(os.path.join(t, "clinics_status.json")))
+            for k, v in mark.items():
+                self.assertEqual(st2[k], v, k)
+            self.assertEqual(st2["공개 중인 자료 받은 때"], saved_at)
+            with patch.object(fd, "KEY", ""):
+                self.assertEqual(fc.main(t), 1)
+            st3 = json.loads(rd(os.path.join(t, "clinics_status.json")))
+            for k, v in mark.items():
+                self.assertEqual(st3[k], v, k)
+            seed_calls(t, {"날짜": "2026-12-25", "수": fc.DAILY_MAX, "실행": "x"})   # [v4] 같은 날 4번째 실행은 막히므로 다음 날로 가정
+            self.assertEqual(self.run_main(world(), t), 0)                       # 정상 저장 → 기록 해제
+            st4 = json.loads(rd(os.path.join(t, "clinics_status.json")))
+            self.assertNotIn("급감대기", st4); self.assertNotIn("사람확인필요", st4)
+
+    def test_hj019_workflow_main_only_and_saves_only_clinic_files(self):
+        import yaml
+        w = yaml.safe_load(rd(os.path.join(os.path.dirname(__file__), "..", ".github", "workflows", "update-clinics.yml")))
+        on = w.get(True) or w.get("on")
+        self.assertIn("schedule", on); self.assertIn("workflow_dispatch", on)
+        self.assertEqual(w["jobs"]["update"]["if"], "github.ref == 'refs/heads/main'")
+        self.assertEqual(w["concurrency"], {"group": "clinic-api", "cancel-in-progress": False})
+        run = "\n".join(st.get("run", "") for st in w["jobs"]["update"]["steps"])
+        self.assertIn("cross_check_clinics.py 3000 1", run); self.assertIn("data/clinics(_status)?", run)
+        self.assertNotIn("pharmacy", run); self.assertNotIn("sleep", run)
+
+    def today(self):
+        return fc.datetime.now(fd.KST).strftime("%Y-%m-%d")
+
+    def spy(self, called):
+        def f(path, params):
+            called.append(1); raise fc.ApiError("부르면 안 됨")
+        return f
+
+    def test_hj019_v4_daily_call_cap_counts_reservations(self):
+        # 실행마다 40번을 먼저 예약 → 하루 3번까지만, 4번째는 한 번도 부르지 않음. 날이 바뀌면 다시 0부터
+        with tempfile.TemporaryDirectory() as t:
+            for i in range(3):
+                self.assertEqual(self.run_main(world(), t), 0)
+            rec = json.loads(rd(os.path.join(t, fc.CALLS_FILE)))
+            self.assertEqual(rec, {"날짜": self.today(), "수": 3 * fc.MAX_CALLS, "실행": "local"})
+            before = rd(os.path.join(t, "clinics.json")); called = []
+            self.assertEqual(self.run_main(self.spy(called), t), 1)
+            self.assertEqual(called, []); self.assertEqual(rd(os.path.join(t, "clinics.json")), before)
+            self.assertIn("하루 상한", json.loads(rd(os.path.join(t, "clinics_status.json")))["이유"])
+            self.assertEqual(json.loads(rd(os.path.join(t, fc.CALLS_FILE)))["수"], 3 * fc.MAX_CALLS)   # 거절은 기록을 바꾸지 않음
+            seed_calls(t, {"날짜": "2026-01-01", "수": fc.DAILY_MAX, "실행": "x"})                     # 지난날 기록은 오늘 수로 치지 않음
+            self.assertEqual(self.run_main(world(), t), 0)
+
+    def test_hj019_v4_reserved_before_call_and_kept_when_save_fails(self):
+        # [피트 v04 지적 1] 부르는 순간에는 이미 예약이 저장돼 있음 · 부른 뒤 저장(상태·자료)이 실패해도 예약 수는 남음
+        with tempfile.TemporaryDirectory() as t:
+            seen = []
+            base = world()
+            def watch(path, params):
+                seen.append(json.loads(rd(os.path.join(t, fc.CALLS_FILE)))["수"]); return base(path, params)
+            real = fd.write_json_atomic
+            def boom_status(path, obj):
+                if path.endswith("clinics_status.json"):
+                    raise OSError("상태 저장 실패")
+                return real(path, obj)
+            with patch.object(fd, "write_bundle", side_effect=RuntimeError("디스크 오류")), \
+                 patch.object(fd, "write_json_atomic", side_effect=boom_status):
+                self.assertEqual(self.run_main(watch, t), 2)                      # 저장도 상태도 실패 → 사람 확인
+            self.assertTrue(seen); self.assertTrue(all(n == fc.MAX_CALLS for n in seen))
+            self.assertEqual(json.loads(rd(os.path.join(t, fc.CALLS_FILE)))["수"], fc.MAX_CALLS)
+            self.assertFalse(os.path.exists(os.path.join(t, "clinics.json")))
+
+    def test_hj019_v4_reservation_write_failure_never_calls(self):
+        with tempfile.TemporaryDirectory() as t:
+            called = []
+            seed_calls(t)
+            real = fd.write_json_atomic
+            def bad(path, obj):
+                if path.endswith(fc.CALLS_FILE):
+                    raise OSError("쓰기 실패")
+                return real(path, obj)
+            with patch.object(fd, "write_json_atomic", side_effect=bad):
+                self.assertEqual(self.run_main(self.spy(called), t, seed=False), 2)
+            self.assertEqual(called, [])
+
+    def test_hj019_v4_run_mode_needs_this_runs_reservation(self):
+        # run은 오늘·이번 실행 이름의 예약이 있어야만 부름, run은 호출 기록을 바꾸지 않음
+        with tempfile.TemporaryDirectory() as t:
+            with patch.dict(os.environ, {"CLINIC_RUN_ID": "111-1"}):
+                called = []
+                self.assertEqual(self.run_main(self.spy(called), t, "run"), 1); self.assertEqual(called, [])   # 예약 없음
+                self.assertEqual(self.run_main(self.spy(called), t, "reserve", seed=False), 0); self.assertEqual(called, [])
+                rec = rd(os.path.join(t, fc.CALLS_FILE))
+                self.assertEqual(json.loads(rec), {"날짜": self.today(), "수": fc.MAX_CALLS, "실행": "111-1"})
+                self.assertEqual(self.run_main(world(), t, "run", seed=False), 0)
+                self.assertEqual(rd(os.path.join(t, fc.CALLS_FILE)), rec)                         # run은 기록을 안 바꿈
+            with patch.dict(os.environ, {"CLINIC_RUN_ID": "222-1"}):                             # 다른 실행이 남의 예약으로 부르지 못함
+                called = []
+                self.assertEqual(self.run_main(self.spy(called), t, "run", seed=False), 1); self.assertEqual(called, [])
+            with patch.dict(os.environ, {"CLINIC_RUN_ID": "나쁜 이름; rm"}):
+                called = []
+                self.assertEqual(self.run_main(self.spy(called), t, "all", seed=False), 1); self.assertEqual(called, [])
+            self.assertEqual(fc.main(t, "아무거나"), 2)
+
+    def test_hj019_v4_bad_call_log_blocks_today(self):
+        # [피트 v04 지적 2] 없음·빈 파일·없는 날짜·모양 다름은 0번으로 치지 않고 오늘 한 번도 부르지 않음. 공개 자료·기록 그대로
+        today = self.today()
+        cases = [("파일 없음", None), ("빈 파일", ""), ("공백만", "  \n"), ("깨진 파일", "{ 깨짐"), ("목록 모양", "[1,2]"),
+                 ("빈 묶음", "{}"),
+                 ("칸 빠짐", {"날짜": today, "수": 0}), ("칸 더 있음", {"날짜": today, "수": 0, "실행": "a", "덤": 1}),
+                 ("없는 날짜", {"날짜": "2026-13-45", "수": 0, "실행": "a"}), ("2월 30일", {"날짜": "2026-02-30", "수": 0, "실행": "a"}),
+                 ("날짜 글자", {"날짜": "어제", "수": 3, "실행": "a"}), ("전각 숫자", {"날짜": "２０２６-12-25", "수": 0, "실행": "a"}),
+                 ("빈 날짜", {"날짜": "", "수": 0, "실행": "a"}), ("미래 날짜", {"날짜": "2999-01-01", "수": 0, "실행": "a"}),
+                 ("수 음수", {"날짜": today, "수": -5, "실행": "a"}), ("수 글자", {"날짜": today, "수": "3", "실행": "a"}),
+                 ("수 참거짓", {"날짜": today, "수": False, "실행": "a"}), ("수 소수", {"날짜": today, "수": 1.0, "실행": "a"}),
+                 ("수 상한 넘음", {"날짜": "2026-01-01", "수": fc.DAILY_MAX + 1, "실행": "a"}),
+                 ("실행 이름 빔", {"날짜": today, "수": 0, "실행": ""})]
+        for name, rec in cases:
+            with self.subTest(name), tempfile.TemporaryDirectory() as t:
+                self.assertEqual(self.run_main(world(), t), 0)
+                p = os.path.join(t, fc.CALLS_FILE)
+                if rec is None:
+                    os.remove(p)
+                else:
+                    seed_calls(t, rec)
+                before = rd(os.path.join(t, "clinics.json")); log_before = rd(p) if os.path.exists(p) else None
+                for mode in ("all", "reserve", "run"):
+                    called = []
+                    self.assertEqual(self.run_main(self.spy(called), t, mode, seed=False), 1, mode)
+                    self.assertEqual(called, [], mode)
+                    self.assertEqual(rd(os.path.join(t, "clinics.json")), before)
+                    self.assertEqual(rd(p) if os.path.exists(p) else None, log_before)            # 기록을 고쳐 쓰지 않음
+                    self.assertIn("호출 기록을 믿을 수 없어", json.loads(rd(os.path.join(t, "clinics_status.json")))["이유"])
+
+    def test_hj019_v4_workflow_reserve_push_then_run(self):
+        y = rd(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows", "update-clinics.yml"))
+        r, p, g = y.index("fetch_clinics.py reserve"), y.index("git push origin HEAD:main"), y.index("fetch_clinics.py run")
+        self.assertLess(r, p); self.assertLess(p, g)                                     # 예약 → 올리기 → 부르기 순서
+        self.assertIn('{ echo "예약 기록을 올리지 못함 — 부르지 않음"; exit 1; }', y)
+        self.assertIn('= " M data/clinics_calls.json"', y)
+        self.assertIn("git diff --quiet HEAD -- data/clinics_calls.json", y)
+        self.assertIn("CLINIC_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}", y)
+        rec, bad = fc.read_calls(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", fc.CALLS_FILE), "9999-12-31")
+        self.assertEqual(bad, "")                                                   # 저장소의 호출 기록은 늘 모양이 맞아야 함(운영 중 수는 바뀌므로 값은 보지 않음)
+
+    def test_hj019_v3_workflow_reads_latest_main(self):
+        # [HJ-019 v3] 다시 실행도 최신 main을 받아 최신 호출 기록을 읽음
+        y = rd(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows", "update-clinics.yml"))
+        self.assertIn("ref: main", y); self.assertIn('test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"', y)
+        self.assertIn("github.ref == 'refs/heads/main'", y); self.assertNotIn("목록을 숨김", y)
 
     def test_pharmacy_files_untouched(self):
         with tempfile.TemporaryDirectory() as t:
             self.run_main(world(), t)
-            self.assertEqual(sorted(os.listdir(t)), ["clinics.json", "clinics_status.json"])
+            self.assertEqual(sorted(os.listdir(t)), ["clinics.json", "clinics_calls.json", "clinics_status.json"])
 
 
 if __name__ == "__main__":

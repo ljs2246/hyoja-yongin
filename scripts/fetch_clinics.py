@@ -1,4 +1,5 @@
 # 용인 일반 병·의원 자료 받기 (시험 갈래 전용 v2, 2026-12-24, 작성: 클로드)
+# [HJ-019 v4 2026-12-26] 피트 v04 지적 2건: ① 예약 먼저(부르기 전에 호출 수를 저장·main 반영) ② 호출 기록 별도 파일·엄격 검사(없음·빈 파일·없는 날짜 거부)
 # 출처: 국립중앙의료원 「전국 병·의원 찾기 서비스」(공공데이터포털 15000736, B552657/HsptlAsembySearchService)
 # v5 = HJ-013 v04 피트 P2-2: 기준 파일 출처 200자 넘으면 손상(화면 validData와 같게)
 # v4 = HJ-013 v03 피트 재검수 P2 반영(아래 [v4]): 없는 날짜 거부·부속 판단을 공백 무시 정규식으로·공개 대상 검사(public_ok)를 화면과 같게
@@ -14,7 +15,7 @@
 #  - P6 종료 번호: 0 저장 성공 / 1 보류·실패(자료 파일 그대로, 상태 파일만) / 2 복구 실패(사람 확인, 아무것도 올리지 않음).
 # - 인증키는 환경변수 DATA_GO_KR_KEY 로만 읽고 출력하지 않는다(받기 함수는 fetch_data.py 것을 그대로 씀).
 # - 결과(data/clinics.json, data/clinics_status.json)는 약국·응급 자료와 따로 저장한다.
-import importlib.util, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import importlib.util, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime
 
@@ -105,6 +106,7 @@ NO_RETRY_HTTP = {401, 403, 429}
 NO_RETRY_CODES = {"20", "22", "30", "31", "32", "33"}   # 등록 안 됨·한도 초과·키 오류 등(포털 공통 오류 코드) — 다시 부르지 않음
 CALLS = {"n": 0}
 MAX_CALLS = 40                    # [v3 P4] 한 번 실행에 최대 호출 수(정상은 구마다 2~3쪽 × 3구 ≈ 9번)
+DAILY_MAX = 120                   # [HJ-019 v2 · 피트 보완] 하루(한국시각) 전체 호출 상한 — 손 실행·다시 실행 포함. 한 번 실행 상한(40)이 남아 있을 때만 시작(공식 하루 한도는 미확인이라 보수적으로)
 
 
 def page(params, n):
@@ -342,7 +344,6 @@ def prepare(rows, per_gu_raw=None):
 
 def build(now):
     """받기 → 검사 → (공개용 자료, 상태). [v3 P3] 공개용 파일에는 공개 대상만, 보류한 곳은 상태 파일에 기관 코드·이유만."""
-    CALLS["n"] = 0
     try:
         rows, per_gu_raw = fetch_gu()
     except Exception as e:
@@ -388,15 +389,82 @@ def read_prev(path):
         return [], "손상"
 
 
-def main(out=None):
-    """종료 번호(P6): 0 저장 성공 / 1 보류·실패(자료 파일 그대로, 상태 파일만) / 2 복구 실패(사람 확인)."""
+CALLS_FILE = "clinics_calls.json"   # [HJ-019 v4] 하루 호출 기록을 상태 파일에서 떼어 낸 별도 파일 — 늘 저장소에 있어야 함(없으면 그날은 부르지 않음)
+_RUN_ID = re.compile(r"^[A-Za-z0-9._-]{1,80}$", re.ASCII)
+
+
+def run_id():
+    """[HJ-019 v4] 이번 실행 이름(워크플로의 실행 번호-시도 번호). 손으로 돌리면 'local'."""
+    v = os.environ.get("CLINIC_RUN_ID", "local")
+    return v if _RUN_ID.fullmatch(v) else ""
+
+
+def read_calls(path, today):
+    """[HJ-019 v4 · 피트 v04 지적 2] 호출 기록 엄격 검사. (기록, 문제 이유) — 문제가 있으면 그날은 부르지 않음(0번으로 치지 않음).
+    - 파일 없음·빈 파일·읽지 못함·모양 다름(칸이 정확히 날짜·수·실행이 아님)
+    - 날짜: 'YYYY-MM-DD' ASCII 숫자이면서 실제 달력 날짜(2026-13-45 거부), 오늘보다 뒤면 거부
+    - 수: 정수(참/거짓 아님) 0~하루 상한 · 실행: 정해진 글자 1~80자"""
+    if not os.path.exists(path):
+        return None, "호출 기록 파일이 없음"
+    try:
+        with open(path, encoding="utf-8") as f:
+            txt = f.read()
+    except Exception:
+        return None, "호출 기록 파일을 읽지 못함"
+    if not txt.strip():
+        return None, "호출 기록 파일이 비어 있음"
+    try:
+        d = json.loads(txt)
+    except Exception:
+        return None, "호출 기록 파일이 깨짐"
+    if not isinstance(d, dict) or set(d) != {"날짜", "수", "실행"}:
+        return None, "호출 기록 모양이 다름"
+    day, n, rid = d["날짜"], d["수"], d["실행"]
+    if not (isinstance(day, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day, re.ASCII)):
+        return None, "호출 기록 날짜 모양이 다름"
+    try:
+        datetime.strptime(day, "%Y-%m-%d")
+    except ValueError:
+        return None, "호출 기록 날짜가 없는 날짜"
+    if day > today:
+        return None, "호출 기록 날짜가 오늘보다 뒤"
+    if not (type(n) is int and 0 <= n <= DAILY_MAX):
+        return None, "호출 기록 수가 이상함"
+    if not (isinstance(rid, str) and _RUN_ID.fullmatch(rid)):
+        return None, "호출 기록 실행 이름이 이상함"
+    return d, ""
+
+
+def main(out=None, mode="all"):
+    """종료 번호(P6): 0 저장 성공(예약만 할 때는 예약 성공) / 1 보류·실패(자료 파일 그대로, 상태 파일만) / 2 복구 실패·예약 저장 실패(사람 확인).
+    [HJ-019 v4 · 피트 v04 지적 1] 예약 먼저: mode='reserve'는 부르기 전에 '오늘 최대 40번'을 호출 기록에 먼저 저장만 하고 끝냄
+    (워크플로가 이 기록을 main에 올린 뒤에야) mode='run'이 실제로 부름. 부른 뒤 저장이 실패해도 예약이 이미 남아 하루 상한을 넘지 않음.
+    run은 호출 기록 파일을 절대 바꾸지 않음. mode='all'은 시험·손 실행용(예약 → 받기를 한 번에)."""
+    if mode not in ("all", "reserve", "run"):
+        return 2
     out = out or fd.OUT
     os.makedirs(out, exist_ok=True)
     data_path, status_path = os.path.join(out, "clinics.json"), os.path.join(out, "clinics_status.json")
+    calls_path = os.path.join(out, CALLS_FILE)
     now = datetime.now(fd.KST).strftime("%Y-%m-%d %H:%M")
+    old_st = fd._read_json(status_path)
+    if not isinstance(old_st, dict):
+        old_st = {}
+    today = now[:10]
+    CALLS["n"] = 0
     def fail(msg, extra=None):
         st = {"자료 받은 때": now, "상태": "실패", "반영": "아니오", "이유": msg[:200], "호출 수": CALLS["n"]}
+        # [HJ-019 v1 · 피트 HJ-017 원칙 3] 저장하지 못한 실행은 이전 급감 대기·사람 확인 기록을 지우지 않음(실제 저장 때만 해제)
+        if old_st.get("급감대기") and not (extra or {}).get("급감대기"):
+            st["급감대기"] = old_st["급감대기"]
+        keep = list(old_st.get("사람확인필요") or [])
         st.update(extra or {})
+        if keep:
+            st["사람확인필요"] = sorted(set(keep) | set(st.get("사람확인필요") or []))
+        if old_st.get("반영") == "예" and old_st.get("자료 받은 때"):
+            st["공개 중인 자료 받은 때"] = old_st["자료 받은 때"]     # 지금 화면에 보이는 자료의 날짜(31일째 숨김 기준)
+        elif old_st.get("공개 중인 자료 받은 때"):
+            st["공개 중인 자료 받은 때"] = old_st["공개 중인 자료 받은 때"]
         try:
             fd.write_json_atomic(status_path, st)
         except Exception:
@@ -406,7 +474,34 @@ def main(out=None):
         return 1
     if not fd.KEY:
         return fail("인증키(DATA_GO_KR_KEY)를 찾지 못함")
-    pending_old = fd._read_json(status_path).get("급감대기") or {}
+    rid = run_id()
+    if not rid:
+        return fail("실행 이름(CLINIC_RUN_ID) 모양이 달라 부르지 않습니다.")
+    rec, bad = read_calls(calls_path, today)
+    if bad:
+        return fail(f"호출 기록을 믿을 수 없어({bad}) 오늘은 받지 않습니다. 사람이 확인합니다.")
+    if mode in ("all", "reserve"):
+        used = rec["수"] if rec["날짜"] == today else 0
+        if used + MAX_CALLS > DAILY_MAX:
+            return fail(f"오늘 이미 {used}번을 예약해 하루 상한({DAILY_MAX})을 넘을 수 있어 받지 않습니다. 내일 다시 받습니다.")
+        want = {"날짜": today, "수": used + MAX_CALLS, "실행": rid}
+        try:
+            fd.write_json_atomic(calls_path, want)
+            back, bad2 = read_calls(calls_path, today)
+        except Exception:
+            back, bad2 = None, "쓰기 실패"
+        if bad2 or back != want:
+            print("호출 예약을 저장하지 못함 — 부르지 않음")
+            return 2
+        if mode == "reserve":
+            print("병·의원 호출 예약:", want["수"], "/", DAILY_MAX)
+            return 0
+        rec = want
+    # 여기부터 실제 호출: 오늘 날짜·이번 실행 이름으로 된 예약(최소 한 번 실행 상한만큼)이 있어야 함
+    if rec["날짜"] != today or rec["실행"] != rid or rec["수"] < MAX_CALLS:
+        return fail("오늘 이 실행의 호출 예약이 없어 부르지 않습니다.")
+    _ps = fd._read_json(status_path)
+    pending_old = (_ps.get("급감대기") if isinstance(_ps, dict) else None) or {}
     try:
         data, status = build(now)
     except Exception as e:
@@ -430,4 +525,4 @@ def main(out=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(mode=sys.argv[1] if len(sys.argv) > 1 else "all"))
