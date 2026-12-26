@@ -1,0 +1,44 @@
+# [HJ-019 v4.1 연습 2026-12-26 · 작성: 클로드] 연습 갈래 전용 — main에 합치지 않음. 공공데이터 호출 0 · 인증키 안 씀 · main 안 건드림
+# 확인: ① 실제 Actions에서 호출 예약을 '이 연습 갈래'에 올리기(되감기 없는 push) ② RUNNER_TEMP '한 번만 쓰기' 표시
+name: 연습 - 병의원 호출 예약
+on:
+  push:
+    branches: [test/clinic-auto-v4-rehearsal-20261226]
+    paths: [".github/workflows/rehearse-clinic-reserve.yml", "scripts/rehearse_clinic_reserve.py"]
+permissions:
+  contents: write
+concurrency:
+  group: clinic-rehearsal
+  cancel-in-progress: false
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  CLINIC_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+jobs:
+  rehearse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: test/clinic-auto-v4-rehearsal-20261226
+      - name: 가상 시험
+        run: python3 -m unittest scripts/test_fetch_clinics.py
+      - name: 호출 예약(가짜 키 · 부르지 않음)
+        env:
+          DATA_GO_KR_KEY: 연습용-가짜
+        run: python3 scripts/fetch_clinics.py reserve
+      - name: 예약 기록을 연습 갈래에 올림(main 아님)
+        run: |
+          git config user.name "자동 갱신 연습"
+          git config user.email "actions@users.noreply.github.com"
+          test "$(git status --porcelain)" = " M data/clinics_calls.json" || { git status --porcelain; exit 1; }
+          cat data/clinics_calls.json
+          git add data/clinics_calls.json
+          git commit -q -m "연습: 병·의원 호출 예약 [skip ci]"
+          git push origin HEAD:test/clinic-auto-v4-rehearsal-20261226
+          git fetch -q origin test/clinic-auto-v4-rehearsal-20261226
+          test "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)" && echo "예약 기록이 연습 갈래 최신판"
+      - name: 한 번만 쓰기 표시 확인(네트워크 금지)
+        run: python3 scripts/rehearse_clinic_reserve.py
+      - name: 받기 단계가 호출 기록을 바꾸지 않았는지
+        run: git diff --quiet HEAD -- data/clinics_calls.json && echo "호출 기록 변경 없음"
