@@ -6,7 +6,7 @@ const OPTIONAL=["./", "index.html"];  // 지문 검사 없이 내용 검사만 �
 // 필수 파일 지문(SHA-256). 이 판에 들어갈 파일과 한 글자라도 다르면 설치하지 않아요(피트 L3).
 const HASH={
 "install.js": "ca12b1564df314b70a4bb2e0f4ea6557f8714cebd86cb19a1e213e17bfe44554",
-"home.html": "40322aa35706ad62dcbb96779a9531c2e5af5308e5993e8fc4a0eef2f9ac3574",
+"home.html": "86aa013e9cca563394e4b7cc55fa7765897bd1060942c4f60bded1a3b1878fb8",
 "Emergency.html": "c498713fba50b384b87a53f4e4af36c877f89dcc6ec1b65b7d193181a246dca2",
 "All.html": "2485d9ae35506d1a671cac4027fc1f65d052873da46c89bd3b64e5a3b9debfed",
 "Centers.html": "1bd6ba7efd5a5ce97b605476e0e15df3d84ed70707a1afc10dfc37292b7c9595",
