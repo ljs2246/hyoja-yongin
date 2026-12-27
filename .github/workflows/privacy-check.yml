@@ -1,0 +1,48 @@
+# [P-4 · 2026-12-27 클로드] 공개 전 개인정보·비밀값 검사 — 첫 1주(2027-01-03까지) 경고만, 이후 차단
+name: 공개 전 개인정보 검사
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: privacy-check-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  WARN_ONLY: 'true'   # 2027-01-03 이후 이상 없으면 'false'(차단)로 바꿈
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 검사 시작점 찾기(이 검사를 넣은 커밋)
+        id: base
+        run: |
+          set -euo pipefail
+          intro=$(git log --diff-filter=A --format=%H -- .github/workflows/privacy-check.yml | tail -1)
+          if [ -z "$intro" ]; then echo "검사 시작점을 찾지 못함"; exit 2; fi
+          if git rev-parse -q --verify "${intro}^" >/dev/null; then base="${intro}^"; else base="$intro"; fi
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "검사 시작점: ${intro:0:7} (이 커밋부터 검사)"
+      - name: 개인정보·비밀값 검사
+        id: scan
+        continue-on-error: ${{ env.WARN_ONLY == 'true' }}
+        run: |
+          set -o pipefail
+          python3 scripts/privacy_check/공개전_개인정보검사.py "${{ steps.base.outputs.base }}" | tee scan.txt
+      - name: 결과 요약
+        if: always()
+        run: |
+          {
+            echo "### 공개 전 개인정보 검사"
+            echo "- 모드: $([ "$WARN_ONLY" = true ] && echo '경고만(첫 1주)' || echo '차단')"
+            echo "- 검사 단계 결과: ${{ steps.scan.outcome }}"
+            echo '```'
+            cat scan.txt 2>/dev/null || echo "결과 파일 없음"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.scan.outcome }}" != "success" ]; then echo "::warning::공개 전 개인정보 검사에서 위반 또는 검사 실패가 있습니다(요약 확인)."; fi
