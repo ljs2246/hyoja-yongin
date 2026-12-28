@@ -1,4 +1,4 @@
-const V='hyoja-v80t-20261227a';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
+const V='hyoja-v81t-20261228a';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
 const PREFIX='hyoja-v';
 const MAINT='hyoja-maintenance-20261221';   // [v72 대표 결정 12-22 B] 「새 단장 안내」 판 저장 공간 — 정확히 이 이름만 지움(다른 서비스 저장 공간은 건드리지 않음)
 const CORE=["home.html", "Emergency.html", "All.html", "Centers.html", "Culture.html", "Guide.html", "Info.html", "Health.html", "Jobs.html", "Transit.html", "Welfare.html", "site.js", "voice.js", "theme.css", "events.js", "family.js", "Regions.html", "region-core.js", "region-profiles.js", "region-catalog.js", "region-ui.js", "medical-maps.js", "medical-search.js", "assets/family-final.webp", "assets/hero-father-daughter-temp.webp", "assets/hyoja-ruby-coral.png", "footer.js", "read.js", "say.js", "places.js", "sound.js", "install.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "data/emergency.json", "fonts/noto-sans-kr.css", "fonts/noto-sans-kr-a.woff"];
@@ -6,22 +6,22 @@ const OPTIONAL=["./", "index.html"];  // 지문 검사 없이 내용 검사만 �
 // 필수 파일 지문(SHA-256). 이 판에 들어갈 파일과 한 글자라도 다르면 설치하지 않아요(피트 L3).
 const HASH={
 "install.js": "ca12b1564df314b70a4bb2e0f4ea6557f8714cebd86cb19a1e213e17bfe44554",
-"home.html": "cda2c8c54004f1a927db103a4daaf7ba6283a84502452af78b29b3af724c1cb1",
-"Emergency.html": "c498713fba50b384b87a53f4e4af36c877f89dcc6ec1b65b7d193181a246dca2",
-"All.html": "2485d9ae35506d1a671cac4027fc1f65d052873da46c89bd3b64e5a3b9debfed",
-"Centers.html": "1bd6ba7efd5a5ce97b605476e0e15df3d84ed70707a1afc10dfc37292b7c9595",
-"Culture.html": "613869d457a0df9fa690ad3f096957458a12ca8e33b491f504ae06e138f3383b",
-"Guide.html": "f92ad8c4b0752aae61d760d86f57e561db2487d712e3d46f354511f58c976982",
-"Info.html": "94264161810bd6d566c9bbc4f23fc0690faec7896e457d694351508a3d91fa9f",
-"Health.html": "106743d5a9af5212e2268a1d1907f071ac56d06da8a5eecdd937c6519721e25f",
-"Jobs.html": "d9856198cb683bbd2b602641f1d67d325466f7def09a627b60027e5616e7d901",
-"Transit.html": "46694d3baad273fcc9f3106341b54df491574baccde1ee4897442b06eb234a73",
-"Welfare.html": "c7191cb2929314c55138718f15299f59a33d0f54f1f7bf470b49cab906762145",
+"home.html": "20786d07a502264d7f8b20a4b639b23cf73de2295b9aa9769bbf2160d62101cc",
+"Emergency.html": "77c8a7dada853fde2062c9df37298dc561f7bc433418de88032c7baf9f511425",
+"All.html": "7e00bff767a80fbc860a9c22adc55e322c3e143742ad9b3839403b4c6bdf0ca0",
+"Centers.html": "e3fd4c32626621cded894325b11d1df20b38080d751117be57e80142f3a2b45a",
+"Culture.html": "d2da0304cf8661d3b8c46b6f704f6fa221b5cf463aa1ecb2f3e907256b02eac5",
+"Guide.html": "c0af3a8793b1c0cb49ef4b30b93018ecce1809d6f579a137674fc19e9f36d1f1",
+"Info.html": "38dfb70a9df1e6beba73fcfc2cf7bd227f75ec094c6a94c4c723fefce4c5acd2",
+"Health.html": "eabe17b5ecc1614a633f2bad43cb8da139e2adff78add359c22d928b1143c673",
+"Jobs.html": "8ad277d66683c8228e2c52be108cdba569a721db1316df82d85bbd4ec11e7715",
+"Transit.html": "d03f90374da2fbe4c05c84c50be2c2ade791235365cfe20cb72c05f70e15f5ff",
+"Welfare.html": "9f87d2ced202a64cc92d32c416b4469af99cae1caa7ea1a9bd29f1fca80a6de3",
 "site.js": "2656d18c049d3e106b2b48b019a5d286a06f92fbadf0f013ffb5334f2e5c2c8f",
 "theme.css": "a7a7a328023ac66316ab3f07041d9633fc5cb4f908db2873bad9daa6a1aa3aaf",
 "events.js": "ea1cf416dc9c3a2196b53164ed1fc17d78dd6c7fba1253faa19094faf9e571b0",
 "family.js": "3e18cd81a5b7cbf2dc23b28a639529458e68279199ed35475863830f4f6e44a8",
-"Regions.html": "f3ccc82cee49350848c2bc1082e27a36a10d67e03f91e015c0e8662ed185f8e5",
+"Regions.html": "8afefe5779deeaac247ada4fef135ac7b57e54c2ea9e7506ac84a1c5fe2bdd3d",
 "region-core.js": "992dd173aa14086b997ba0f014d8a123e2efbcab524730e11cdf146368b6eece",
 "region-profiles.js": "32a244c5f199d7ffcd28abfb7ac7c815f94f39932539b9a7929cf32544f151ae",
 "region-catalog.js": "43a723dee26d72f78166dda5a05c9ec94d564f239b818c506258dfdd30ed0321",
@@ -31,7 +31,7 @@ const HASH={
 "assets/family-final.webp": "03f5aef5902dbdd246b74a9b178f1726a70194a377a9bdc174352ef6f07a4c6f",
 "assets/hero-father-daughter-temp.webp": "0647fb28ba6bd7a282618dd0863738321c24b4492ee5d2b0d41ddd1b040f85a8",
 "assets/hyoja-ruby-coral.png": "d6e72fe1c1cb53e3cef874a9bb673d98e56c88ab355fb826b199ebaeec62202c",
-"footer.js": "50c835e8e6614fa7cc2c8c2e57e8f7e1fd395d0b5525c60d6ebe5440f9939133",
+"footer.js": "912c40766c6ee29aa5642a3e661d497b19b7c1a5fb068a2d02c8f21c89e7cd28",
 "read.js": "996f06a8a9779d16eab7fb8da7a42ffd10a39594ae436e0cd6c1eb6e8c742a35",
 "voice.js": "bf88a9e2815256bc82df7b59730326e0007eaf62c0c544c1a118ada53f92905a",
 "say.js": "eb56c0dcdc930d30e499dd1f71b3ca5660a735418fb82e3f11d51b9338f8b806",
