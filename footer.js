@@ -1,4 +1,4 @@
-window.HJ_BUILD='hyoja-v81g-20261229a';
+window.HJ_BUILD='hyoja-v81h-20261229b';
 (function(){
   var kids=document.body.children,wrap=null;
   for(var i=0;i<kids.length;i++){if(kids[i].tagName==='DIV'){wrap=kids[i];break;}}
@@ -187,17 +187,36 @@ window.HJ_BUILD='hyoja-v81g-20261229a';
   var PATH=/^\/[A-Za-z0-9_.\-]*$/;
   var GU={'':'all','처인구':'chein','기흥구':'giheung','수지구':'suji'};
   function bucket(){var w=window.innerWidth||0,b=[320,360,390,430,600,768,1024,1440],r=0;for(var i=0;i<b.length;i++){if(w>=b[i])r=b[i];}return r;}
-  function send(p,isEvent){
-    if(sink){try{sink.push({name:p,event:!!isEvent});}catch(e){}}
+  // [12-29 대표 지시 · 홍보 경로] 어디를 거쳐 왔는지 '정해 둔 이름' 하나만 보냄. 주소 뒷부분·검색어는 보내지 않음.
+  // ① 홍보물 이름표: 안내지·배너·채널 링크에 붙인 ?from=이름 (아래 목록에 있는 이름만, 그 밖은 버림)
+  var TAGS=/^(insta|threads|youtube|blog|cheoin|giheung|bojeong|suji|dongbaek|guide|flyer|banner|family|mail)$/;
+  // ② 거쳐 온 사이트: 사이트 이름(호스트)만 보고 아래 무리 이름으로 바꿈. 목록에 없는 곳은 'other-site'
+  var HOSTS=[[/(^|\.)blog\.naver\.com$/,'https://blog.naver.com'],[/(^|\.)cafe\.naver\.com$/,'https://cafe.naver.com'],[/(^|\.)naver\.com$/,'https://search.naver.com'],
+    [/(^|\.)google\.[a-z]{2,3}(\.[a-z]{2})?$/,'https://www.google.com'],[/(^|\.)daum\.net$/,'https://search.daum.net'],[/(^|\.)bing\.com$/,'https://www.bing.com'],
+    [/(^|\.)instagram\.com$/,'https://www.instagram.com'],[/(^|\.)threads\.(net|com)$/,'https://www.threads.com'],[/(^|\.)(youtube\.com|youtu\.be)$/,'https://www.youtube.com'],
+    [/(^|\.)facebook\.com$/,'https://www.facebook.com'],[/(^|\.)kakao\.com$/,'https://www.kakao.com'],[/(^|\.)band\.us$/,'https://band.us']];
+  function source(){
+    var u,tag='',rh='';try{u=new URL(location.href);tag=(u.searchParams.get('from')||'').toLowerCase();rh=(u.searchParams.get('_rh')||'').toLowerCase();}catch(e){return null;}
+    if(u.searchParams.has('from')||u.searchParams.has('_rh')){u.searchParams.delete('from');u.searchParams.delete('_rh');   // 주소창에서 이름표를 지움(가족에게 보낼 때 따라가지 않게)
+      try{history.replaceState(history.state,'',u.pathname+u.search+u.hash);}catch(e){}}
+    if(TAGS.test(tag))return {q:'?ref='+tag};
+    var h=rh;if(!h){try{h=document.referrer?new URL(document.referrer).hostname.toLowerCase():'';}catch(e){h='';}}
+    if(!h||!/^[a-z0-9.-]{1,100}$/.test(h)||h===location.hostname.toLowerCase()||/(^|\.)hyoja-yongin\.com$/.test(h)||/^(localhost|127\.0\.0\.1)$/.test(h))return null;   // 효자 안에서 옮겨 다닌 것은 경로가 아님
+    for(var i=0;i<HOSTS.length;i++)if(HOSTS[i][0].test(h))return {r:HOSTS[i][1]};
+    return {q:'?ref=other-site'};
+  }
+  function send(p,isEvent,src){
+    if(sink){try{sink.push({name:p,event:!!isEvent,src:src||null});}catch(e){}}
     if(!code||!/^[a-z0-9-]{1,40}$/.test(code))return;
+    var extra='';if(src&&src.r)extra+='&r='+encodeURIComponent(src.r);if(src&&src.q)extra+='&q='+encodeURIComponent(src.q);
     try{var im=new Image();im.referrerPolicy='no-referrer';
-      im.src='https://'+code+'.goatcounter.com/count?p='+encodeURIComponent(p)+(isEvent?'&e=true':'')+'&rnd='+Math.random().toString(36).slice(2,8);   /* [12-29 피트 보완②] 화면 제목·화면 크기는 보내지 않음 */}catch(e){}
+      im.src='https://'+code+'.goatcounter.com/count?p='+encodeURIComponent(p)+(isEvent?'&e=true':'')+extra+'&rnd='+Math.random().toString(36).slice(2,8);   /* [12-29 피트 보완②] 화면 제목·화면 크기는 보내지 않음 */}catch(e){}
   }
   var EVENTS=false;                                   // [12-29 피트 보완①] 지금은 방문 횟수만 셈. 단추 사용 표시는 대표 승인 뒤 켬
   function ev(name){if(EVENTS&&OK.test(name))send(name,true);}
   function pg(){return((location.pathname.split('/').pop()||'index').replace(/\.html$/i,'').toLowerCase().replace(/[^a-z]/g,''))||'index';}
   var path=location.pathname.replace(/index\.html$/i,'');if(!PATH.test(path))path='/';
-  send('/',false);                                    // [12-29 피트 보완 v02] 화면별 이름도 보내지 않고 '효자 전체 방문 1회'만(늘 같은 값 '/', 검색어·해시 원천 차단)
+  send('/',false,source());                                    // [12-29 피트 보완 v02] 화면별 이름도 보내지 않고 '효자 전체 방문 1회'만(늘 같은 값 '/', 검색어·해시 원천 차단)
   document.addEventListener('submit',function(e){
     var f=e.target;if(!f||f.id!=='medicalSearchForm')return;
     var k=document.getElementById('medicalKind'),g=document.getElementById('medicalGu'),q=document.getElementById('medicalQuery');

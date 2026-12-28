@@ -19,6 +19,6 @@
 </head>
 <body>
 <a href="home.html">효자 용인 홈으로 가기 ›</a>
-<script>location.replace('home.html'+location.search+location.hash);</script>
+<script>(function(){var s=location.search,h='';try{h=document.referrer?new URL(document.referrer).hostname:'';}catch(e){}if(h&&h!==location.hostname&&/^[A-Za-z0-9.-]{1,100}$/.test(h))s+=(s?'&':'?')+'_rh='+encodeURIComponent(h);location.replace('home.html'+s+location.hash);})();</script>
 </body>
 </html>
