@@ -1,4 +1,4 @@
-const V='hyoja-v81i-20261229c';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
+const V='hyoja-v81j-20261229d';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
 const PREFIX='hyoja-v';
 const MAINT='hyoja-maintenance-20261221';   // [v72 대표 결정 12-22 B] 「새 단장 안내」 판 저장 공간 — 정확히 이 이름만 지움(다른 서비스 저장 공간은 건드리지 않음)
 const CORE=["home.html", "Emergency.html", "All.html", "Centers.html", "Culture.html", "Guide.html", "Info.html", "Health.html", "Jobs.html", "Transit.html", "Welfare.html", "site.js", "voice.js", "theme.css", "events.js", "family.js", "Regions.html", "region-core.js", "region-profiles.js", "region-catalog.js", "region-ui.js", "medical-maps.js", "medical-search.js", "assets/family-final.webp", "assets/hero-father-daughter-temp.webp", "assets/hyoja-ruby-coral.png", "footer.js", "read.js", "say.js", "places.js", "sound.js", "install.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "data/emergency.json", "fonts/noto-sans-kr.css", "fonts/noto-sans-kr-a.woff"];
@@ -31,7 +31,7 @@ const HASH={
 "assets/family-final.webp": "03f5aef5902dbdd246b74a9b178f1726a70194a377a9bdc174352ef6f07a4c6f",
 "assets/hero-father-daughter-temp.webp": "0647fb28ba6bd7a282618dd0863738321c24b4492ee5d2b0d41ddd1b040f85a8",
 "assets/hyoja-ruby-coral.png": "d6e72fe1c1cb53e3cef874a9bb673d98e56c88ab355fb826b199ebaeec62202c",
-"footer.js": "64338ab105ab14df2c877ec9e1a9e99b1a5b6e31dbb7f9e38be2f59fe29fbe22",
+"footer.js": "ab08adce07e1dd052e15afbcb23585612e97321ffeddaded01c51b8908933a61",
 "read.js": "996f06a8a9779d16eab7fb8da7a42ffd10a39594ae436e0cd6c1eb6e8c742a35",
 "voice.js": "bf88a9e2815256bc82df7b59730326e0007eaf62c0c544c1a118ada53f92905a",
 "say.js": "eb56c0dcdc930d30e499dd1f71b3ca5660a735418fb82e3f11d51b9338f8b806",

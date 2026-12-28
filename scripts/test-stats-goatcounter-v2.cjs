@@ -63,6 +63,8 @@ const SECRET_Q='홍길동약국 010-1234-5678', FAMILY='가상가족|010-9999-00
     ['모르는 사이트',`${H}/home.html`,'https://evil.example.org/path?phone=01012345678',{q:'?ref=other-site'}],
     ['직접 입력',`${H}/home.html`,null,{none:true}],
     ['넘김 값을 꾸며 넣어도 버림',`${H}/home.html?_rs=${encodeURIComponent(SECRET_Q)}`,null,{none:true}],
+    ['객체 속성 이름으로 꾸민 값(constructor)',`${H}/home.html?_rs=constructor`,null,{none:true}],
+    ['객체 속성 이름으로 꾸민 값(__proto__)',`${H}/home.html?_rs=__proto__&from=hasOwnProperty`,null,{none:true}],
     ['가족이 보낸 주소',`${H}/?from=family`,null,{q:'?ref=family'}],
   ];
   for(const [name,url,ref,want] of cases){const g=await landing(url,ref);

@@ -1,4 +1,4 @@
-window.HJ_BUILD='hyoja-v81i-20261229c';
+window.HJ_BUILD='hyoja-v81j-20261229d';
 (function(){
   var kids=document.body.children,wrap=null;
   for(var i=0;i<kids.length;i++){if(kids[i].tagName==='DIV'){wrap=kids[i];break;}}
@@ -203,9 +203,10 @@ window.HJ_BUILD='hyoja-v81i-20261229c';
     if(u.searchParams.has('from')||u.searchParams.has('_rs')){u.searchParams.delete('from');u.searchParams.delete('_rs');   // 주소창에서 이름표를 지움(가족에게 보낼 때 따라가지 않게)
       try{history.replaceState(history.state,'',u.pathname+u.search+u.hash);}catch(e){}}
     if(TAGS.test(tag))return {q:'?ref='+tag};
-    var k=(rs&&(KEY[rs]||rs==='other'))?rs:'';if(!k){try{k=group(document.referrer?new URL(document.referrer).hostname:'');}catch(e){k='';}}
+    var KS=/^(nblog|ncafe|naver|google|daum|bing|insta|threads|youtube|facebook|kakao|band|other)$/;   // [피트 보완 v03①] 목록에 직접 적힌 이름만(객체 속성 이름 등 예외 없음)
+    var k=KS.test(rs)?rs:'';if(!k){try{k=group(document.referrer?new URL(document.referrer).hostname:'');}catch(e){k='';}}
     if(!k)return null;                                   // 직접 입력·효자 안 이동 = 경로 미확인(아무것도 안 붙임)
-    return KEY[k]?{r:KEY[k]}:{q:'?ref=other-site'};
+    return (k!=='other'&&Object.prototype.hasOwnProperty.call(KEY,k))?{r:KEY[k]}:{q:'?ref=other-site'};
   }
   function send(p,isEvent,src){
     if(sink){try{sink.push({name:p,event:!!isEvent,src:src||null});}catch(e){}}
