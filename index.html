@@ -19,6 +19,6 @@
 </head>
 <body>
 <a href="home.html">효자 용인 홈으로 가기 ›</a>
-<script>location.replace('home.html'+location.search+location.hash);</script>
+<script>(function(){var s=location.search,h='',k='';try{h=document.referrer?new URL(document.referrer).hostname.toLowerCase():'';}catch(e){}var G=[[/(^|\.)blog\.naver\.com$/,'nblog'],[/(^|\.)cafe\.naver\.com$/,'ncafe'],[/(^|\.)naver\.com$/,'naver'],[/(^|\.)google\.[a-z]{2,3}(\.[a-z]{2})?$/,'google'],[/(^|\.)daum\.net$/,'daum'],[/(^|\.)bing\.com$/,'bing'],[/(^|\.)instagram\.com$/,'insta'],[/(^|\.)threads\.(net|com)$/,'threads'],[/(^|\.)(youtube\.com|youtu\.be)$/,'youtube'],[/(^|\.)facebook\.com$/,'facebook'],[/(^|\.)kakao\.com$/,'kakao'],[/(^|\.)band\.us$/,'band']];if(h&&h!==location.hostname&&!/(^|\.)hyoja-yongin\.com$/.test(h)){k='other';for(var i=0;i<G.length;i++)if(G[i][0].test(h)){k=G[i][1];break;}}if(k)s+=(s?'&':'?')+'_rs='+k;location.replace('home.html'+s+location.hash);})();</script>
 </body>
 </html>
