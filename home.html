@@ -312,7 +312,7 @@ box.appendChild(mk('sms:?body='+encodeURIComponent('어르신께 꼭 필요한 �
 if(/Android/i.test(navigator.userAgent)){box.appendChild(mk('intent://'+url.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;end','크롬에서 열기'));}
 m.parentNode.insertBefore(box,m.nextSibling);}
 b.addEventListener('click',function(){
-var url=location.origin+location.pathname+'?from=family';   // [12-29] 가족에게 보낸 주소로 들어온 방문을 '가족 소개'로 셈(다른 주소 뒷부분은 따라가지 않음)
+var url=location.href.split('#')[0];
 var d={title:'효자 용인',text:'어르신께 꼭 필요한 용인 정보예요. 눌러서 열어 보세요.',url:url};
 function copyUrl(){
 var ok=false;try{var ta=document.createElement('textarea');ta.value=url;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:0;top:0;opacity:0';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,url.length);ok=document.execCommand('copy');document.body.removeChild(ta);}catch(x){}
