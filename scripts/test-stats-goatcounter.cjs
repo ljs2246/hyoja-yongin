@@ -41,13 +41,20 @@ const SECRET_Q='홍길동약국 010-1234-5678', FAMILY='가상가족|010-9999-00
   if(gc.length<3)fail.push('통계 요청이 너무 적음(보안 규칙에 막혔거나 꺼짐)');
   if(cspBlocked)fail.push('보안 규칙(CSP)이 통계 요청을 막음');
   for(const s of [SECRET_Q,'홍길동','010-1234','01012345678','5678','가상가족','9999'])if(all.some(u=>u.includes(s)))fail.push('새어 나감: '+s);
-  for(const u of gc){const k=[...new URL(u).searchParams.keys()].sort().join(',');if(!/^(e,p,rnd,s|p,rnd,s,t)$/.test(k))fail.push('모르는 칸: '+k);}
+  for(const u of gc){const k=[...new URL(u).searchParams.keys()].sort().join(',');if(k!=='p,rnd')fail.push('모르는 칸: '+k);}
   if(!names.includes('/home.html'))fail.push('홈 방문 기록 없음');
-  if(!names.some(n=>/^search-pharmacy-(all|chein|giheung|suji)-q1$/.test(n)))fail.push('검색 표시(q1) 없음');
-  if(!names.includes('tel-emergency'))fail.push('전화 단추 표시 없음');
+  if(names.some(n=>!/^\/[A-Za-z0-9_.\-]*$/.test(n)))fail.push('화면 이름 말고 다른 것을 보냄(단추 표시 꺼져야 함)');
+  if(!names.includes('/Emergency.html'))fail.push('급할 때 방문 기록 없음');
   if(other.some(u=>/goatcounter/.test(u)))fail.push('다른 고트카운터 주소');
   if(errs.length)fail.push('화면 오류: '+errs.join(' | ').slice(0,200));
-  // '추적 안 함' 켜면 0건
+  async function blockedRun(init,label){const cx=await b.newContext();let n=0,er=[];await cx.route('**/*',rt=>{const u=rt.request().url();if(/goatcounter/.test(u)){n++;return rt.abort();}if(u.startsWith('http://127.0.0.1:'+PORT))return rt.continue();return rt.abort();});
+    await cx.addInitScript(init);const px=await cx.newPage();px.on('pageerror',e=>er.push(e.message));await px.goto(`http://127.0.0.1:${PORT}/Emergency.html`);await px.waitForTimeout(800);
+    const ok=await px.evaluate(()=>document.body.innerText.includes('119'));await cx.close();return {n,er,ok};}
+  const g=await blockedRun(()=>{window.__HJ_STATS_TEST={code:'hyoja-yongin',allowLocal:true};Object.defineProperty(navigator,'globalPrivacyControl',{get:()=>true});},'GPC');
+  console.log('GPC 켰을 때 요청:',g.n);if(g.n!==0)fail.push('GPC 무시');
+  const x=await blockedRun(()=>{window.__HJ_STATS_TEST={code:'hyoja-yongin',allowLocal:true};},'차단');
+  console.log('통계 주소 막힘: 요청 시도',x.n,'· 화면 119 보임',x.ok,'· 화면 오류',x.er.length);if(!x.ok||x.er.length)fail.push('통계가 막히면 화면이 깨짐');
+  // '추적 안 함'(DNT) 켜면 0건
   const c2=await b.newContext();let dnt=0;await c2.route('**/*',rt=>{const u=rt.request().url();if(/goatcounter/.test(u)){dnt++;return rt.abort();}if(u.startsWith('http://127.0.0.1:'+PORT))return rt.continue();return rt.abort();});
   await c2.addInitScript(()=>{window.__HJ_STATS_TEST={code:'hyoja-yongin',allowLocal:true};Object.defineProperty(navigator,'doNotTrack',{get:()=>'1'});});
   const p2=await c2.newPage();await p2.goto(`http://127.0.0.1:${PORT}/home.html`);await p2.waitForTimeout(800);

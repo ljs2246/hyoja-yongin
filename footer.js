@@ -191,9 +191,10 @@ window.HJ_BUILD='hyoja-v81g-20261229a';
     if(sink){try{sink.push({name:p,event:!!isEvent});}catch(e){}}
     if(!code||!/^[a-z0-9-]{1,40}$/.test(code))return;
     try{var im=new Image();im.referrerPolicy='no-referrer';
-      im.src='https://'+code+'.goatcounter.com/count?p='+encodeURIComponent(p)+(isEvent?'&e=true':'&t='+encodeURIComponent(document.title))+'&s='+bucket()+',0,1&rnd='+Math.random().toString(36).slice(2,8);}catch(e){}
+      im.src='https://'+code+'.goatcounter.com/count?p='+encodeURIComponent(p)+(isEvent?'&e=true':'')+'&rnd='+Math.random().toString(36).slice(2,8);   /* [12-29 피트 보완②] 화면 제목·화면 크기는 보내지 않음 */}catch(e){}
   }
-  function ev(name){if(OK.test(name))send(name,true);}
+  var EVENTS=false;                                   // [12-29 피트 보완①] 지금은 방문 횟수만 셈. 단추 사용 표시는 대표 승인 뒤 켬
+  function ev(name){if(EVENTS&&OK.test(name))send(name,true);}
   function pg(){return((location.pathname.split('/').pop()||'index').replace(/\.html$/i,'').toLowerCase().replace(/[^a-z]/g,''))||'index';}
   var path=location.pathname.replace(/index\.html$/i,'');if(!PATH.test(path))path='/';
   send(path||'/',false);                              // 방문 1회(주소의 경로만, 검색어·해시 제외)
