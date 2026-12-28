@@ -1,0 +1,16 @@
+const {chromium}=require('/opt/npm-tools/node_modules/playwright');const http=require('http'),fs=require('fs'),path=require('path');
+const root=process.argv[2];
+const srv=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0].split('#')[0]);if(p=='/')p='/index.html';const f=path.join(root,p);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('.html')?'text/html; charset=utf-8':f.endsWith('.js')?'text/javascript':'application/octet-stream'});r.end(fs.readFileSync(f))}).listen(8765);
+(async()=>{const b=await chromium.launch({});const c=await b.newContext();
+let ext=[];await c.route('**/*',rt=>{const u=rt.request().url();if(!u.startsWith('http://127.0.0.1')){ext.push(u);return rt.abort();}rt.continue()});
+const p=await c.newPage();let errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.goto('http://127.0.0.1:8765/home.html');await p.evaluate(()=>localStorage.setItem('hj-test-family','가상이름|010-0000-0000'));await p.reload();await p.waitForTimeout(1500);
+const fr=p.frames().find(f=>f.url().includes('127.0.0.1')&&f!==p.mainFrame());
+const r=await fr.evaluate(()=>{const o={path:location.pathname};try{o.ls=localStorage.getItem('hj-test-family')}catch(e){o.ls='막힘:'+e.name}try{o.parent=parent.document.title}catch(e){o.parent='막힘:'+e.name}try{o.cookie=document.cookie}catch(e){o.cookie='막힘:'+e.name}return o});
+const parentExt=await p.evaluate(()=>[...document.scripts].filter(s=>s.src&&!s.src.startsWith(location.origin)).length);
+const h1=await p.evaluate(()=>document.body.innerText.includes('급할 때'));
+console.log(JSON.stringify({frame:r,parentExternalScripts:parentExt,homeOK:h1,blockedExternal:[...new Set(ext.map(u=>new URL(u).host))],pageErrors:errs}));
+// 각 쪽 iframe 주소 검사
+const pages=fs.readdirSync(root).filter(f=>f.endsWith('.html'));let bad=[];for(const f of pages){const t=fs.readFileSync(path.join(root,f),'utf8');if(t.includes('cloudflareinsights')&&f!=='stat.html')bad.push(f+':직접코드');const m=t.match(/<iframe src="stat\.html#\/([^"]+)" sandbox="allow-scripts"/);if(m&&m[1]!==f)bad.push(f+':주소다름');if(/<iframe[^>]*stat\.html[^>]*allow-same-origin/.test(t))bad.push(f+':같은출처권한');}
+console.log('쪽 검사 문제:',bad.length?bad.join(','):'없음');
+await b.close();srv.close();})();
