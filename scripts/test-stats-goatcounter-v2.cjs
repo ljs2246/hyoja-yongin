@@ -48,9 +48,9 @@ const SECRET_Q='홍길동약국 010-1234-5678', FAMILY='가상가족|010-9999-00
   for(const u of gc){const k=keysOk(u);if(k)fail.push(k);}
   // ── 홍보 경로 시험 (v2) ──
   async function landing(url,referer){const cx=await b.newContext();const got=[];await cx.route('**/*',rt=>{const u=rt.request().url();if(/goatcounter\.com\/count/.test(u)){got.push(u);return rt.fulfill({status:200,contentType:'image/gif',body:Buffer.from('R0lGODlhAQABAAAAACw=','base64')});}if(u.startsWith('http://127.0.0.1:'+PORT))return rt.continue();return rt.abort();});
-    await cx.addInitScript(()=>{window.__HJ_STATS_TEST={code:'hyoja-yongin',allowLocal:true};});const px=await cx.newPage();
-    await px.goto(url,referer?{referer}:{});await px.waitForTimeout(900);const href=px.url();await cx.close();
-    const sp=got.length?new URL(got[got.length-1]).searchParams:new URLSearchParams();return {n:got.length,r:sp.get('r'),q:sp.get('q'),href,raw:got.map(x=>decodeURIComponent(x)).join(' '),bad:got.map(keysOk).filter(Boolean)};}
+    await cx.addInitScript(()=>{window.__HJ_STATS_TEST={code:'hyoja-yongin',allowLocal:true};});const px=await cx.newPage();const nav=[];px.on('framenavigated',f=>{if(f===px.mainFrame())nav.push(decodeURIComponent(f.url()));});
+    await px.goto(url,referer?{referer}:{});await px.waitForTimeout(900);const href=px.url();await cx.close();const navs=nav.join(' ');
+    const sp=got.length?new URL(got[got.length-1]).searchParams:new URLSearchParams();return {n:got.length,r:sp.get('r'),q:sp.get('q'),href,navs,raw:got.map(x=>decodeURIComponent(x)).join(' '),bad:got.map(keysOk).filter(Boolean)};}
   const H=`http://127.0.0.1:${PORT}`;
   const cases=[
     ['안내지 이름표(처인)',`${H}/home.html?from=cheoin`,null,{q:'?ref=cheoin'}],
@@ -62,13 +62,15 @@ const SECRET_Q='홍길동약국 010-1234-5678', FAMILY='가상가족|010-9999-00
     ['인스타 → index',`${H}/`,'https://l.instagram.com/?u=x',{r:'https://www.instagram.com'}],
     ['모르는 사이트',`${H}/home.html`,'https://evil.example.org/path?phone=01012345678',{q:'?ref=other-site'}],
     ['직접 입력',`${H}/home.html`,null,{none:true}],
+    ['넘김 값을 꾸며 넣어도 버림',`${H}/home.html?_rs=${encodeURIComponent(SECRET_Q)}`,null,{none:true}],
     ['가족이 보낸 주소',`${H}/?from=family`,null,{q:'?ref=family'}],
   ];
   for(const [name,url,ref,want] of cases){const g=await landing(url,ref);
     const ok=g.n===1&&!g.bad.length&&(want.none?(!g.r&&!g.q):((want.r?g.r===want.r:!g.r)&&(want.q?g.q===want.q:!g.q)));
-    const clean=!/[?&](from|_rh)=/.test(g.href);
-    console.log((ok&&clean?'  통과 ':'  실패 ')+name+' → 요청 '+g.n+', r='+g.r+', q='+g.q+', 주소창 '+g.href.replace(H,''));
+    const clean=!/[?&](from|_rh|_rs)=/.test(g.href);
+    console.log((ok&&clean?'  통과 ':'  실패 ')+name+' → 요청 '+g.n+', r='+g.r+', q='+g.q+', 주소창 '+g.href.replace(H,'')+(g.navs.includes('_rs=')?' (넘김 '+(g.navs.match(/_rs=\w+/)||[''])[0]+')':''));
     if(!ok)fail.push('경로 시험 실패: '+name);if(!clean)fail.push('주소창에 이름표가 남음: '+name);
+    if(/m\.blog|l\.instagram|evil|google\.co\.kr|_rh=/.test(g.navs))fail.push('넘어가는 주소에 원래 사이트 이름이 보임('+name+'): '+g.navs);
     for(const s of [SECRET_Q,'홍길동','010','query','phone','evil','hyoja/123'])if(g.raw.includes(s))fail.push('경로 시험에서 새어 나감('+name+'): '+s);}
   // 가족에게 보내기 주소에 이름표가 붙는지
   {const cx=await b.newContext();await cx.route('**/*',rt=>{const u=rt.request().url();if(u.startsWith('http://127.0.0.1:'+PORT))return rt.continue();if(/goatcounter/.test(u))return rt.fulfill({status:200,contentType:'image/gif',body:Buffer.from('R0lGODlhAQABAAAAACw=','base64')});return rt.abort();});

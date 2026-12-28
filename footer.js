@@ -1,4 +1,4 @@
-window.HJ_BUILD='hyoja-v81h-20261229b';
+window.HJ_BUILD='hyoja-v81i-20261229c';
 (function(){
   var kids=document.body.children,wrap=null;
   for(var i=0;i<kids.length;i++){if(kids[i].tagName==='DIV'){wrap=kids[i];break;}}
@@ -191,19 +191,21 @@ window.HJ_BUILD='hyoja-v81h-20261229b';
   // ① 홍보물 이름표: 안내지·배너·채널 링크에 붙인 ?from=이름 (아래 목록에 있는 이름만, 그 밖은 버림)
   var TAGS=/^(insta|threads|youtube|blog|cheoin|giheung|bojeong|suji|dongbaek|guide|flyer|banner|family|mail)$/;
   // ② 거쳐 온 사이트: 사이트 이름(호스트)만 보고 아래 무리 이름으로 바꿈. 목록에 없는 곳은 'other-site'
-  var HOSTS=[[/(^|\.)blog\.naver\.com$/,'https://blog.naver.com'],[/(^|\.)cafe\.naver\.com$/,'https://cafe.naver.com'],[/(^|\.)naver\.com$/,'https://search.naver.com'],
-    [/(^|\.)google\.[a-z]{2,3}(\.[a-z]{2})?$/,'https://www.google.com'],[/(^|\.)daum\.net$/,'https://search.daum.net'],[/(^|\.)bing\.com$/,'https://www.bing.com'],
-    [/(^|\.)instagram\.com$/,'https://www.instagram.com'],[/(^|\.)threads\.(net|com)$/,'https://www.threads.com'],[/(^|\.)(youtube\.com|youtu\.be)$/,'https://www.youtube.com'],
-    [/(^|\.)facebook\.com$/,'https://www.facebook.com'],[/(^|\.)kakao\.com$/,'https://www.kakao.com'],[/(^|\.)band\.us$/,'https://band.us']];
+  // [12-29 피트 보완②] 바깥 사이트 이름은 처음부터 정해 둔 무리 이름(KEY)으로만 다룸. 원래 사이트 주소는 넘기지도 보내지도 않음
+  var HOSTS=[[/(^|\.)blog\.naver\.com$/,'nblog'],[/(^|\.)cafe\.naver\.com$/,'ncafe'],[/(^|\.)naver\.com$/,'naver'],[/(^|\.)google\.[a-z]{2,3}(\.[a-z]{2})?$/,'google'],[/(^|\.)daum\.net$/,'daum'],[/(^|\.)bing\.com$/,'bing'],
+    [/(^|\.)instagram\.com$/,'insta'],[/(^|\.)threads\.(net|com)$/,'threads'],[/(^|\.)(youtube\.com|youtu\.be)$/,'youtube'],[/(^|\.)facebook\.com$/,'facebook'],[/(^|\.)kakao\.com$/,'kakao'],[/(^|\.)band\.us$/,'band']];
+  var KEY={nblog:'https://blog.naver.com',ncafe:'https://cafe.naver.com',naver:'https://search.naver.com',google:'https://www.google.com',daum:'https://search.daum.net',bing:'https://www.bing.com',
+    insta:'https://www.instagram.com',threads:'https://www.threads.com',youtube:'https://www.youtube.com',facebook:'https://www.facebook.com',kakao:'https://www.kakao.com',band:'https://band.us'};
+  function group(h){h=(h||'').toLowerCase();if(!h||!/^[a-z0-9.-]{1,100}$/.test(h)||h===location.hostname.toLowerCase()||/(^|\.)hyoja-yongin\.com$/.test(h)||/^(localhost|127\.0\.0\.1)$/.test(h))return '';
+    for(var i=0;i<HOSTS.length;i++)if(HOSTS[i][0].test(h))return HOSTS[i][1];return 'other';}
   function source(){
-    var u,tag='',rh='';try{u=new URL(location.href);tag=(u.searchParams.get('from')||'').toLowerCase();rh=(u.searchParams.get('_rh')||'').toLowerCase();}catch(e){return null;}
-    if(u.searchParams.has('from')||u.searchParams.has('_rh')){u.searchParams.delete('from');u.searchParams.delete('_rh');   // 주소창에서 이름표를 지움(가족에게 보낼 때 따라가지 않게)
+    var u,tag='',rs='';try{u=new URL(location.href);tag=(u.searchParams.get('from')||'').toLowerCase();rs=(u.searchParams.get('_rs')||'').toLowerCase();}catch(e){return null;}
+    if(u.searchParams.has('from')||u.searchParams.has('_rs')){u.searchParams.delete('from');u.searchParams.delete('_rs');   // 주소창에서 이름표를 지움(가족에게 보낼 때 따라가지 않게)
       try{history.replaceState(history.state,'',u.pathname+u.search+u.hash);}catch(e){}}
     if(TAGS.test(tag))return {q:'?ref='+tag};
-    var h=rh;if(!h){try{h=document.referrer?new URL(document.referrer).hostname.toLowerCase():'';}catch(e){h='';}}
-    if(!h||!/^[a-z0-9.-]{1,100}$/.test(h)||h===location.hostname.toLowerCase()||/(^|\.)hyoja-yongin\.com$/.test(h)||/^(localhost|127\.0\.0\.1)$/.test(h))return null;   // 효자 안에서 옮겨 다닌 것은 경로가 아님
-    for(var i=0;i<HOSTS.length;i++)if(HOSTS[i][0].test(h))return {r:HOSTS[i][1]};
-    return {q:'?ref=other-site'};
+    var k=(rs&&(KEY[rs]||rs==='other'))?rs:'';if(!k){try{k=group(document.referrer?new URL(document.referrer).hostname:'');}catch(e){k='';}}
+    if(!k)return null;                                   // 직접 입력·효자 안 이동 = 경로 미확인(아무것도 안 붙임)
+    return KEY[k]?{r:KEY[k]}:{q:'?ref=other-site'};
   }
   function send(p,isEvent,src){
     if(sink){try{sink.push({name:p,event:!!isEvent,src:src||null});}catch(e){}}
