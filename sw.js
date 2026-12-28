@@ -12,7 +12,7 @@ const HASH={
 "Centers.html": "e3fd4c32626621cded894325b11d1df20b38080d751117be57e80142f3a2b45a",
 "Culture.html": "d2da0304cf8661d3b8c46b6f704f6fa221b5cf463aa1ecb2f3e907256b02eac5",
 "Guide.html": "c0af3a8793b1c0cb49ef4b30b93018ecce1809d6f579a137674fc19e9f36d1f1",
-"Info.html": "f15d98705f3e6332bc72f7f1da05d899953e3b43abd34e89131f5b58dde361bd",
+"Info.html": "38dfb70a9df1e6beba73fcfc2cf7bd227f75ec094c6a94c4c723fefce4c5acd2",
 "Health.html": "eabe17b5ecc1614a633f2bad43cb8da139e2adff78add359c22d928b1143c673",
 "Jobs.html": "8ad277d66683c8228e2c52be108cdba569a721db1316df82d85bbd4ec11e7715",
 "Transit.html": "d03f90374da2fbe4c05c84c50be2c2ade791235365cfe20cb72c05f70e15f5ff",
