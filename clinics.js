@@ -101,7 +101,10 @@
     return out;
   }
 
-  function phone(r) { var t = r && r.dutyTel1; return (typeof t === 'string' && TEL.test(t)) ? t : null; }
+  /* [2026-12-29 시험판] 자료(data/clinics.json)는 그대로 두고 화면에서만 바로잡는 번호. 병원 공식 누리집으로 확인한 것만 넣음.
+     메디필드한강병원: 자료 031-1551-0077 → 병원 누리집 대표전화 1551-0077 (https://www.hanganghospital.com/sub/about/tel_info.php, 2026-12-29 확인) */
+  var TELFIX = { '메디필드한강병원|031-1551-0077': '1551-0077' };
+  function phone(r) { var t = r && r.dutyTel1; if (typeof t === 'string' && r && Object.prototype.hasOwnProperty.call(TELFIX, r.dutyName + '|' + t)) t = TELFIX[r.dutyName + '|' + t]; return (typeof t === 'string' && TEL.test(t)) ? t : null; }
 
   /* 한 줄 검사(수집기 final_check와 같은 규칙) */
   function rowOk(r) {
