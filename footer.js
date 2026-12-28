@@ -1,4 +1,4 @@
-window.HJ_BUILD='hyoja-v80t-20261227a';
+window.HJ_BUILD='hyoja-v81g-20261229a';
 (function(){
   var kids=document.body.children,wrap=null;
   for(var i=0;i<kids.length;i++){if(kids[i].tagName==='DIV'){wrap=kids[i];break;}}
@@ -176,7 +176,7 @@ window.HJ_BUILD='hyoja-v80t-20261227a';
 // 켜는 방법: 대표 승인 후 효자 전용 GoatCounter 사이트 코드를 GC에 넣기. 비어 있으면 아무것도 보내지 않아요.
 // 외부 스크립트는 불러오지 않고, 작은 이미지 요청(tracking pixel) 하나로만 보냅니다.
 (function(){
-  var GC='';
+  var GC='hyoja-yongin';   // [2026-12-29 대표 지시] 효자 전용 GoatCounter 사이트 코드(공개값, 비밀 아님)
   var local=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   var T=local?window.__HJ_STATS_TEST:null;            // 시험용 설정은 내 컴퓨터(localhost)에서만 인정
   var code=(T&&T.code)||GC, sink=T&&T.sink;
@@ -191,12 +191,13 @@ window.HJ_BUILD='hyoja-v80t-20261227a';
     if(sink){try{sink.push({name:p,event:!!isEvent});}catch(e){}}
     if(!code||!/^[a-z0-9-]{1,40}$/.test(code))return;
     try{var im=new Image();im.referrerPolicy='no-referrer';
-      im.src='https://'+code+'.goatcounter.com/count?p='+encodeURIComponent(p)+(isEvent?'&e=true':'&t='+encodeURIComponent(document.title))+'&s='+bucket()+',0,1&rnd='+Math.random().toString(36).slice(2,8);}catch(e){}
+      im.src='https://'+code+'.goatcounter.com/count?p='+encodeURIComponent(p)+(isEvent?'&e=true':'')+'&rnd='+Math.random().toString(36).slice(2,8);   /* [12-29 피트 보완②] 화면 제목·화면 크기는 보내지 않음 */}catch(e){}
   }
-  function ev(name){if(OK.test(name))send(name,true);}
+  var EVENTS=false;                                   // [12-29 피트 보완①] 지금은 방문 횟수만 셈. 단추 사용 표시는 대표 승인 뒤 켬
+  function ev(name){if(EVENTS&&OK.test(name))send(name,true);}
   function pg(){return((location.pathname.split('/').pop()||'index').replace(/\.html$/i,'').toLowerCase().replace(/[^a-z]/g,''))||'index';}
   var path=location.pathname.replace(/index\.html$/i,'');if(!PATH.test(path))path='/';
-  send(path||'/',false);                              // 방문 1회(주소의 경로만, 검색어·해시 제외)
+  send('/',false);                                    // [12-29 피트 보완 v02] 화면별 이름도 보내지 않고 '효자 전체 방문 1회'만(늘 같은 값 '/', 검색어·해시 원천 차단)
   document.addEventListener('submit',function(e){
     var f=e.target;if(!f||f.id!=='medicalSearchForm')return;
     var k=document.getElementById('medicalKind'),g=document.getElementById('medicalGu'),q=document.getElementById('medicalQuery');
