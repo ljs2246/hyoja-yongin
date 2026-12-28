@@ -7,6 +7,9 @@
      이 칸은 부모 화면·휴대폰 저장 정보(가족 이름·전화번호 등)에 접근할 수 없음. 화면 주소(#/쪽이름)만 받음. -->
 <script>
 (function(){
+  // [v3 · 피트 v2 보완①] 막힌 칸(sandbox, 출처 없음)으로 불렸을 때만 실행. 이 쪽을 바로 열었거나 같은 출처 권한이 있으면 아무것도 불러오지 않음.
+  if (window.origin !== 'null' || window.top === window.self) return;
+  try { if (window.localStorage) return; } catch (e) { /* 막힌 것이 정상 */ }
   var p=(location.hash||'').slice(1);
   if(!/^\/[A-Za-z0-9_-]+\.html$/.test(p)) return;          // 정해진 모양의 쪽 이름만
   try{ history.replaceState(null,'',p); }catch(e){}          // 통계에 어느 화면인지 남기기
