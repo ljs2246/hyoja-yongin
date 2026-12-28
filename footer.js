@@ -197,7 +197,7 @@ window.HJ_BUILD='hyoja-v81g-20261229a';
   function ev(name){if(EVENTS&&OK.test(name))send(name,true);}
   function pg(){return((location.pathname.split('/').pop()||'index').replace(/\.html$/i,'').toLowerCase().replace(/[^a-z]/g,''))||'index';}
   var path=location.pathname.replace(/index\.html$/i,'');if(!PATH.test(path))path='/';
-  send(path||'/',false);                              // 방문 1회(주소의 경로만, 검색어·해시 제외)
+  send('/',false);                                    // [12-29 피트 보완 v02] 화면별 이름도 보내지 않고 '효자 전체 방문 1회'만(늘 같은 값 '/', 검색어·해시 원천 차단)
   document.addEventListener('submit',function(e){
     var f=e.target;if(!f||f.id!=='medicalSearchForm')return;
     var k=document.getElementById('medicalKind'),g=document.getElementById('medicalGu'),q=document.getElementById('medicalQuery');

@@ -42,9 +42,8 @@ const SECRET_Q='홍길동약국 010-1234-5678', FAMILY='가상가족|010-9999-00
   if(cspBlocked)fail.push('보안 규칙(CSP)이 통계 요청을 막음');
   for(const s of [SECRET_Q,'홍길동','010-1234','01012345678','5678','가상가족','9999'])if(all.some(u=>u.includes(s)))fail.push('새어 나감: '+s);
   for(const u of gc){const k=[...new URL(u).searchParams.keys()].sort().join(',');if(k!=='p,rnd')fail.push('모르는 칸: '+k);}
-  if(!names.includes('/home.html'))fail.push('홈 방문 기록 없음');
-  if(names.some(n=>!/^\/[A-Za-z0-9_.\-]*$/.test(n)))fail.push('화면 이름 말고 다른 것을 보냄(단추 표시 꺼져야 함)');
-  if(!names.includes('/Emergency.html'))fail.push('급할 때 방문 기록 없음');
+  
+  if(names.some(n=>n!=='/'))fail.push("'/' 말고 다른 것을 보냄(화면 이름·단추 표시 꺼져야 함)");
   if(other.some(u=>/goatcounter/.test(u)))fail.push('다른 고트카운터 주소');
   if(errs.length)fail.push('화면 오류: '+errs.join(' | ').slice(0,200));
   async function blockedRun(init,label){const cx=await b.newContext();let n=0,er=[];await cx.route('**/*',rt=>{const u=rt.request().url();if(/goatcounter/.test(u)){n++;return rt.abort();}if(u.startsWith('http://127.0.0.1:'+PORT))return rt.continue();return rt.abort();});
