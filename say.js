@@ -26,8 +26,8 @@ css.textContent='.hj-tw2{display:flex;align-items:center;gap:8px;width:100%}.hj-
 +'.hj-say2::after{content:" 듣기";font-size:18px;font-weight:700}.hj-say2[aria-pressed=true]::after{content:" 멈추기"}'
 +'.hj-say2[aria-pressed=true]{background:#7A3510;color:#fff;border-color:#7A3510}.hj-say2:focus-visible{outline:3px solid #A92B22;outline-offset:2px}'
 +':is(.hj-narrow,.home-narrow) .hj-tw2:not(.hj-pair){flex-direction:column;align-items:stretch;gap:6px}:is(.hj-narrow,.home-narrow) .hj-tw2:not(.hj-pair) .hj-say2{flex:0 0 auto;width:100%;height:52px;border-radius:26px;font-size:20px}:is(.hj-narrow,.home-narrow) .hj-tw2:not(.hj-pair) .hj-say2::after{content:" 듣기";font-size:18px;font-weight:700}:is(.hj-narrow,.home-narrow) .hj-tw2:not(.hj-pair) .hj-say2[aria-pressed=true]::after{content:" 멈추기"}'
-+'.hj-tw2.hj-col{flex-direction:column;align-items:stretch;gap:6px;min-width:0}.hj-tw2.hj-col .hj-say2{flex:0 0 auto;width:100%;min-width:0;padding:0 4px;height:52px;border-radius:26px;font-size:20px}'
-+'.hj-tw2.hj-after .hj-say2{height:48px;font-size:20px}.hj-tw2.hj-after{gap:6px;margin-bottom:6px}'
++'.hj-tw2.hj-col{flex-direction:column;align-items:stretch;gap:12px;min-width:0}.hj-tw2.hj-col .hj-say2{flex:0 0 auto;width:100%;min-width:0;padding:0 4px;height:52px;border-radius:26px;font-size:20px}'
++'.hj-tw2.hj-after .hj-say2{height:48px;font-size:20px}.hj-tw2.hj-after{gap:12px;margin-bottom:16px}'
 +'.hj-tw2.hj-pair{margin:6px 0}.hj-tw2.hj-pair .hj-say2{flex:0 0 auto;width:auto;height:52px;border-radius:26px;padding:0 16px;font-size:18px;font-weight:700;gap:6px}';
 document.head.appendChild(css);
 /* 홈: 급할 때 */
