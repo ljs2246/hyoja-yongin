@@ -61,6 +61,24 @@ x = copy.deepcopy(base); x["홍길동_010-1234-5678"] = 1
 try: M.build(x); ok(False, "P1 양식 밖 칸")
 except M.Stop as e: ok("홍길동" not in str(e) and "010" not in str(e), "P1 양식 밖 칸은 막고 기록에 칸 이름 원문을 남기지 않음")
 
+# [피트 재검수 69b6bc1] 추가 시험
+x = copy.deepcopy(base); x["지역"][0]["지역이름"] = {"홍길동": "x"}
+try: M.build(x); ok(False, "재P1 중첩 자료")
+except M.Stop as e: ok("홍길동" not in str(e), "재P1 잘못된 중첩 자료 막고 기록에 칸 이름 원문 없음")
+x = copy.deepcopy(base); x["상태"] = "a 010-1234-5678"
+try: M.build(x)
+except M.Stop as e: ok("상태" not in str(e) and "010" not in str(e), "재P1 개인정보 멈춤 기록은 고정 문구만")
+x = copy.deepcopy(base); x["지역"][0]["대상확인일"] = "2027-02-01"; ok(M.build(x)["지역"][0]["천당_방문"] is None, "재P1 갱신시각보다 미래 확인일은 인정 안 함")
+x = copy.deepcopy(base); x["지역"][0]["대상단위"] = "가구"; ok(M.build(x)["지역"][0]["천당_방문"] is None and M.rank(M.build(x)) == [], "재P1 단위 가구는 순위 기준(명)과 달라 제외")
+import unittest.mock as um
+with tempfile.TemporaryDirectory() as d2:
+    i2 = os.path.join(d2, "in.json"); o2 = os.path.join(d2, "out.json")
+    json.dump(base, open(i2, "w", encoding="utf-8"), ensure_ascii=False); M.main(["", i2, o2]); keep = open(o2, encoding="utf-8").read()
+    with um.patch.object(M.os, "replace", side_effect=OSError("교체 실패 흉내")):
+        try: M.main(["", i2, o2])
+        except OSError: pass
+    ok(os.path.exists(o2) and open(o2, encoding="utf-8").read() == keep, "재P2 교체 도중 실패해도 현재 정상 파일 유지")
+
 # 파일로 실행: 멈추면 파일을 만들지 않고 기록만
 with tempfile.TemporaryDirectory() as d:
     x = copy.deepcopy(base); x["상태"] = "010-1234-5678"; i = os.path.join(d, "in.json"); o = os.path.join(d, "대시보드요약_v1.json")
@@ -77,4 +95,11 @@ with tempfile.TemporaryDirectory() as d:
     x["상태"] = "010-1234-5678"; json.dump(x, open(j, "w", encoding="utf-8"), ensure_ascii=False)
     subprocess.run([sys.executable, "-I", os.path.join(HERE, "make_summary.py"), j, o], capture_output=True, text=True)
     ok(json.load(open(o, encoding="utf-8"))["방문_회"] == 500 and "010" not in open(o + ".멈춤기록.txt", encoding="utf-8").read(), "P2 멈추면 기존 정상 파일 그대로, 기록에 값 원문 없음")
+# 모의 03 수신 시험(읽기만)
+import check_received as CR
+ok(CR.check(M.build(copy.deepcopy(base))) is None, "모의 03 수신: 정상 가상 파일 통과")
+for st in ("정상", "주의", "문제", "자료 없음", "갱신 지연"):
+    x = copy.deepcopy(base); x["상태"] = st; x["수집"] = "실패"; ok(CR.check(M.build(x)) is None, "모의 03 수신: 수집 실패 · 입력 상태 " + st)
+bad1 = M.build(copy.deepcopy(base)); bad1["달성률"] = 21; ok(CR.check(bad1) is not None, "모의 03 수신: 양식 밖 칸은 거부")
+bad2 = M.build(copy.deepcopy(base)); bad2["지역"][1]["천당_방문"] = 3.0; ok(CR.check(bad2) is not None, "모의 03 수신: 대상 없음인데 천당 있으면 거부")
 print("요약 파일 필수 시험 " + ("통과" if not bad else f"실패 {bad}건")); sys.exit(1 if bad else 0)

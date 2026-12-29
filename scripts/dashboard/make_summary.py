@@ -6,7 +6,7 @@
 - 출력은 비공개 위치에만 둔다(공개 저장소·사이트 폴더에 올리지 않음).
 - 개인정보로 보이는 값이 하나라도 있으면 파일을 만들지 않고 멈춘다(종료 코드 2) + 이유를 기록 파일에 적는다.
 """
-import json, os, re, sys, datetime
+import json, os, re, shutil, sys, datetime
 
 STATES = ("정상", "주의", "문제", "자료 없음", "갱신 지연")
 REGIONS = ("용인시", "수원시", "성남시", "안양시")            # 효자 지역 화면 목록(region-catalog.js와 같게)
@@ -40,10 +40,21 @@ def check_shape(src):
             raise Stop(k + ": 목록이 아님")
     for i, r in enumerate(src.get("지역") or []):
         if not isinstance(r, dict) or set(r) - REGION_KEYS:
-            raise Stop(f"지역[{i}]: 양식 밖 칸 있음")
+            raise Stop("지역: 양식 밖 칸 있음")
     for i, r in enumerate(src.get("들어온곳_상위3") or []):
         if not isinstance(r, dict) or set(r) - SOURCE_KEYS:
-            raise Stop(f"들어온곳_상위3[{i}]: 양식 밖 칸 있음")
+            raise Stop("들어온곳_상위3: 양식 밖 칸 있음")
+    # [피트 재검수 P1] 칸마다 자료형: 글자 칸은 글자/빈칸, 숫자 칸은 낱값만(목록·묶음 금지)
+    def scalar_ok(v, text):
+        return v is None or (isinstance(v, str) if text else not isinstance(v, (dict, list)))
+    TEXT = {"사업","기간","갱신시각","상태","수집","지역이름","대상단위","대상출처","대상확인일","이름"}
+    rows = [src] + list(src.get("지역") or []) + list(src.get("들어온곳_상위3") or [])
+    for row in rows:
+        for k, v in row.items():
+            if k in ("지역", "들어온곳_상위3") and row is src:
+                continue
+            if not scalar_ok(v, k in TEXT):
+                raise Stop("자료형이 양식과 다름")
 
 def real_date(s, fmt):
     try:
@@ -70,7 +81,7 @@ def scan_values(obj, where="입력"):
     elif isinstance(obj, str):
         for name, rx in PII:
             if rx.search(obj):
-                raise Stop(f"{where}: {name} 모양의 값이 있음")
+                raise Stop(f"{name} 모양의 값이 있음")   # [피트 재검수 P1] 기록은 고정 문구만(입력 칸 이름·위치 원문 없음)
 
 def check_choice(v, allowed, where):
     if v not in allowed:
@@ -121,7 +132,9 @@ def build(src):
         if 확인일 is not None and not (isinstance(확인일, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", 확인일) and real_date(확인일, "%Y-%m-%d")):
             raise Stop(f"지역[{i}].대상확인일: 실제 날짜(YYYY-MM-DD) 아님")
         # [피트 P1] 대상수·단위·공식 출처·확인일이 모두 있어야 대상 자료로 인정(순위 포함)
-        if not 대상 or 단위 is None or 출처 is None or 확인일 is None:
+        # [피트 재검수 P1] 같은 기준만 비교: 단위는 '명'(65세 이상 인구)만, 확인일은 갱신시각보다 미래면 인정 안 함
+        미래 = bool(확인일) and 확인일 > 갱신[:10]
+        if not 대상 or 단위 != "명" or 출처 is None or 확인일 is None or 미래:
             대상, 천당 = None, None
         else:
             천당 = None if 방문 is None else round(방문 * 1000 / 대상, 2)
@@ -173,8 +186,8 @@ def main(argv):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1); f.flush(); os.fsync(f.fileno())
     if os.path.exists(argv[2]):
-        os.replace(argv[2], argv[2] + ".이전.json")
-    os.replace(tmp, argv[2])
+        shutil.copy2(argv[2], argv[2] + ".이전.json")   # [피트 재검수 P2] 현재 파일은 그대로 두고 복사본만 만듦
+    os.replace(tmp, argv[2])                            # 한 번에 교체(중간에 실패해도 현재 파일 유지)
     print("만듦:", argv[2]); return 0
 
 if __name__ == "__main__":
