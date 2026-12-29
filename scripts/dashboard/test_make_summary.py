@@ -41,6 +41,26 @@ blocked(lambda x: x["지역"][0].update({"지역이름": "용인시 처인구 �
 blocked(lambda x: x.update({"메모": "031 324 2114"}), "칸 이름 밖 값 속 전화(공백)")
 blocked(lambda x: x.update({"사업": "효숲"}), "다른 사업 이름")
 
+# [피트 보완 73a2aeb] 추가 시험
+x = copy.deepcopy(base); del x["지역"][0]["대상출처"]; ok(M.build(x)["지역"][0]["천당_방문"] is None and M.rank(M.build(x)) == [], "P1 출처 없으면 대상 자료로 인정 안 함·순위 제외")
+x = copy.deepcopy(base); del x["지역"][0]["대상확인일"]; ok(M.build(x)["지역"][0]["천당_방문"] is None, "P1 확인일 없으면 순위 제외")
+x = copy.deepcopy(base); x["지역"][0]["대상출처"] = "어느 블로그"
+try: M.build(x); ok(False, "P1 공식 출처 아님 막힘")
+except M.Stop: ok(True, "P1 공식 출처 아님 막힘")
+x = copy.deepcopy(base); x["수집"] = "실패"; x["상태"] = "정상"; ok(M.build(x)["상태"] == "갱신 지연", "P1 수집 실패인데 정상 → 갱신 지연")
+x = copy.deepcopy(base); x["수집"] = "실패"; x["상태"] = "문제"; ok(M.build(x)["상태"] == "문제", "P1 수집 실패·문제는 문제 유지")
+x = copy.deepcopy(base); x["수집"] = "부분(3개 중 2개)"; x["상태"] = "정상"; ok(M.build(x)["상태"] == "주의", "P1 부분 수집인데 정상 → 주의")
+blocked(lambda x: x.update({"수집": "부분(3개 중 3개)"}), "P2 부분 수집 건수 모순")
+blocked(lambda x: x.update({"갱신시각": "2027-02-30 07:50"}), "P2 없는 날짜")
+blocked(lambda x: x.update({"기간": "2027-13"}), "P2 없는 달")
+blocked(lambda x: x["지역"][1].update({"지역이름": "용인시"}), "P2 중복 지역")
+blocked(lambda x: x["들어온곳_상위3"].append({"이름": "검색", "회": 1}), "P2 중복 들어온 곳")
+blocked(lambda x: x["지역"][0].update({"대상확인일": "2027-01-32"}), "P2 확인일 없는 날짜")
+x = copy.deepcopy(base); x["방문_회"] = 10**12; ok(M.build(x)["방문_회"] is None, "P1 숫자 범위 밖 → null")
+x = copy.deepcopy(base); x["홍길동_010-1234-5678"] = 1
+try: M.build(x); ok(False, "P1 양식 밖 칸")
+except M.Stop as e: ok("홍길동" not in str(e) and "010" not in str(e), "P1 양식 밖 칸은 막고 기록에 칸 이름 원문을 남기지 않음")
+
 # 파일로 실행: 멈추면 파일을 만들지 않고 기록만
 with tempfile.TemporaryDirectory() as d:
     x = copy.deepcopy(base); x["상태"] = "010-1234-5678"; i = os.path.join(d, "in.json"); o = os.path.join(d, "대시보드요약_v1.json")
@@ -50,4 +70,11 @@ with tempfile.TemporaryDirectory() as d:
     j = os.path.join(d, "in2.json"); json.dump(base, open(j, "w", encoding="utf-8"), ensure_ascii=False)
     r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "make_summary.py"), j, o], capture_output=True, text=True)
     ok(r.returncode == 0 and os.path.exists(o), "정상 가상 자료는 파일 만듦")
+    first = open(o, encoding="utf-8").read()
+    x = copy.deepcopy(base); x["방문_회"] = 500; json.dump(x, open(j, "w", encoding="utf-8"), ensure_ascii=False)
+    r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "make_summary.py"), j, o], capture_output=True, text=True)
+    ok(r.returncode == 0 and open(o + ".이전.json", encoding="utf-8").read() == first and json.load(open(o, encoding="utf-8"))["방문_회"] == 500 and not os.path.exists(o + ".tmp"), "P2 새 파일로 바꿀 때 이전 정상 파일 보존·임시 파일 남지 않음")
+    x["상태"] = "010-1234-5678"; json.dump(x, open(j, "w", encoding="utf-8"), ensure_ascii=False)
+    subprocess.run([sys.executable, "-I", os.path.join(HERE, "make_summary.py"), j, o], capture_output=True, text=True)
+    ok(json.load(open(o, encoding="utf-8"))["방문_회"] == 500 and "010" not in open(o + ".멈춤기록.txt", encoding="utf-8").read(), "P2 멈추면 기존 정상 파일 그대로, 기록에 값 원문 없음")
 print("요약 파일 필수 시험 " + ("통과" if not bad else f"실패 {bad}건")); sys.exit(1 if bad else 0)
