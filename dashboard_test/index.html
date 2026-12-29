@@ -40,8 +40,8 @@ h2{font-size:21px;margin:22px 0 8px}
 .bar i{display:block;width:100%;background:var(--red);border-radius:4px 4px 0 0}
 .bar.null i{background:repeating-linear-gradient(45deg,#ccc 0 4px,#eee 4px 8px);height:12px}
 .bar span{white-space:nowrap}
-nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center}
-nav button{flex:1 1 0;max-width:140px;min-height:56px;background:none;border:0;font:inherit;font-size:17px;font-weight:700;color:var(--ink);cursor:pointer}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:center}
+nav button{flex:1 1 auto;max-width:140px;white-space:nowrap;padding:0 6px;min-height:56px;background:none;border:0;font:inherit;font-size:17px;font-weight:700;color:var(--ink);cursor:pointer}
 nav button[aria-selected=true]{background:#F1E1CC;border-radius:12px}
 .lock{max-width:440px;margin:40px auto;padding:0 16px}
 .lock input{width:100%;font-size:19px;padding:12px;border:2px solid var(--line);border-radius:12px}
@@ -75,8 +75,9 @@ nav button[aria-selected=true]{background:#F1E1CC;border-radius:12px}
 (function(){
 'use strict';
 var DATA_URL='data/summary.enc', AAD='hyoja-dash-v1', LOCK_MS=30*60*1000;
-var data=null, fails=0, waitUntil=0, lockTimer=null, tab='한눈에';
+var data=null, fails=0, waitUntil=0, lockTimer=null, openedAt=0, tab='한눈에';
 var TABS=['한눈에','방문','홍보','운영','기록'];
+function kst(s){return typeof s==='string'?Date.parse(s.replace(' ','T')+':00+09:00'):NaN;}
 function now(){return (window.__HJ_NOW?new Date(window.__HJ_NOW):new Date());}
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -84,6 +85,7 @@ function b64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;
 
 /* 숫자 표시: 0회 / 자료 없음 를 반드시 구분 */
 function isNum(v){return typeof v==='number'&&isFinite(v)&&Math.floor(v)===v&&v>=0;}
+function isInt(v){return typeof v==='number'&&isFinite(v)&&Math.floor(v)===v;}
 function cnt(v){return isNum(v)?v.toLocaleString('ko-KR')+'회':'<span class="none">자료 없음</span>';}
 function cmp(cur,prev,label){
   if(!isNum(cur)||!isNum(prev))return '<span class="note">'+esc(label)+' 비교: 비교 자료 없음</span>';
@@ -96,6 +98,7 @@ async function decrypt(pw){
   var r=await fetch(DATA_URL,{cache:'no-store',credentials:'same-origin'});
   if(!r.ok)throw new Error('파일');
   var env=await r.json();
+  if(!env||env.v!==1||env.kdf!=='PBKDF2-SHA256'||!(env.iter>=600000)||env.aad!==AAD)throw new Error('형식');
   var km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
   var key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(env.salt),iterations:env.iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
   var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(env.iv),additionalData:new TextEncoder().encode(AAD)},key,b64(env.ct));
@@ -113,30 +116,45 @@ $('f').addEventListener('submit',async function(e){
     data=await decrypt(pw); pw=null;
     window.__HJ_OPEN_MS=Math.round(performance.now()-t0);
     fails=0; $('err').textContent='';
-    $('lock').hidden=true; $('app').hidden=false; render();
-    clearTimeout(lockTimer); lockTimer=setTimeout(relock,LOCK_MS);
+    openedAt=Date.now(); clearTimeout(lockTimer); lockTimer=setTimeout(relock,LOCK_MS);
+    try{ $('lock').hidden=true; $('app').hidden=false; render(); }
+    catch(re){ relock('화면을 그리다 오류가 나서 다시 잠갔습니다.'); }
   }catch(err){
     pw=null; fails++;
     var wait=Math.min(60,Math.pow(2,fails));
     waitUntil=Date.now()+wait*1000;
-    $('err').textContent=(String(err&&err.message)==='파일'?'자료 파일을 읽지 못했습니다.':'비밀번호가 맞지 않습니다.')+' '+wait+'초 뒤에 다시 해 주세요.';
+    var m=String(err&&err.message);$('err').textContent=(m==='파일'?'자료 파일을 읽지 못했습니다.':m==='형식'?'자료 파일 형식이 맞지 않아 열지 않았습니다.':'비밀번호가 맞지 않습니다.')+' '+wait+'초 뒤에 다시 해 주세요.';
   }finally{$('go').disabled=false;}
 });
 
-function relock(){data=null;$('main').innerHTML='';$('nav').innerHTML='';$('app').hidden=true;$('lock').hidden=false;$('err').textContent='30분이 지나 다시 잠갔습니다.';}
+function relock(msg){clearTimeout(lockTimer);data=null;openedAt=0;$('main').innerHTML='';$('nav').innerHTML='';$('app').hidden=true;$('lock').hidden=false;$('err').textContent=(typeof msg==='string'?msg:'30분이 지나 다시 잠갔습니다.');}
+function checkAge(){if(data&&openedAt&&Date.now()-openedAt>=LOCK_MS)relock();}
+document.addEventListener('visibilitychange',checkAge);window.addEventListener('focus',checkAge);window.addEventListener('pageshow',checkAge);setInterval(checkAge,15000);
 window.__HJ_RELOCK=relock;
 
 /* 경고·신호등 */
 var KINDS=['갱신 실패','권한 거절','만료 예정','부분 집계','미확인','점검 지연'];
 function warnings(){
   var w=(data.경고||[]).filter(function(x){return KINDS.indexOf(x.종류)>=0;}).map(function(x){
-    var u=!!x.긴급||(x.종류==='만료 예정'&&isNum(x.남은시간)&&x.남은시간<=48);
-    return {종류:x.종류,내용:x.내용,긴급:u};
+    var u=!!x.긴급, t=x.내용;
+    if(x.종류==='만료 예정'){
+      var e=kst(x.만료시각);
+      if(isFinite(e)){var h=(e-now())/3600000; if(h<=0){u=true;t=t+' — 이미 만료됨';} else if(h<=48)u=true;}
+      else if(isNum(x.남은시간)&&x.남은시간<=48)u=true;
+    }
+    return {종류:x.종류,내용:t,긴급:u};
+  });
+  /* 운영 점검 결과와 신호등을 맞춤: 문제·주의 항목은 경고로, 119·응급 문제는 긴급 */
+  (data.운영||[]).forEach(function(o){
+    var st=o.상태, em=/119|응급/.test(o.항목||'');
+    if(st==='정상')return;
+    if(st==='문제'||st==='주의') w.push({종류:'점검 결과',내용:o.항목+' '+st+' ('+(o.값==null?'자료 없음':o.값)+')',긴급:em&&st==='문제'});
+    else w.push({종류:'미확인',내용:o.항목+' 상태 자료 없음',긴급:em});
   });
   var ck=data.점검||{};
   if(!ck.제시간&&!w.some(function(x){return x.종류==='점검 지연';}))
     w.push({종류:'점검 지연',내용:'07:47 점검 결과가 제시간에 오지 않음'+(ck.날짜?' (마지막 '+ck.날짜+')':''),긴급:false});
-  var g=Date.parse((data.갱신시각||'').replace(' ','T')+':00+09:00');
+  var g=kst(data.갱신시각);
   if(!isFinite(g)) w.push({종류:'미확인',내용:'마지막 갱신 시각을 알 수 없음',긴급:false});
   else if(now()-g>26*3600*1000) w.push({종류:'점검 지연',내용:'대시보드 갱신이 26시간 넘게 멈춤',긴급:false});
   return w;
@@ -150,7 +168,8 @@ function signal(w){
 function topIn(){
   var l=(data.들어온곳||[]).filter(function(x){return isNum(x.회);}).sort(function(a,b){return b.회-a.회;});
   var sum=l.reduce(function(s,x){return s+x.회;},0)+(isNum(data.경로미확인)?data.경로미확인:0);
-  return {list:l,sum:sum};
+  var per=data.들어온곳기간||'자료 없음', key={'이번 달':'이번달','이번 주':'이번주'}[per], base=key?(data.방문||{})[key]:null;
+  return {list:l,sum:sum,per:per,match:isNum(base)&&base===sum,base:base};
 }
 function pct(n,s){return s>0&&isNum(n)?Math.round(n*100/s)+'%':'자료 없음';}
 
@@ -164,7 +183,7 @@ V['한눈에']=function(){
   h+='<div class="card" data-t="warn"><div class="t">운영 경고</div>'+(w.length?'<ul class="warn-list">'+w.map(function(x){return '<li data-kind="'+esc(x.종류)+'">'+(x.긴급?'<span class="urgent">[긴급] </span>':'⚠ ')+'<span class="kind">'+esc(x.종류)+'</span>'+esc(x.내용)+'</li>';}).join('')+'</ul>':'<div>경고 없음</div>')+'</div>';
   h+='<div class="card" data-t="visits"><div class="t">이번 달 방문 (회)</div><div class="v">'+cnt(v.이번달)+'</div><div>'+cmp(v.이번달,v.지난달같은날까지,'지난달 같은 날짜까지')+'</div><div>이번 주 '+cnt(v.이번주)+' · '+cmp(v.이번주,v.지난주같은요일까지,'지난주 같은 요일까지')+'</div><div class="note">실제 이용자 수(사람)는 아직 셀 수 없음 · 목표 2,000명과 직접 비교하지 않음</div></div>';
   var t1=ti.list[0];
-  h+='<div class="card" data-t="top"><div class="t">가장 많이 들어온 곳 (이번 주)</div>'+(t1&&t1.회>0?'<div class="v" style="font-size:24px">'+esc(t1.이름)+'</div><div>'+pct(t1.회,ti.sum)+' · 경로 미확인 '+pct(data.경로미확인,ti.sum)+'는 따로 표시</div>':'<div class="none">자료 없음</div>')+'</div>';
+  h+='<div class="card" data-t="top"><div class="t">가장 많이 들어온 곳 ('+esc(ti.per)+')</div>'+(t1&&t1.회>0?'<div class="v" style="font-size:24px">'+esc(t1.이름)+'</div><div>'+pct(t1.회,ti.sum)+' · 경로 미확인 '+pct(data.경로미확인,ti.sum)+'는 따로 표시</div>'+(ti.match?'':'<div class="note" data-t="summis">⚠ 들어온 곳 합계 '+ti.sum+'회가 '+esc(ti.per)+' 방문 '+(isNum(ti.base)?ti.base+'회':'자료 없음')+'와 다름 — 부분 집계로 봄</div>'):'<div class="none">자료 없음</div>')+'</div>';
   h+='<div class="card" data-t="ask"><div class="t">이번 주 문의·기관 연락</div><div class="v" style="font-size:22px">'+(isNum(data.문의)?data.문의+'건':'아직 안 넣음')+'</div></div>';
   h+='<div class="card todo" data-t="todo"><b>대표 할 일 '+todo.length+'건</b>'+(todo.length?'<ol style="margin:6px 0 0;padding-left:22px">'+todo.map(function(x){return '<li>'+(x.긴급?'<span class="urgent">[긴급] </span>':'')+esc(x.내용)+'</li>';}).join('')+'</ol>':'<div>없음</div>')+'</div>';
   var ck=data.점검||{};
@@ -178,13 +197,13 @@ V['방문']=function(){
     return '<div class="bar'+(ok?'':' null')+'" title="'+esc(x.날짜)+'"><span>'+(ok?x.회:'없음')+'</span><i style="height:'+(ok?Math.max(2,Math.round(x.회*110/max)):12)+'px"></i><span>'+lab+'</span></div>';
   }).join('')+'</div><p class="note">빗금 막대 = 자료 없음 (0회와 다름)</p>';
   var ti=topIn();
-  h+='<h2>들어온 곳 순위</h2><div data-t="rank">'+ti.list.map(function(x,i){return '<div class="row"><span>'+(i+1)+' '+esc(x.이름)+'</span><b>'+cnt(x.회)+'</b></div>';}).join('')+'<div class="row" data-t="unknown"><span>경로 미확인 (들어온 곳 모름)</span><b>'+cnt(data.경로미확인)+'</b></div></div>';
+  h+='<h2>들어온 곳 순위 ('+esc(ti.per)+')</h2><div data-t="rank">'+ti.list.map(function(x,i){return '<div class="row"><span>'+(i+1)+' '+esc(x.이름)+'</span><b>'+cnt(x.회)+'</b></div>';}).join('')+'<div class="row" data-t="unknown"><span>경로 미확인 (들어온 곳 모름)</span><b>'+cnt(data.경로미확인)+'</b></div></div>';
   h+='<h2>아직 세지 않는 것</h2>'+(data.보류||[]).map(function(x){return '<div class="row"><span>'+esc(x)+'</span><b class="none">보류 (별도 승인 뒤)</b></div>';}).join('');
   return h;
 };
 V['홍보']=function(){
   var p=data.홍보||[];
-  return '<h1>홍보한 날과 방문</h1>'+(p.length?p.map(function(x){return '<div class="row"><span>'+esc(x.날짜)+' '+esc(x.내용)+'</span><b>다음 3일 방문 '+(isNum(Math.abs(x.다음3일증감))?(x.다음3일증감>=0?'+':'−')+Math.abs(x.다음3일증감)+'회':'자료 없음')+'</b></div>';}).join(''):'<p>아직 넣은 홍보 기록 없음</p>')+'<p class="note" data-t="nocause">같은 때 늘어난 것일 뿐, 홍보 효과로 단정하지 않음</p>';
+  return '<h1>홍보한 날과 방문</h1>'+(p.length?p.map(function(x){return '<div class="row"><span>'+esc(x.날짜)+' '+esc(x.내용)+'</span><b>다음 3일 방문 '+(isInt(x.다음3일증감)?(x.다음3일증감>=0?'+':'−')+Math.abs(x.다음3일증감)+'회':'<span class="none">자료 없음</span>')+'</b></div>';}).join(''):'<p>아직 넣은 홍보 기록 없음</p>')+'<p class="note" data-t="nocause">같은 때 늘어난 것일 뿐, 홍보 효과로 단정하지 않음</p>';
 };
 V['운영']=function(){
   var ic={정상:'✅',주의:'⚠',문제:'⛔'};
@@ -201,8 +220,10 @@ function render(){
   $('vtag').hidden=!data.가상자료;
   $('main').innerHTML=V[tab]();
   $('nav').innerHTML=TABS.map(function(t){return '<button role="tab" aria-selected="'+(t===tab)+'" data-tab="'+t+'">'+t+'</button>';}).join('');
+  document.body.style.paddingBottom=($('nav').offsetHeight+16)+'px';
 }
-$('nav').addEventListener('click',function(e){var b=e.target.closest('button[data-tab]');if(!b)return;tab=b.dataset.tab;render();window.scrollTo(0,0);});
+window.addEventListener('resize',function(){if(data)document.body.style.paddingBottom=($('nav').offsetHeight+16)+'px';});
+$('nav').addEventListener('click',function(e){var b=e.target.closest('button[data-tab]');if(!b)return;tab=b.dataset.tab;try{render();}catch(re){relock('화면을 그리다 오류가 나서 다시 잠갔습니다.');}window.scrollTo(0,0);});
 })();
 </script>
 </body>

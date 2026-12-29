@@ -26,10 +26,13 @@ async function open(browser,url,opt={}){
 async function unlock(p,pw=PASS){await p.fill('#pw',pw);await p.click('#go');}
 (async()=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hjdash-'));
-  const dirs={base:path.join(tmp,'base'),urgent:path.join(tmp,'urgent'),empty:path.join(tmp,'empty')};
+  const dirs={base:path.join(tmp,'base'),urgent:path.join(tmp,'urgent'),empty:path.join(tmp,'empty'),er:path.join(tmp,'er'),broken:path.join(tmp,'broken'),mis:path.join(tmp,'mis')};
   build(dirs.base);
-  build(dirs.urgent,j=>{j.경고[0].남은시간=30;});
-  build(dirs.empty,j=>{j.경고=[];j.방문={이번달:null,지난달같은날까지:null,이번주:0,지난주같은요일까지:0,날짜별:[]};j.들어온곳=[];j.경로미확인=null;j.문의=0;j.할일=[];});
+  build(dirs.urgent);
+  build(dirs.er,j=>{j.경고=[];j.운영[0].상태='문제';j.운영[0].값='응답 없음';j.운영[1].상태='정상';});
+  build(dirs.broken,j=>{j.운영=5;});
+  build(dirs.mis,j=>{j.경로미확인=10;});
+  build(dirs.empty,j=>{j.경고=[];j.방문={이번달:null,지난달같은날까지:null,이번주:0,지난주같은요일까지:0,날짜별:[]};j.들어온곳=[];j.경로미확인=null;j.문의=0;j.할일=[];j.운영.forEach(o=>{o.상태='정상';});});
   const srv={};for(const k in dirs)srv[k]=await serve(dirs[k]);
   const U=k=>'http://127.0.0.1:'+srv[k].address().port+'/';
   const browser=await chromium.launch({executablePath:process.env.CHROME});
@@ -55,6 +58,7 @@ async function unlock(p,pw=PASS){await p.fill('#pw',pw);await p.click('#go');}
    T('지난달 같은 날짜까지 비교',/지난달 같은 날짜까지보다 18%/.test(v),v);
    T('비교 자료 없으면 「비교 자료 없음」',/지난주 같은 요일까지 비교: 비교 자료 없음/.test(v));
    T('문의 안 넣음 → 「아직 안 넣음」',/아직 안 넣음/.test(await p.textContent('[data-t=ask]')));
+   T('들어온 곳 기간 표시(이번 달)·합계 일치',/이번 달/.test(await p.textContent('[data-t=top]'))&&!(await p.$('[data-t=summis]')));
    T('경로 미확인 비율 따로',/경로 미확인 24%/.test(await p.textContent('[data-t=top]')),await p.textContent('[data-t=top]'));
    const st=await p.evaluate(()=>({ls:localStorage.length,ss:sessionStorage.length,ck:document.cookie}));
    T('브라우저 저장소에 아무것도 저장 안 함',st.ls===0&&st.ss===0&&st.ck==='',JSON.stringify(st));
@@ -68,15 +72,43 @@ async function unlock(p,pw=PASS){await p.fill('#pw',pw);await p.click('#go');}
    T('경로 미확인 따로 한 줄',/경로 미확인/.test(await p.textContent('[data-t=unknown]')));
    T('보류 항목 숫자 없이 표시',/보류 \(별도 승인 뒤\)/.test(await p.textContent('#main')));
    await p.click('button[data-tab=홍보]');
+   T('홍보: 자료 없으면 +0 아님',/가족 단톡 안내다음 3일 방문 자료 없음/.test((await p.textContent('#main')).replace(/\s+/g,' ').replace(/ 다음/,'다음'))||/단톡 안내\s*다음 3일 방문 자료 없음/.test(await p.textContent('#main')),(await p.textContent('#main')).slice(0,200));
+   T('홍보: 숫자 있으면 +24회',/\+24회/.test(await p.textContent('#main')));
    T('홍보: 인과 단정 안 함 문구',/홍보 효과로 단정하지 않음/.test(await p.textContent('[data-t=nocause]')));
    // 다시 잠금
    await p.evaluate(()=>window.__HJ_RELOCK());
    T('30분 잠금 → 화면 비움',(await p.isHidden('#app'))&&(await p.innerHTML('#main'))==='');
    T('스크립트 오류 0',errs.length===0,errs.join(';'));await ctx.close();}
   // 3. 긴급
-  {const {ctx,p}=await open(browser,U('urgent'));await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+  {const {ctx,p}=await open(browser,U('urgent'),{now:'2027-01-06T12:00:00+09:00'});await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
    T('48시간 안 만료 → 신호등 문제',/bad/.test(await p.getAttribute('[data-t=signal]','class')));
    const td=await p.textContent('[data-t=todo] ol li');T('긴급이 대표 할 일 맨 위',/^\[긴급\]/.test(td.trim()),td);await ctx.close();}
+  // 3-1. 만료 지남
+  {const {ctx,p}=await open(browser,U('base'),{now:'2027-01-08T09:00:00+09:00'});await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   T('만료 시각 지남 → 「이미 만료됨」 긴급',/이미 만료됨/.test(await p.textContent('[data-t=warn]'))&&/bad/.test(await p.getAttribute('[data-t=signal]','class')));await ctx.close();}
+  // 3-2. 응급 기능 문제 → 첫 화면 정상 아님
+  {const {ctx,p}=await open(browser,U('er'));await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   T('119·응급 문제 → 신호등 문제',/bad/.test(await p.getAttribute('[data-t=signal]','class')),await p.textContent('[data-t=signal]'));
+   T('119·응급 문제 → 대표 할 일 긴급',/^\[긴급\].*119/.test((await p.textContent('[data-t=todo] ol li')).trim()));await ctx.close();}
+  // 3-3. 그리기 오류 → 잠금 유지
+  {const {ctx,p}=await open(browser,U('broken'));await unlock(p);await p.waitForTimeout(3000);
+   T('그리기 오류 → 잠금 유지·자료 지움',(await p.isHidden('#app'))&&/오류가 나서 다시 잠갔습니다/.test(await p.textContent('#err'))&&(await p.evaluate(()=>window.__HJ_RELOCK&&document.getElementById('main').innerHTML===''))); await ctx.close();}
+  // 3-3b. 반복 횟수 낮은 파일 거부
+  {const d=path.join(tmp,'lowiter');build(d);const f=path.join(d,'data/summary.enc');const e=JSON.parse(fs.readFileSync(f));e.iter=1000;fs.writeFileSync(f,JSON.stringify(e));srv.lowiter=await serve(d);
+   const {ctx,p}=await open(browser,U('lowiter'));await unlock(p);await p.waitForFunction(()=>/형식이 맞지 않아/.test(document.getElementById('err').textContent),null,{timeout:20000});
+   T('반복 횟수 60만 미만 파일 → 열지 않음',await p.isHidden('#app'));await ctx.close();}
+  // 3-4. 합계 불일치 표시
+  {const {ctx,p}=await open(browser,U('mis'));await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   T('들어온 곳 합계 ≠ 방문 → 부분 집계 표시',/부분 집계로 봄/.test(await p.textContent('[data-t=top]')));await ctx.close();}
+  // 3-5. 실제 시간 흐름으로 30분 잠금 + 화면 복귀
+  {const ctx=await browser.newContext({viewport:{width:390,height:844}});const p=await ctx.newPage();await p.clock.install();await p.goto(U('base'));
+   await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   await p.clock.fastForward('29:00');T('29분: 아직 열림',await p.isVisible('#app'));
+   await p.clock.fastForward('01:30');T('30분 지남(타이머) → 잠김',await p.isHidden('#app'));
+   await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   const t=await p.evaluate(()=>Date.now());await p.clock.setSystemTime(t+31*60000);
+   await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+   T('휴대폰 화면 복귀(31분 뒤) → 바로 잠김',await p.isHidden('#app'));await ctx.close();}
   // 4. 빈 자료
   {const {ctx,p}=await open(browser,U('empty'));await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
    const v=await p.textContent('[data-t=visits]');
@@ -91,7 +123,10 @@ async function unlock(p,pw=PASS){await p.fill('#pw',pw);await p.click('#go');}
   // 6. 폭 320·글자 200%: 가로 넘침 없음
   for(const [w,z] of [[320,1],[390,2],[360,2]]){const {ctx,p}=await open(browser,U('base'),{w});await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
     if(z>1)await p.addStyleTag({content:'html{font-size:200%!important} body{font-size:34px!important}'});
-    let over=[];for(const t of ['한눈에','방문','홍보','운영','기록']){await p.click('button[data-tab='+t+']');const o=await p.evaluate(()=>{const de=document.documentElement;return de.scrollWidth-de.clientWidth;});if(o>1)over.push(t+':'+o);}
+    let over=[];for(const t of ['한눈에','방문','홍보','운영','기록']){await p.click('button[data-tab='+t+']');const o=await p.evaluate(()=>{const de=document.documentElement;const r=[];if(de.scrollWidth-de.clientWidth>1)r.push('가로'+(de.scrollWidth-de.clientWidth));
+      document.querySelectorAll('nav button').forEach(b=>{const q=b.getBoundingClientRect();if(b.scrollWidth>b.clientWidth+1||q.right>innerWidth+1||q.left<-1)r.push('메뉴잘림:'+b.textContent);});
+      const nh=document.getElementById('nav').offsetHeight;if(parseFloat(getComputedStyle(document.body).paddingBottom)<nh)r.push('본문가림');
+      document.querySelectorAll('#main *').forEach(e=>{if(e.children.length===0&&e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).overflowX==='visible'&&e.clientWidth>0)r.push('글자잘림:'+e.textContent.slice(0,10));});return r;});if(o.length)over.push(t+':'+o.join('|'));}
     T('가로 넘침 없음 폭'+w+(z>1?' 글자200%':''),over.length===0,over.join(','));await ctx.close();}
   await browser.close();for(const k in srv)srv[k].close();fs.rmSync(tmp,{recursive:true,force:true});
   console.log('합계: 통과 '+ok+' · 실패 '+bad);process.exit(bad?1:0);
