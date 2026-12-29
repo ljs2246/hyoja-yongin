@@ -5,7 +5,7 @@ const CORE=["home.html", "nd.css", "nd-home.js", "Emergency.html", "All.html", "
 const OPTIONAL=["./", "index.html"];  // 지문 검사 없이 내용 검사만 하고, 실패해도 설치를 막지 않음
 // 필수 파일 지문(SHA-256). 이 판에 들어갈 파일과 한 글자라도 다르면 설치하지 않아요(피트 L3).
 const HASH={
-"nd.css": "5bb8cbaaee9310ffa884139284a8e7aec9015e0414d592974b15de6eaa4d2eb6",
+"nd.css": "e40cfebaaf5fc8cbc271de61df5c0ac0b6f8639bf704edbe107d3a7a9c001446",
 "nd-home.js": "5cae9425c3a8b2ce47180a0ce8465874304b2f4be4970036e2bbb6ad6257d6b5",
 "install.js": "fc237bd057748aae4dcfd9bda136f920f8ae382ffa695b05ecdd413db97f1e7b",
 "home.html": "616e8bbe4bc465b858f8bc89d94613e76127e35f49c944b0c05fafcb05c04629",

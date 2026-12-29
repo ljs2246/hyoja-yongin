@@ -206,3 +206,6 @@ a.b{color:inherit}.tile{display:flex}
 .nd-share svg{color:#8E4A22}
 @media(max-width:240px){.v-home .li>span{display:block;width:100%;min-width:0}.v-home .li>span>i{display:none}.v-home .li b{display:block}}
 @media(max-width:240px){.v-home .li>svg{display:none!important}.v-home .li{padding:10px 8px!important}}
+
+/* 12-29 대표 지적: 머리·크기단추·급할 때 사이 띄우기 (main이 block이라 gap이 안 먹음) */
+.v-home>.top{margin-bottom:8px}.v-home>.set{margin-bottom:18px}.v-home>.bx+.bx{margin-top:12px}.v-home>.bx+.cards{margin-top:18px}
