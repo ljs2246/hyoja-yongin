@@ -133,19 +133,49 @@ document.addEventListener('visibilitychange',checkAge);window.addEventListener('
 setInterval(function(){if(!data)return;try{render();}catch(re){relock('화면을 그리다 오류가 나서 다시 잠갔습니다.');}},60000);
 window.__HJ_RELOCK=relock;
 
-/* 자료 형식 검사: 틀린 칸은 비우고 「미확인」으로 알림 */
-var bad=[];
+/* 공통 자료 검사: 날짜·필수 항목·숫자·누락을 받아들이기 전에 한꺼번에 본다.
+   틀린 칸은 비우고(숫자는 「자료 없음」), 문제는 issues 에 모아 「미확인」 경고로 보여 준다. */
+var issues=[], bad=[];
+var REQ_OPS=['119·응급 기능','약국 자동 갱신','병·의원 자료 유효','정보 가림 스위치','방문 세기'];
+var RE_D=/^\d{4}-\d{2}-\d{2}$/, RE_DT=/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/;
+function todayKST(){return new Date(now().getTime()+9*3600000).toISOString().slice(0,10);}
 function validate(d){
-  bad=[];
-  if(!d||typeof d!=='object'||Array.isArray(d)){bad.push('전체');return {};}
+  issues=[]; bad=[];
+  function issue(t,u){issues.push({내용:t,긴급:!!u});}
+  if(!d||typeof d!=='object'||Array.isArray(d)){issue('자료 전체 형식 이상',true);return {};}
   ['경고','들어온곳','홍보','할일','운영','지역','보류'].forEach(function(k){if(d[k]!=null&&!Array.isArray(d[k])){bad.push(k);d[k]=[];}});
-  if(d.방문!=null&&(typeof d.방문!=='object'||Array.isArray(d.방문))){bad.push('방문');d.방문={};}
-  var v=d.방문||{};
-  ['이번달','지난달같은날까지','이번주','지난주같은요일까지'].forEach(function(k){if(v[k]!=null&&!isNum(v[k])){bad.push('방문.'+k);v[k]=null;}});
-  if(v.날짜별!=null&&!Array.isArray(v.날짜별)){bad.push('방문.날짜별');v.날짜별=[];}
-  (v.날짜별||[]).forEach(function(x){if(!x||typeof x.날짜!=='string'){bad.push('방문.날짜별.날짜');}else if(x.회!=null&&!isNum(x.회)){bad.push('방문.날짜별.회');x.회=null;}});
+  if(d.방문!=null&&(typeof d.방문!=='object'||Array.isArray(d.방문))){bad.push('방문');d.방문=null;}
+  if(d.점검!=null&&(typeof d.점검!=='object'||Array.isArray(d.점검))){bad.push('점검');d.점검=null;}
+  /* 날짜 */
+  var today=todayKST(), nowMs=now().getTime();
+  if(!(typeof d.갱신시각==='string'&&RE_DT.test(d.갱신시각))){if(d.갱신시각!=null)bad.push('갱신시각');d.갱신시각=null;issue('마지막 갱신 시각 자료 없음');}
+  else if(kst(d.갱신시각)>nowMs+10*60000){issue('갱신 시각이 미래('+d.갱신시각+') — 믿지 않음');d.갱신시각=null;}
+  var ck=d.점검;
+  if(!ck||!(typeof ck.날짜==='string'&&RE_D.test(ck.날짜))){issue('07:47 점검 결과 자료 없음');d.점검=null;}
+  else if(ck.날짜>today){issue('점검 날짜가 미래('+ck.날짜+') — 믿지 않음');d.점검=null;}
+  /* 필수 점검 항목 */
+  var ops=d.운영||[], names=ops.map(function(o){return o&&o.항목;});
+  REQ_OPS.forEach(function(n){if(names.indexOf(n)<0)issue('필수 점검 항목 없음: '+n,/119|응급/.test(n));});
+  ops.forEach(function(o){if(o&&['정상','주의','문제'].indexOf(o.상태)<0&&o.상태!=null){bad.push('운영.상태');o.상태=null;}});
+  /* 숫자 */
+  var v=d.방문;
+  if(!v) issue('방문 자료 없음');
+  else{
+    ['이번달','지난달같은날까지','이번주','지난주같은요일까지'].forEach(function(k){if(v[k]!=null&&!isNum(v[k])){bad.push('방문.'+k);v[k]=null;}});
+    if(v.날짜별!=null&&!Array.isArray(v.날짜별)){bad.push('방문.날짜별');v.날짜별=[];}
+    v.날짜별=(v.날짜별||[]).filter(function(x){
+      if(!x||typeof x.날짜!=='string'||!RE_D.test(x.날짜)){bad.push('방문.날짜별.날짜');return false;}
+      if(x.날짜>today){bad.push('방문.날짜별 미래 날짜');return false;}
+      if(x.회!=null&&!isNum(x.회)){bad.push('방문.날짜별.회');x.회=null;}
+      return true;});
+  }
   ['경로미확인','문의'].forEach(function(k){if(d[k]!=null&&!isNum(d[k])){bad.push(k);d[k]=null;}});
-  (d.들어온곳||[]).forEach(function(x){if(x&&x.회!=null&&!isNum(x.회)){bad.push('들어온곳.회');x.회=null;}});
+  /* 누락: 들어온 곳 중 하나라도 숫자가 없으면 부분 집계 */
+  d.__들어온곳빠짐=false;
+  (d.들어온곳||[]).forEach(function(x){if(!x||typeof x.이름!=='string'){bad.push('들어온곳.이름');d.__들어온곳빠짐=true;return;}if(x.회==null||!isNum(x.회)){if(x.회!=null)bad.push('들어온곳.회');x.회=null;d.__들어온곳빠짐=true;}});
+  (d.홍보||[]).forEach(function(x){if(x&&x.다음3일증감!=null&&!isInt(x.다음3일증감)){bad.push('홍보.다음3일증감');x.다음3일증감=null;}});
+  (d.경고||[]).forEach(function(x){if(x&&x.만료시각!=null&&!(typeof x.만료시각==='string'&&RE_DT.test(x.만료시각))){bad.push('경고.만료시각');x.만료시각=null;}});
+  if(bad.length)issue('자료 형식 이상: '+bad.filter(function(x,i){return bad.indexOf(x)===i;}).slice(0,5).join(', '));
   return d;
 }
 
@@ -168,19 +198,13 @@ function warnings(){
     if(st==='문제'||st==='주의') w.push({종류:'점검 결과',내용:o.항목+' '+st+' ('+(o.값==null?'자료 없음':o.값)+')',긴급:em&&st==='문제'});
     else w.push({종류:'미확인',내용:o.항목+' 상태 자료 없음',긴급:em});
   });
-  if(bad.length) w.push({종류:'미확인',내용:'자료 형식 이상: '+bad.slice(0,5).join(', ')+(bad.length>5?' 외 '+(bad.length-5)+'곳':''),긴급:false});
-  var ops=data.운영||[];
-  if(!ops.length) w.push({종류:'미확인',내용:'매일 점검 항목 자료 없음',긴급:true});
-  else if(!ops.some(function(o){return /119|응급/.test(o.항목||'');})) w.push({종류:'미확인',내용:'119·응급 점검 결과 자료 없음',긴급:true});
-  if(!data.방문) w.push({종류:'미확인',내용:'방문 자료 없음',긴급:false});
+  issues.forEach(function(x){w.push({종류:'미확인',내용:x.내용,긴급:x.긴급});});
   var ck=data.점검||{};
-  if(!ck.날짜) w.push({종류:'미확인',내용:'07:47 점검 결과 자료 없음',긴급:false});
-  else{var today=new Date(now().getTime()+9*3600000).toISOString().slice(0,10); if(ck.날짜<today) w.push({종류:'점검 지연',내용:'오늘 점검 결과 없음 — '+ck.날짜+' 점검 결과를 보여 줌',긴급:false});}
+  if(ck.날짜&&ck.날짜<todayKST()) w.push({종류:'점검 지연',내용:'오늘 점검 결과 없음 — '+ck.날짜+' 점검 결과를 보여 줌',긴급:false});
   if(ck.날짜&&!ck.제시간&&!w.some(function(x){return x.종류==='점검 지연';}))
     w.push({종류:'점검 지연',내용:'07:47 점검 결과가 제시간에 오지 않음'+(ck.날짜?' (마지막 '+ck.날짜+')':''),긴급:false});
   var g=kst(data.갱신시각);
-  if(!isFinite(g)) w.push({종류:'미확인',내용:'마지막 갱신 시각을 알 수 없음',긴급:false});
-  else if(now()-g>26*3600*1000) w.push({종류:'점검 지연',내용:'대시보드 갱신이 26시간 넘게 멈춤',긴급:false});
+  if(isFinite(g)&&now()-g>26*3600*1000) w.push({종류:'점검 지연',내용:'대시보드 갱신이 26시간 넘게 멈춤',긴급:false});
   return w;
 }
 function signal(w){
@@ -193,11 +217,11 @@ function topIn(){
   var l=(data.들어온곳||[]).filter(function(x){return isNum(x.회);}).sort(function(a,b){return b.회-a.회;});
   var sum=l.reduce(function(s,x){return s+x.회;},0)+(isNum(data.경로미확인)?data.경로미확인:0);
   var per=data.들어온곳기간||'자료 없음', key={'이번 달':'이번달','이번 주':'이번주'}[per], base=key?(data.방문||{})[key]:null;
-  return {list:l,sum:sum,per:per,match:isNum(base)&&base===sum&&isNum(data.경로미확인),base:base};
+  return {list:l,sum:sum,per:per,match:isNum(base)&&base===sum&&isNum(data.경로미확인)&&!data.__들어온곳빠짐,base:base};
 }
 function pct(n,s){return s>0&&isNum(n)?Math.round(n*100/s)+'%':'자료 없음';}
 
-function misNote(ti){return '<div class="note" data-t="summis">⚠ '+(isNum(data.경로미확인)?'들어온 곳 합계 '+ti.sum+'회가 '+esc(ti.per)+' 방문 '+(isNum(ti.base)?ti.base+'회':'자료 없음')+'와 다름':'경로 미확인 자료 없음')+' — 부분 집계로 봄</div>';}
+function misNote(ti){return '<div class="note" data-t="summis">⚠ '+(data.__들어온곳빠짐?'들어온 곳 일부 자료 없음':isNum(data.경로미확인)?'들어온 곳 합계 '+ti.sum+'회가 '+esc(ti.per)+' 방문 '+(isNum(ti.base)?ti.base+'회':'자료 없음')+'와 다름':'경로 미확인 자료 없음')+' — 부분 집계로 봄</div>';}
 var V={};
 V['한눈에']=function(){
   var w=warnings(), s=signal(w), v=data.방문||{}, ti=topIn();
@@ -222,7 +246,8 @@ V['방문']=function(){
     return '<div class="bar'+(ok?'':' null')+'" title="'+esc(x.날짜)+'"><span>'+(ok?x.회:'없음')+'</span><i style="height:'+(ok?Math.max(2,Math.round(x.회*110/max)):12)+'px"></i><span>'+lab+'</span></div>';
   }).join('')+'</div><p class="note">빗금 막대 = 자료 없음 (0회와 다름)</p>';
   var ti=topIn();
-  h+='<h2>들어온 곳 순위 ('+esc(ti.per)+')</h2><div data-t="rank">'+ti.list.map(function(x,i){return '<div class="row"><span>'+(i+1)+' '+esc(x.이름)+'</span><b>'+cnt(x.회)+'</b></div>';}).join('')+'<div class="row" data-t="unknown"><span>경로 미확인 (들어온 곳 모름)</span><b>'+cnt(data.경로미확인)+'</b></div></div>'+(ti.match?'':misNote(ti));
+  var nl=(data.들어온곳||[]).filter(function(x){return x&&!isNum(x.회);});
+  h+='<h2>들어온 곳 순위 ('+esc(ti.per)+')</h2><div data-t="rank">'+ti.list.concat(nl).map(function(x,i){return '<div class="row"><span>'+(isNum(x.회)?(i+1)+' ':'· ')+esc(x.이름)+'</span><b>'+cnt(x.회)+'</b></div>';}).join('')+'<div class="row" data-t="unknown"><span>경로 미확인 (들어온 곳 모름)</span><b>'+cnt(data.경로미확인)+'</b></div></div>'+(ti.match?'':misNote(ti));
   h+='<h2>아직 세지 않는 것</h2>'+(data.보류||[]).map(function(x){return '<div class="row"><span>'+esc(x)+'</span><b class="none">보류 (별도 승인 뒤)</b></div>';}).join('');
   return h;
 };
