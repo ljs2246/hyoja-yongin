@@ -18,11 +18,11 @@
    var status=document.getElementById('region-save-status');
    if(status)status.textContent=s.persistent?'선택한 지역은 이 브라우저에 저장됩니다.':'이 브라우저에서는 저장할 수 없어요. 현재 화면에서만 선택이 유지됩니다.';
    var go=document.getElementById('region-medical-link');
-   if(go){go.hidden=!active;if(active){go.href='Emergency.html?gu='+encodeURIComponent(active.gu)+'#medical-search-title';go.textContent=active.name+' 병원·약국 찾기';}}
+   if(go){go.hidden=!active||active.ready===false;if(active){go.href='Emergency.html?gu='+encodeURIComponent(active.gu)+'#medical-search-title';go.textContent=active.name+' 병원·약국 찾기';}}
  }
  ['mine','parents'].forEach(function(key){
    var select=document.getElementById('region-'+key+'-select');
-   if(select){catalog.forEach(function(r){var o=document.createElement('option');o.value=r.code;o.textContent=r.name;select.appendChild(o);});select.value=profiles.get()[key]||'';}
+   if(select){catalog.forEach(function(r){var o=document.createElement('option');o.value=r.code;o.textContent=r.name;if(r.ready===false){o.disabled=true;o.textContent=r.name+' (준비 중)';}select.appendChild(o);});select.value=profiles.get()[key]||'';}
    var save=document.getElementById('region-'+key+'-save');if(save)save.onclick=function(){if(!select.value){document.getElementById('region-save-status').textContent='먼저 지역을 골라 주세요.';return;}profiles.select(key,select.value);profiles.activate(key);render();var nt=document.getElementById('region-'+key+'-note');if(nt)nt.textContent='✓ '+name(select.value)+' 저장했어요.';};
    if(select){var note=document.createElement('p');note.id='region-'+key+'-note';note.setAttribute('role','status');note.style.cssText='margin:0 0 10px;font-weight:700;color:#2F6B3A;min-height:0';select.parentNode.insertBefore(note,select.nextSibling);
      select.addEventListener('change',function(){if(!select.value){note.textContent='';return;}profiles.select(key,select.value);profiles.activate(key);render();note.textContent='✓ '+name(select.value)+' 저장했어요.';});}
