@@ -1,6 +1,6 @@
 /* 효자 새 디자인(시안 v09.1 기준) — 08실 전달 자료 v04 trial_v09.1/style.css를 옮김. 2026-12-29 클로드. 지금은 홈 화면에만 씀 */
 /* 효자 새 디자인 비공개 시안 v01 — 피트 그림 3장(홈·급할 때·병의원) 기준. 색은 요청 글의 번호 */
-:root{--bg:#FCF2E5;--ink:#3B2314;--red:#A43C35;--green:#E5ECD9;--peach:#F6DFD0;--line:#D8C3AE;--card:#FFFDF9;--sub:#6A4A33;--z:1;color-scheme:light}
+:root{--bg:#FCF2E5;--ink:#3B2314;--red:#C0392B;--green:#E5ECD9;--peach:#F6DFD0;--line:#D8C3AE;--card:#FFFDF9;--sub:#6A4A33;--z:1;color-scheme:light}
 html{font-size:calc(16px*var(--z));scroll-padding-top:12px}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:'Noto Sans KR',sans-serif;font-size:1.1875rem;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip}
