@@ -102,4 +102,21 @@ for st in ("정상", "주의", "문제", "자료 없음", "갱신 지연"):
     x = copy.deepcopy(base); x["상태"] = st; x["수집"] = "실패"; ok(CR.check(M.build(x)) is None, "모의 03 수신: 수집 실패 · 입력 상태 " + st)
 bad1 = M.build(copy.deepcopy(base)); bad1["달성률"] = 21; ok(CR.check(bad1) is not None, "모의 03 수신: 양식 밖 칸은 거부")
 bad2 = M.build(copy.deepcopy(base)); bad2["지역"][1]["천당_방문"] = 3.0; ok(CR.check(bad2) is not None, "모의 03 수신: 대상 없음인데 천당 있으면 거부")
+# [피트 2회차 753782d] 수신 검사 보완
+g = M.build(copy.deepcopy(base))
+b = copy.deepcopy(g); b["수집"] = "실패"; b["상태"] = "갱신 지연"; b["방문_회"] = b["지난달_방문_회"] = b["문의_건"] = None; b["들어온곳_상위3"] = []
+ok(CR.check(b) is not None, "수신: 수집 실패인데 지역별 숫자 남으면 거부")
+b = copy.deepcopy(g); b["지역"][0]["지역화면_방문_회"] = 380.5; ok(CR.check(b) is not None, "수신: 방문 소수점 거부")
+b = copy.deepcopy(g); b["지역"][0]["천당_방문"] = 9.99; ok(CR.check(b) is not None, "수신: 잘못 계산된 천당 거부")
+b = copy.deepcopy(g); b["지역"][0]["지역이름"] = 7; ok(CR.check(b) is not None, "수신: 글자 칸에 숫자 거부")
+b = copy.deepcopy(g); b["지역"] = "용인"; ok(CR.check(b) is not None, "수신: 목록 칸 자료형 거부")
+b = copy.deepcopy(g); b["방문_회"] = True; ok(CR.check(b) is not None, "수신: 참/거짓 값 거부")
+with tempfile.TemporaryDirectory() as d3:
+    fp = os.path.join(d3, "dup.json"); txtd = json.dumps(g, ensure_ascii=False)
+    open(fp, "w", encoding="utf-8").write(txtd[:-1] + ', "상태": "정상"}')
+    r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "check_received.py"), fp], capture_output=True, text=True)
+    ok(r.returncode == 1 and "두 번" in r.stdout, "수신: 중복 JSON 칸 거부")
+    fp2 = os.path.join(d3, "ok.json"); json.dump(g, open(fp2, "w", encoding="utf-8"), ensure_ascii=False)
+    r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "check_received.py"), fp2], capture_output=True, text=True)
+    ok(r.returncode == 0, "수신: 정상 파일은 파일로 읽어도 통과")
 print("요약 파일 필수 시험 " + ("통과" if not bad else f"실패 {bad}건")); sys.exit(1 if bad else 0)
