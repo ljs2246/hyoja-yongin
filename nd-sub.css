@@ -11,7 +11,9 @@ body.nd-sub #hj-sizebar button[aria-pressed=true],body.nd-sub #hj-sndbar button[
 body.nd-sub #hj-readbar button{background:var(--peach)!important;border-color:var(--peachl)!important}
 
 /* 이름 줄은 홈에만(시안). 아래 화면은 「처음 화면으로」 단추와 제목으로 시작 */
-body.nd-sub .hj-brand{display:none!important}
+/* 이름 줄: 대표 결정 글귀 「부모님을 생각하는 마음」이 보이도록 남기되 낮고 가볍게(피트 v1 보완 P2) */
+body.nd-sub .hj-brand{background:var(--bg)!important;border:0!important;box-shadow:none!important;padding:8px 16px 4px!important}
+body.nd-sub .hj-brand img{width:36px!important;height:auto!important}
 body.nd-sub .hj-notice{margin:6px 16px 0!important;border-radius:14px!important;background:var(--peach)!important;color:var(--ink)!important;text-align:left!important;padding:10px 14px!important}
 body.nd-sub .hj-back{align-self:flex-start;display:inline-flex!important;width:auto!important;min-height:48px!important;padding:6px 16px 6px 10px!important;border:1px solid var(--line)!important;border-radius:16px!important;background:var(--card)!important;color:var(--ink)!important;font-size:1.0625rem!important;box-shadow:0 2px 3px rgba(90,55,25,.16)}
 body.nd-sub .hj-content{background:var(--bg)!important;gap:16px!important}
@@ -24,8 +26,11 @@ body.nd-sub .hj-card{background:var(--card)!important;border:1px solid var(--lin
 /* 큰 단추: 응급 119만 빨강, 그 밖의 전화·이동 단추는 연두/살구 납작한 단추 */
 body.nd-sub a[href^="tel:119"]{background:var(--red)!important;border:1px solid var(--red)!important;color:#fff!important;box-shadow:0 2px 3px rgba(90,55,25,.2)!important;border-radius:18px!important}
 body.nd-sub a[href^="tel:119"] *{color:#fff!important}
-body.nd-sub a[href^="tel:112"],body.nd-sub a[href^="tel:129"]{background:var(--green)!important;border:1px solid var(--greenl)!important;color:var(--ink)!important;box-shadow:0 2px 3px rgba(90,55,25,.16)!important;border-radius:18px!important}
-body.nd-sub a[href^="tel:112"] *,body.nd-sub a[href^="tel:129"] *{color:var(--ink)!important}
+body.nd-sub a[href^="tel:112"]{background:var(--green)!important;border:2px solid #8FA36E!important;color:var(--ink)!important;box-shadow:0 2px 3px rgba(90,55,25,.16)!important;border-radius:18px!important}
+body.nd-sub a[href^="tel:112"] *{color:var(--ink)!important}
+/* 129는 응급·신고(119·112)와 나눔: 흰 카드 + 「급하지 않을 때 묻는 전화」 머리(피트 v1 보완 P1) */
+body.nd-sub a[href^="tel:129"]{background:var(--card)!important;border:1px solid var(--line)!important;color:var(--ink)!important;box-shadow:0 2px 3px rgba(90,55,25,.16)!important;border-radius:18px!important}
+body.nd-sub a[href^="tel:129"] *{color:var(--ink)!important}
 body.nd-sub .hj-warm-action:not([href^="tel:119"]):not([href^="tel:112"]):not([href^="tel:129"]),
 body.nd-sub a[data-hj-hosp-tel],body.nd-sub a[href^="tel:"]:not([href^="tel:119"]):not([href^="tel:112"]):not([href^="tel:129"]){background:var(--card)!important;border:1px solid var(--line)!important;color:var(--ink)!important;box-shadow:0 2px 3px rgba(90,55,25,.16)!important;border-radius:16px!important}
 body.nd-sub a[href^="http"].hj-warm-action,body.nd-sub a[target=_blank].hj-warm-action{background:var(--green)!important;border-color:var(--greenl)!important}
@@ -61,3 +66,6 @@ body.nd-sub .hj-tw2.hj-col>.hj-say2,body.nd-sub .hj-tw2.hj-after>.hj-say2{flex-d
 /* 전체 메뉴 줄은 이름이 길어 듣기를 줄 아래 작은 단추로 */
 body.nd-sub .hj-allmenu .hj-tw2>:first-child{flex-basis:100%!important}
 body.nd-sub .hj-allmenu .hj-tw2>.hj-say2{flex:0 0 auto!important;width:auto!important;min-height:48px!important;flex-direction:row!important;gap:6px!important;padding:4px 16px!important}
+
+/* 듣기 간격: 좁은 화면·큰 글씨에서도 12px(피트 v1 보완 P2) */
+body.nd-sub .hj-tw2:not(.hj-pair){gap:12px!important}

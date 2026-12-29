@@ -22,7 +22,7 @@ svg{width:1.75rem;height:1.75rem;flex:none;fill:none;stroke:currentColor;stroke-
 .wave{position:absolute;right:-16px;top:0;width:110px;height:58px;z-index:-1;stroke:none}
 .back{width:auto;min-height:48px;font-size:1.0625rem;padding:6px 14px 6px 8px;flex:none;gap:4px}
 .set{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.set .b{width:auto;min-height:48px;flex:1 1 auto;padding:4px 9px;font-size:1.0625rem;white-space:nowrap;gap:5px}.set svg{width:1.3rem;height:1.3rem}
+.set .b{width:auto;min-width:48px;min-height:48px;flex:1 1 auto;padding:4px 9px;font-size:1.0625rem;white-space:nowrap;gap:5px}.set svg{width:1.3rem;height:1.3rem}
 [aria-pressed=true]{background:var(--green);border:2px solid var(--ink)}
 .em{min-height:84px;font-size:1.6rem;font-weight:900}.em small{display:block;font-size:1.1875rem;font-weight:700}.em svg{width:2.5rem;height:2.5rem}
 .big{min-height:72px;font-size:1.45rem;font-weight:900}.big svg{width:2.3rem;height:2.3rem}
