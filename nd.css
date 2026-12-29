@@ -201,3 +201,8 @@ a.b{color:inherit}.tile{display:flex}
 @media(max-width:240px){.nd-nav{padding:2px 4px}.nd-nav a{min-height:48px;padding:2px 0;font-size:.8rem}.nd-nav svg{width:1.2rem;height:1.2rem}}
 @media(max-width:240px){.top .wave{display:none}}
 [data-hjfoot] a[href^="mailto"]{overflow-wrap:anywhere!important;word-break:break-all!important}
+/* [12-29] 홈 「가족에게 보내기」 큰 단추 (08실 요청 v01) */
+.nd-share{width:100%;background:var(--fam-bg,#FBE7D6);border-color:#E9B48A}.nd-sharenote{margin:-4px 4px 6px}
+.nd-share svg{color:#8E4A22}
+@media(max-width:240px){.v-home .li>span{display:block;width:100%;min-width:0}.v-home .li>span>i{display:none}.v-home .li b{display:block}}
+@media(max-width:240px){.v-home .li>svg{display:none!important}.v-home .li{padding:10px 8px!important}}

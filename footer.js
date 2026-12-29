@@ -21,7 +21,7 @@ window.HJ_BUILD='hyoja-v90nd-20261229a';
 
   // 실제 제공 기능인 일반 공유 또는 주소 복사를 안내해요.
   try{var old=document.getElementById('hj-share');
-    if(old&&!document.getElementById('hj-kakao')){
+    if(old&&!old.hasAttribute('data-nd')&&!document.getElementById('hj-kakao')){   // [12-29 새 디자인] 홈의 새 「가족에게 보내기」 단추(data-nd)는 그대로 둠
       var k=document.createElement('button');k.type='button';k.id='hj-kakao';
       k.textContent='가족에게 공유·주소 복사';
       k.style.cssText='min-height:64px;width:100%;border:0;border-radius:32px;background:#FEE500;color:#3A1D1D;box-shadow:0 5px 0 #D9C300;font-family:inherit;font-size:20px;font-weight:900;cursor:pointer';

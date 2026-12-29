@@ -5,10 +5,10 @@ const CORE=["home.html", "nd.css", "nd-home.js", "Emergency.html", "All.html", "
 const OPTIONAL=["./", "index.html"];  // 지문 검사 없이 내용 검사만 하고, 실패해도 설치를 막지 않음
 // 필수 파일 지문(SHA-256). 이 판에 들어갈 파일과 한 글자라도 다르면 설치하지 않아요(피트 L3).
 const HASH={
-"nd.css": "f1ac7d94aed4e25e5dbc2beb3ee204d45e7b994b5b027f3fcf036163bfa28b3c",
+"nd.css": "5bb8cbaaee9310ffa884139284a8e7aec9015e0414d592974b15de6eaa4d2eb6",
 "nd-home.js": "5cae9425c3a8b2ce47180a0ce8465874304b2f4be4970036e2bbb6ad6257d6b5",
-"install.js": "ca12b1564df314b70a4bb2e0f4ea6557f8714cebd86cb19a1e213e17bfe44554",
-"home.html": "d8446299e73b5e534b7bf6bf2aa185760a22c5bdf933274d3afc030321c26dd9",
+"install.js": "fc237bd057748aae4dcfd9bda136f920f8ae382ffa695b05ecdd413db97f1e7b",
+"home.html": "616e8bbe4bc465b858f8bc89d94613e76127e35f49c944b0c05fafcb05c04629",
 "Emergency.html": "969b48e74ff21a2c676fddc5381c53c079896039b4303567c0c14303c7ae2d83",
 "All.html": "96836ee25a7ee10ab47e3278255bcc5c4df9e6b9b3f141493d19aac143931b61",
 "Centers.html": "bc2c54b84b8ae08ce4eecd0aa0d2d04973130fd77894c5ebea06d333d2ce3acb",
@@ -33,7 +33,7 @@ const HASH={
 "assets/family-final.webp": "03f5aef5902dbdd246b74a9b178f1726a70194a377a9bdc174352ef6f07a4c6f",
 "assets/hero-father-daughter-temp.webp": "0647fb28ba6bd7a282618dd0863738321c24b4492ee5d2b0d41ddd1b040f85a8",
 "assets/hyoja-ruby-coral.png": "d6e72fe1c1cb53e3cef874a9bb673d98e56c88ab355fb826b199ebaeec62202c",
-"footer.js": "2427fac4459c68d3862c7a7d7ea578b53eb75f2c3aa0c5184cddfaa8961e77d6",
+"footer.js": "8781706445aace85b1c9d9fa82539c75766e090471414c4d58d0f22af4a34029",
 "read.js": "996f06a8a9779d16eab7fb8da7a42ffd10a39594ae436e0cd6c1eb6e8c742a35",
 "voice.js": "bf88a9e2815256bc82df7b59730326e0007eaf62c0c544c1a118ada53f92905a",
 "say.js": "eb56c0dcdc930d30e499dd1f71b3ca5660a735418fb82e3f11d51b9338f8b806",
