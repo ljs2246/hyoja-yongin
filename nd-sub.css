@@ -1,0 +1,63 @@
+/* 효자 새 디자인 2단계 — 급할 때·병의원·전체 메뉴 화면 덧입힘(시안 v09.1 색·모양 기준).
+   2026-12-29 클로드. 기능·주소·글·전화번호·저장 이름은 그대로, 모양만 바꾼다. body.nd-sub 에서만 적용. */
+body.nd-sub{--bg:#FCF2E5;--ink:#3B2314;--sub:#6A4A33;--red:#C0392B;--green:#E5ECD9;--greenl:#C9D5B4;--peach:#F6DFD0;--peachl:#E8C9B5;--line:#D8C3AE;--card:#FFFDF9;--pick:#EBD9C3;
+  background:var(--bg)!important;color:var(--ink)}
+body.nd-sub .hj-page{background:var(--bg)!important;color:var(--ink)!important}
+
+/* 위쪽 글자 크기·읽어 주기·버튼 소리 줄: 시안처럼 가볍게 */
+body.nd-sub #hj-sizebar,body.nd-sub #hj-readbar,body.nd-sub #hj-sndbar{background:var(--bg)!important;border:0!important;box-shadow:none!important}
+body.nd-sub #hj-sizebar button,body.nd-sub #hj-readbar button,body.nd-sub #hj-sndbar button{background:var(--card)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:16px!important;box-shadow:0 2px 3px rgba(90,55,25,.16)!important}
+body.nd-sub #hj-sizebar button[aria-pressed=true],body.nd-sub #hj-sndbar button[aria-pressed=true]{background:var(--green)!important;border:2px solid var(--ink)!important;color:var(--ink)!important}
+body.nd-sub #hj-readbar button{background:var(--peach)!important;border-color:var(--peachl)!important}
+
+/* 이름 줄은 홈에만(시안). 아래 화면은 「처음 화면으로」 단추와 제목으로 시작 */
+body.nd-sub .hj-brand{display:none!important}
+body.nd-sub .hj-notice{margin:6px 16px 0!important;border-radius:14px!important;background:var(--peach)!important;color:var(--ink)!important;text-align:left!important;padding:10px 14px!important}
+body.nd-sub .hj-back{align-self:flex-start;display:inline-flex!important;width:auto!important;min-height:48px!important;padding:6px 16px 6px 10px!important;border:1px solid var(--line)!important;border-radius:16px!important;background:var(--card)!important;color:var(--ink)!important;font-size:1.0625rem!important;box-shadow:0 2px 3px rgba(90,55,25,.16)}
+body.nd-sub .hj-content{background:var(--bg)!important;gap:16px!important}
+body.nd-sub .hj-content>div:has(>svg[role=img]) svg{width:44px!important;height:44px!important}
+body.nd-sub .hj-heading,body.nd-sub .hj-content h1{color:var(--ink)!important;font-weight:900!important}
+
+/* 카드: 흰 카드 + 얇은 선 + 작은 그림자(입체 그림자 없앰) */
+body.nd-sub .hj-card{background:var(--card)!important;border:1px solid var(--line)!important;border-radius:18px!important;box-shadow:0 2px 3px rgba(90,55,25,.16)!important}
+
+/* 큰 단추: 응급 119만 빨강, 그 밖의 전화·이동 단추는 연두/살구 납작한 단추 */
+body.nd-sub a[href^="tel:119"]{background:var(--red)!important;border:1px solid var(--red)!important;color:#fff!important;box-shadow:0 2px 3px rgba(90,55,25,.2)!important;border-radius:18px!important}
+body.nd-sub a[href^="tel:119"] *{color:#fff!important}
+body.nd-sub a[href^="tel:112"],body.nd-sub a[href^="tel:129"]{background:var(--green)!important;border:1px solid var(--greenl)!important;color:var(--ink)!important;box-shadow:0 2px 3px rgba(90,55,25,.16)!important;border-radius:18px!important}
+body.nd-sub a[href^="tel:112"] *,body.nd-sub a[href^="tel:129"] *{color:var(--ink)!important}
+body.nd-sub .hj-warm-action:not([href^="tel:119"]):not([href^="tel:112"]):not([href^="tel:129"]),
+body.nd-sub a[data-hj-hosp-tel],body.nd-sub a[href^="tel:"]:not([href^="tel:119"]):not([href^="tel:112"]):not([href^="tel:129"]){background:var(--card)!important;border:1px solid var(--line)!important;color:var(--ink)!important;box-shadow:0 2px 3px rgba(90,55,25,.16)!important;border-radius:16px!important}
+body.nd-sub a[href^="http"].hj-warm-action,body.nd-sub a[target=_blank].hj-warm-action{background:var(--green)!important;border-color:var(--greenl)!important}
+
+/* 듣기 단추 */
+body.nd-sub .hj-say2{background:var(--card)!important;border:1px solid var(--line)!important;color:var(--ink)!important;border-radius:16px!important;box-shadow:0 2px 3px rgba(90,55,25,.16)!important}
+body.nd-sub .hj-say2[aria-pressed=true]{background:var(--green)!important;border:2px solid var(--ink)!important}
+
+/* 전체 메뉴 줄(hj-row) */
+body.nd-sub .hj-row{background:var(--card)!important;border:1px solid var(--line)!important;border-radius:18px!important;box-shadow:0 2px 3px rgba(90,55,25,.16)!important;color:var(--ink)!important}
+body.nd-sub .hj-row.hj-row-urgent{background:var(--red)!important;border-color:var(--red)!important;color:#fff!important}
+body.nd-sub .hj-row.hj-row-urgent *{color:#fff!important}
+body.nd-sub a[data-hj-clinic-link]{background:var(--green)!important;border:1px solid var(--greenl)!important;color:var(--ink)!important;border-radius:18px!important;box-shadow:0 2px 3px rgba(90,55,25,.16)}
+
+/* 입력칸·접힘 */
+body.nd-sub input[type=search],body.nd-sub input[type=text]{background:#fff!important;border:2px solid #8C6A55!important;border-radius:14px!important;color:var(--ink)!important}
+body.nd-sub details{background:var(--card)!important;border:1px solid var(--line)!important;border-radius:18px!important}
+
+/* 아래 메뉴: 홈과 같게(고른 칸 #EBD9C3) */
+body.nd-sub .home-nav{background:#fff!important;border-top:1px solid var(--line)!important;box-shadow:none!important}
+body.nd-sub .home-nav>a{color:var(--sub)!important}
+body.nd-sub .home-nav>a[aria-current=page]{background:var(--pick)!important;color:var(--ink)!important}
+
+/* 병·의원 고르기 단추(사는 곳·어떤 곳): 고른 것은 연두 + 진한 테두리 */
+body.nd-sub button[data-gu],body.nd-sub button[data-kind]{background:var(--card)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:16px!important;box-shadow:0 2px 3px rgba(90,55,25,.16)!important}
+body.nd-sub button[data-gu][aria-pressed=true],body.nd-sub button[data-kind][aria-pressed=true]{background:var(--green)!important;border:2px solid var(--ink)!important;color:var(--ink)!important}
+
+/* 큰 단추 + 듣기: 시안처럼 옆에 작은 「듣기」(자리가 모자라면 다음 줄로) */
+body.nd-sub .hj-tw2.hj-col,body.nd-sub .hj-tw2.hj-after{flex-direction:row!important;flex-wrap:wrap!important;align-items:stretch!important}
+body.nd-sub .hj-tw2.hj-col>:first-child,body.nd-sub .hj-tw2.hj-after>:first-child{flex:1 1 13rem!important;min-width:0}
+body.nd-sub .hj-tw2.hj-col>.hj-say2,body.nd-sub .hj-tw2.hj-after>.hj-say2{flex:0 0 4.4rem!important;width:4.4rem!important;height:auto!important;min-height:56px!important;padding:4px!important;font-size:1rem!important;border-radius:16px!important;white-space:normal}
+body.nd-sub .hj-tw2.hj-col>.hj-say2,body.nd-sub .hj-tw2.hj-after>.hj-say2{flex-direction:column!important;gap:0!important;line-height:1.2}
+/* 전체 메뉴 줄은 이름이 길어 듣기를 줄 아래 작은 단추로 */
+body.nd-sub .hj-allmenu .hj-tw2>:first-child{flex-basis:100%!important}
+body.nd-sub .hj-allmenu .hj-tw2>.hj-say2{flex:0 0 auto!important;width:auto!important;min-height:48px!important;flex-direction:row!important;gap:6px!important;padding:4px 16px!important}
