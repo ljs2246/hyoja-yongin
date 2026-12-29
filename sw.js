@@ -33,7 +33,7 @@ const HASH={
 "assets/family-final.webp": "03f5aef5902dbdd246b74a9b178f1726a70194a377a9bdc174352ef6f07a4c6f",
 "assets/hero-father-daughter-temp.webp": "0647fb28ba6bd7a282618dd0863738321c24b4492ee5d2b0d41ddd1b040f85a8",
 "assets/hyoja-ruby-coral.png": "d6e72fe1c1cb53e3cef874a9bb673d98e56c88ab355fb826b199ebaeec62202c",
-"footer.js": "8781706445aace85b1c9d9fa82539c75766e090471414c4d58d0f22af4a34029",
+"footer.js": "b7520f34bf772aa514c6efa893245f9b4903dccb91dbd24a3902ca4e02b66e95",
 "read.js": "996f06a8a9779d16eab7fb8da7a42ffd10a39594ae436e0cd6c1eb6e8c742a35",
 "voice.js": "bf88a9e2815256bc82df7b59730326e0007eaf62c0c544c1a118ada53f92905a",
 "say.js": "bef828031d8147f0a5aecaffb1de6175587ac1e14de3140b8165d782fbba518e",

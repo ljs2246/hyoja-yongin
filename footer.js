@@ -316,3 +316,7 @@ window.HJ_BUILD='hyoja-v90nd-20261229a';
     }).catch(function(){state.rejected=state.rejected||'설정을 받지 못해 기억해 둔 설정을 유지했어요';});
   }catch(e){}
 })();
+
+/* [12-29 대표 지시] 삼성 인터넷의 「맨 위로」 동그라미가 아래 메뉴 가운데 글자를 가림 → 삼성 인터넷일 때만 아래 메뉴 밑에 빈 띠를 둬 글자를 위로 올림 */
+(function(){try{if(!/SamsungBrowser/i.test(navigator.userAgent))return;document.documentElement.classList.add('hj-sbr');
+var s=document.createElement('style');s.textContent='.hj-sbr .home-nav,.hj-sbr .nd-nav{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))!important}.hj-sbr body{padding-bottom:60px}';document.head.appendChild(s);}catch(e){}})();
