@@ -209,3 +209,4 @@ a.b{color:inherit}.tile{display:flex}
 
 /* 12-29 대표 지적: 머리·크기단추·급할 때 사이 띄우기 (main이 block이라 gap이 안 먹음) */
 .v-home>.top{margin-bottom:8px}.v-home>.set{margin-bottom:18px}.v-home>.bx+.bx{margin-top:12px}.v-home>.bx+.cards{margin-top:18px}
+.v-home>.cards+.nd-sharebx{margin-top:18px}.v-home>.nd-sharenote{margin-top:10px}.v-home>.hero{margin-top:20px}.v-home>.sec{margin-top:24px}.v-home>.service-notice{margin-top:20px}.v-home>.nd-link{margin-top:14px}
