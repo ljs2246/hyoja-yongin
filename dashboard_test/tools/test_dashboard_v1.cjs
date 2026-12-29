@@ -34,6 +34,10 @@ async function unlock(p,pw=PASS){await p.fill('#pw',pw);await p.click('#go');}
   build(path.join(tmp,'fmt'),j=>{j.운영=5;j.경고='x';j.방문.이번달=-3;j.문의=1e12;});
   build(path.join(tmp,'noops'),j=>{j.경고=[];j.운영=[];delete j.점검;});
   build(path.join(tmp,'nounk'),j=>{j.경로미확인=null;});
+  build(path.join(tmp,'good'),j=>{j.경고=[];j.운영.forEach(o=>{o.상태='정상';});});
+  build(path.join(tmp,'baddate'),j=>{j.점검.날짜='2026-02-30';j.방문.날짜별[0].날짜='2026-12-32';});
+  build(path.join(tmp,'noin'),j=>{delete j.들어온곳;});
+  build(path.join(tmp,'dupin'),j=>{j.들어온곳.push({이름:'네이버 검색',회:156});});
   build(path.join(tmp,'future'),j=>{j.점검.날짜='2027-02-01';});
   build(path.join(tmp,'missop'),j=>{j.운영=j.운영.filter(o=>o.항목!=='방문 세기');j.경고=[];});
   build(path.join(tmp,'partin'),j=>{j.들어온곳.push({이름:'블로그',회:null});});
@@ -115,6 +119,18 @@ async function unlock(p,pw=PASS){await p.fill('#pw',pw);await p.click('#go');}
   {const {ctx,p}=await open(browser,U('nounk'));await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
    T('경로 미확인 없음 → 0 취급 안 함, 부분 집계',/경로 미확인 자료 없음/.test(await p.textContent('[data-t=top]')));
    await p.click('button[data-tab=방문]');T('방문 화면에도 부분 집계 표시',!!(await p.$('[data-t=summis]'))&&/자료 없음/.test(await p.textContent('[data-t=unknown]')));await ctx.close();}
+  for(const k of ['good','baddate','noin','dupin','partin'])srv[k]=await serve(path.join(tmp,k));
+  {const {ctx,p}=await open(browser,U('good'));await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   T('모든 자료 정상·합계 일치 → 신호등 정상',/ok/.test(await p.getAttribute('[data-t=signal]','class')),await p.textContent('[data-t=warn]'));await ctx.close();}
+  {const {ctx,p}=await open(browser,U('baddate'));await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   const w=await p.textContent('[data-t=warn]');T('없는 날짜(2월 30일·12월 32일) 거부',/07:47 점검 결과 자료 없음/.test(w)&&/날짜별\.날짜/.test(w),w.slice(0,200));await ctx.close();}
+  {const {ctx,p}=await open(browser,U('noin'));await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   T('들어온 곳 전체 누락 → 미확인·부분 집계·정상 아님',/들어온 곳 자료 없음/.test(await p.textContent('[data-t=warn]'))&&!/ok/.test(await p.getAttribute('[data-t=signal]','class')));await ctx.close();}
+  {const {ctx,p}=await open(browser,U('dupin'));await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   const w=await p.textContent('[data-t=warn]');T('들어온 곳 중복 → 형식 이상·부분 집계',/중복: 네이버 검색/.test(w)&&/부분 집계/.test(w),w.slice(0,200));
+   await p.click('button[data-tab=방문]');T('중복은 순위에 한 번만',((await p.textContent('[data-t=rank]')).match(/네이버 검색/g)||[]).length===1);await ctx.close();}
+  {const {ctx,p}=await open(browser,U('partin'));await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   T('부분 집계 → 신호등 주의(정상 아님)',!/ok/.test(await p.getAttribute('[data-t=signal]','class')));await ctx.close();}
   for(const k of ['future','missop','partin'])srv[k]=await serve(path.join(tmp,k));
   {const {ctx,p}=await open(browser,U('future'));await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
    T('미래 날짜 점검 기록 → 믿지 않음·정상 아님',/미래/.test(await p.textContent('[data-t=warn]'))&&!/ok/.test(await p.getAttribute('[data-t=signal]','class')));await ctx.close();}
@@ -146,7 +162,7 @@ async function unlock(p,pw=PASS){await p.fill('#pw',pw);await p.click('#go');}
    T('이번 달 null → 자료 없음(0 아님)',/자료 없음/.test(v)&&!/^0회/.test(v));
    T('이번 주 0 → 「0회」, 0으로 나누지 않음',/이번 주 0회/.test(v)&&/0회라 비율 계산 안 함/.test(v),v);
    T('문의 0 → 0건',/0건/.test(await p.textContent('[data-t=ask]')));
-   T('경고 없음 → 신호등 정상',/ok/.test(await p.getAttribute('[data-t=signal]','class')));
+   T('자료가 비면 신호등 정상 아님',!/ok/.test(await p.getAttribute('[data-t=signal]','class')));
    T('들어온 곳 없음 → 자료 없음',/자료 없음/.test(await p.textContent('[data-t=top]')));await ctx.close();}
   // 5. 갱신 멈춤
   {const {ctx,p}=await open(browser,U('base'),{now:'2026-12-30T12:00:00+09:00'});await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
