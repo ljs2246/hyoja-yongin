@@ -214,3 +214,4 @@ a.b{color:inherit}.tile{display:flex}
 a.b.red,button.b.red,.b.red{color:#fff}
 /* 12-29 대표 지시: 아래 홈·메뉴·가족 칸 같은 너비로 가운데 정렬 */
 .nd-nav{justify-content:center}.nd-nav a{flex:1 1 0;max-width:160px;margin:0}
+.v-home>.cards+.nd-daily{margin-top:18px}.v-home>.nd-daily+.nd-sharebx{margin-top:18px}
