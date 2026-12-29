@@ -219,7 +219,10 @@ window.HJ_BUILD='hyoja-v90nd-20261229a';
   function ev(name){if(EVENTS&&OK.test(name))send(name,true);}
   function pg(){return((location.pathname.split('/').pop()||'index').replace(/\.html$/i,'').toLowerCase().replace(/[^a-z]/g,''))||'index';}
   var path=location.pathname.replace(/index\.html$/i,'');if(!PATH.test(path))path='/';
-  send('/',false,source());                                    // [12-29 피트 보완 v02] 화면별 이름도 보내지 않고 '효자 전체 방문 1회'만(늘 같은 값 '/', 검색어·해시 원천 차단)
+  /* [12-29 대표 지시] 지역마다 구별: 고른 지역이 있으면 시 이름만(예: /r/yongin) 보냄. 구·동·주소는 안 보냄. 목록에 있는 시만 */
+  function cityPath(){try{var st=JSON.parse(localStorage.getItem('hyoja.regionProfiles.v1')||'null');var id=st&&st[st.active];var m=/^hyoja:([a-z]+)(?::|$)/.exec(id||'');
+    return (m&&/^(yongin|suwon|seongnam|anyang)$/.test(m[1]))?'/r/'+m[1]:'/';}catch(e){return '/';}}
+  send(cityPath(),false,source());                                    // [12-29 피트 보완 v02] 화면별 이름도 보내지 않고 '효자 전체 방문 1회'만(늘 같은 값 '/', 검색어·해시 원천 차단)
   document.addEventListener('submit',function(e){
     var f=e.target;if(!f||f.id!=='medicalSearchForm')return;
     var k=document.getElementById('medicalKind'),g=document.getElementById('medicalGu'),q=document.getElementById('medicalQuery');
