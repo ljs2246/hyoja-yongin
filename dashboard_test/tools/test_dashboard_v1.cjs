@@ -30,7 +30,10 @@ async function unlock(p,pw=PASS){await p.fill('#pw',pw);await p.click('#go');}
   build(dirs.base);
   build(dirs.urgent);
   build(dirs.er,j=>{j.경고=[];j.운영[0].상태='문제';j.운영[0].값='응답 없음';j.운영[1].상태='정상';});
-  build(dirs.broken,j=>{j.운영=5;});
+  build(dirs.broken,j=>{j.방문.날짜별=[{날짜:'2027-01-01',회:1}];j.홍보=[{날짜:{},내용:{toString:1}}];});
+  build(path.join(tmp,'fmt'),j=>{j.운영=5;j.경고='x';j.방문.이번달=-3;j.문의=1e12;});
+  build(path.join(tmp,'noops'),j=>{j.경고=[];j.운영=[];delete j.점검;});
+  build(path.join(tmp,'nounk'),j=>{j.경로미확인=null;});
   build(dirs.mis,j=>{j.경로미확인=10;});
   build(dirs.empty,j=>{j.경고=[];j.방문={이번달:null,지난달같은날까지:null,이번주:0,지난주같은요일까지:0,날짜별:[]};j.들어온곳=[];j.경로미확인=null;j.문의=0;j.할일=[];j.운영.forEach(o=>{o.상태='정상';});});
   const srv={};for(const k in dirs)srv[k]=await serve(dirs[k]);
@@ -91,12 +94,29 @@ async function unlock(p,pw=PASS){await p.fill('#pw',pw);await p.click('#go');}
    T('119·응급 문제 → 신호등 문제',/bad/.test(await p.getAttribute('[data-t=signal]','class')),await p.textContent('[data-t=signal]'));
    T('119·응급 문제 → 대표 할 일 긴급',/^\[긴급\].*119/.test((await p.textContent('[data-t=todo] ol li')).trim()));await ctx.close();}
   // 3-3. 그리기 오류 → 잠금 유지
-  {const {ctx,p}=await open(browser,U('broken'));await unlock(p);await p.waitForTimeout(3000);
+  {const {ctx,p}=await open(browser,U('broken'));await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});await p.click('button[data-tab=홍보]');await p.waitForTimeout(500);
    T('그리기 오류 → 잠금 유지·자료 지움',(await p.isHidden('#app'))&&/오류가 나서 다시 잠갔습니다/.test(await p.textContent('#err'))&&(await p.evaluate(()=>window.__HJ_RELOCK&&document.getElementById('main').innerHTML===''))); await ctx.close();}
   // 3-3b. 반복 횟수 낮은 파일 거부
   {const d=path.join(tmp,'lowiter');build(d);const f=path.join(d,'data/summary.enc');const e=JSON.parse(fs.readFileSync(f));e.iter=1000;fs.writeFileSync(f,JSON.stringify(e));srv.lowiter=await serve(d);
    const {ctx,p}=await open(browser,U('lowiter'));await unlock(p);await p.waitForFunction(()=>/형식이 맞지 않아/.test(document.getElementById('err').textContent),null,{timeout:20000});
    T('반복 횟수 60만 미만 파일 → 열지 않음',await p.isHidden('#app'));await ctx.close();}
+  // 3-3c. 형식 이상·필수 자료 없음·경로 미확인 없음
+  for(const k of ['fmt','noops','nounk'])srv[k]=await serve(path.join(tmp,k));
+  {const {ctx,p}=await open(browser,U('fmt'));await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   const w=await p.textContent('[data-t=warn]');T('형식 이상 → 미확인 경고·정상 아님',/자료 형식 이상/.test(w)&&!/ok/.test(await p.getAttribute('[data-t=signal]','class')),w.slice(0,160));
+   T('음수·너무 큰 숫자 → 자료 없음',/자료 없음/.test(await p.textContent('[data-t=visits]'))&&/아직 안 넣음/.test(await p.textContent('[data-t=ask]')));await ctx.close();}
+  {const {ctx,p}=await open(browser,U('noops'));await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   T('점검 자료 없음 → 정상 아님(긴급)',/bad/.test(await p.getAttribute('[data-t=signal]','class'))&&/점검 항목 자료 없음/.test(await p.textContent('[data-t=warn]')));await ctx.close();}
+  {const {ctx,p}=await open(browser,U('base'),{now:'2027-01-06T08:30:00+09:00'});await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   T('전날 점검 결과만 → 점검 지연 경고',/오늘 점검 결과 없음/.test(await p.textContent('[data-t=warn]')));await ctx.close();}
+  {const {ctx,p}=await open(browser,U('nounk'));await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   T('경로 미확인 없음 → 0 취급 안 함, 부분 집계',/경로 미확인 자료 없음/.test(await p.textContent('[data-t=top]')));
+   await p.click('button[data-tab=방문]');T('방문 화면에도 부분 집계 표시',!!(await p.$('[data-t=summis]'))&&/자료 없음/.test(await p.textContent('[data-t=unknown]')));await ctx.close();}
+  // 3-3d. 열어 둔 동안 만료 → 경고 자동 변경
+  {const ctx=await browser.newContext({viewport:{width:390,height:844}});const p=await ctx.newPage();await p.clock.install({time:new Date('2027-01-07T11:30:00+09:00')});await p.goto(U('base'));
+   await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   const b=/이미 만료됨/.test(await p.textContent('[data-t=warn]'));await p.clock.fastForward('26:00');
+   T('열어 둔 동안 만료 시각 지남 → 경고 자동 변경',!b&&/이미 만료됨/.test(await p.textContent('[data-t=warn]')));await ctx.close();}
   // 3-4. 합계 불일치 표시
   {const {ctx,p}=await open(browser,U('mis'));await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
    T('들어온 곳 합계 ≠ 방문 → 부분 집계 표시',/부분 집계로 봄/.test(await p.textContent('[data-t=top]')));await ctx.close();}
