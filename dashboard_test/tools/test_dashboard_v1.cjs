@@ -1,0 +1,98 @@
+// 효자 대표 대시보드 시험판 자동 시험 (가상 자료만, 바깥 연결 없음)
+const {chromium}=require(process.env.PW||'playwright');
+const {execFileSync}=require('child_process');
+const fs=require('fs'),path=require('path'),http=require('http'),os=require('os');
+const ROOT=path.resolve(__dirname,'..');
+const PASS='hyoja-test-only-2027'; // 가상 자료 전용 가짜 비밀번호
+let ok=0,bad=0;const T=(n,c,i='')=>{c?ok++:bad++;console.log((c?'통과':'실패')+' | '+n+(i?' | '+i:''));};
+function build(dir,mut){
+  fs.mkdirSync(path.join(dir,'data'),{recursive:true});
+  fs.copyFileSync(path.join(ROOT,'index.html'),path.join(dir,'index.html'));
+  const j=JSON.parse(fs.readFileSync(path.join(ROOT,'가상자료/summary_v1.json'),'utf8'));
+  if(mut)mut(j);
+  const src=path.join(dir,'in.json');fs.writeFileSync(src,JSON.stringify(j));
+  execFileSync('python3',[path.join(ROOT,'tools/make_enc.py'),src,path.join(dir,'data/summary.enc')],{env:{...process.env,DASH_PASS:PASS}});
+  fs.unlinkSync(src);
+}
+function serve(dir){return new Promise(r=>{const s=http.createServer((q,res)=>{const f=path.join(dir,decodeURIComponent(q.url.split('?')[0])==='/'?'index.html':decodeURIComponent(q.url.split('?')[0]));
+  if(!f.startsWith(dir)||!fs.existsSync(f)){res.writeHead(404);return res.end();}
+  res.writeHead(200,{'Content-Type':f.endsWith('.html')?'text/html; charset=utf-8':'application/json','X-Robots-Tag':'noindex','Cache-Control':'no-store'});fs.createReadStream(f).pipe(res);}).listen(0,'127.0.0.1',()=>r(s));});}
+async function open(browser,url,opt={}){
+  const ctx=await browser.newContext({viewport:{width:opt.w||390,height:844},deviceScaleFactor:1});
+  const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(String(e)));
+  if(opt.now)await p.addInitScript(n=>{window.__HJ_NOW=n;},opt.now);
+  await p.goto(url); return {ctx,p,errs};
+}
+async function unlock(p,pw=PASS){await p.fill('#pw',pw);await p.click('#go');}
+(async()=>{
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hjdash-'));
+  const dirs={base:path.join(tmp,'base'),urgent:path.join(tmp,'urgent'),empty:path.join(tmp,'empty')};
+  build(dirs.base);
+  build(dirs.urgent,j=>{j.경고[0].남은시간=30;});
+  build(dirs.empty,j=>{j.경고=[];j.방문={이번달:null,지난달같은날까지:null,이번주:0,지난주같은요일까지:0,날짜별:[]};j.들어온곳=[];j.경로미확인=null;j.문의=0;j.할일=[];});
+  const srv={};for(const k in dirs)srv[k]=await serve(dirs[k]);
+  const U=k=>'http://127.0.0.1:'+srv[k].address().port+'/';
+  const browser=await chromium.launch({executablePath:process.env.CHROME});
+  // 1. 틀린 비밀번호
+  {const {ctx,p,errs}=await open(browser,U('base'));
+   await unlock(p,'wrong-password-123456');await p.waitForFunction(()=>/맞지 않습니다/.test(document.getElementById('err').textContent),null,{timeout:20000});
+   T('틀린 비밀번호 → 열리지 않음',await p.isHidden('#app'));
+   T('틀린 비밀번호 → 기다림 안내',/초 뒤에/.test(await p.textContent('#err')));
+   await unlock(p,PASS);await p.waitForTimeout(300);
+   T('기다리는 중엔 맞는 비밀번호도 바로 안 받음',await p.isHidden('#app'),await p.textContent('#err'));
+   T('스크립트 오류 0',errs.length===0,errs.join(';'));await ctx.close();}
+  // 2. 맞는 비밀번호 + 한눈에
+  {const {ctx,p,errs}=await open(browser,U('base'));
+   await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   const ms=await p.evaluate(()=>window.__HJ_OPEN_MS);T('잠금 풀기 시간 기록(PC 시험)',ms>0,ms+'ms');
+   const sig=await p.getAttribute('[data-t=signal]','class');T('경고 있음 → 신호등 주의',/warn/.test(sig),sig);
+   const kinds=await p.$$eval('[data-kind]',l=>l.map(x=>x.dataset.kind));
+   T('경고 종류별 표시(갱신 실패·권한 거절·만료 예정·부분 집계)',['갱신 실패','권한 거절','만료 예정','부분 집계'].every(k=>kinds.includes(k)),kinds.join(','));
+   const v=await p.textContent('[data-t=visits]');
+   T('방문은 「회」로 표시',/412회/.test(v));
+   T('이용자 수 셀 수 없음 문구',/실제 이용자 수\(사람\)는 아직 셀 수 없음/.test(v));
+   T('달성률 없음',!/달성|%\s*달성|2,000명 중/.test(await p.textContent('#main')));
+   T('지난달 같은 날짜까지 비교',/지난달 같은 날짜까지보다 18%/.test(v),v);
+   T('비교 자료 없으면 「비교 자료 없음」',/지난주 같은 요일까지 비교: 비교 자료 없음/.test(v));
+   T('문의 안 넣음 → 「아직 안 넣음」',/아직 안 넣음/.test(await p.textContent('[data-t=ask]')));
+   T('경로 미확인 비율 따로',/경로 미확인 24%/.test(await p.textContent('[data-t=top]')),await p.textContent('[data-t=top]'));
+   const st=await p.evaluate(()=>({ls:localStorage.length,ss:sessionStorage.length,ck:document.cookie}));
+   T('브라우저 저장소에 아무것도 저장 안 함',st.ls===0&&st.ss===0&&st.ck==='',JSON.stringify(st));
+   T('비밀번호 칸 비움',(await p.inputValue('#pw'))==='');
+   // 방문 탭
+   await p.click('button[data-tab=방문]');
+   const bars=await p.$$eval('[data-t=bars] .bar',l=>l.map(b=>b.querySelector('span').textContent+(b.classList.contains('null')?'/null':'')));
+   T('날짜별: 0회와 자료 없음 구분',bars.includes('0')&&bars.includes('없음/null'),bars.join(','));
+   const rank=await p.textContent('[data-t=rank]');
+   T('들어온 곳: 0회 표시(카카오)',/카카오0회/.test(rank.replace(/\s/g,'')));
+   T('경로 미확인 따로 한 줄',/경로 미확인/.test(await p.textContent('[data-t=unknown]')));
+   T('보류 항목 숫자 없이 표시',/보류 \(별도 승인 뒤\)/.test(await p.textContent('#main')));
+   await p.click('button[data-tab=홍보]');
+   T('홍보: 인과 단정 안 함 문구',/홍보 효과로 단정하지 않음/.test(await p.textContent('[data-t=nocause]')));
+   // 다시 잠금
+   await p.evaluate(()=>window.__HJ_RELOCK());
+   T('30분 잠금 → 화면 비움',(await p.isHidden('#app'))&&(await p.innerHTML('#main'))==='');
+   T('스크립트 오류 0',errs.length===0,errs.join(';'));await ctx.close();}
+  // 3. 긴급
+  {const {ctx,p}=await open(browser,U('urgent'));await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   T('48시간 안 만료 → 신호등 문제',/bad/.test(await p.getAttribute('[data-t=signal]','class')));
+   const td=await p.textContent('[data-t=todo] ol li');T('긴급이 대표 할 일 맨 위',/^\[긴급\]/.test(td.trim()),td);await ctx.close();}
+  // 4. 빈 자료
+  {const {ctx,p}=await open(browser,U('empty'));await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   const v=await p.textContent('[data-t=visits]');
+   T('이번 달 null → 자료 없음(0 아님)',/자료 없음/.test(v)&&!/^0회/.test(v));
+   T('이번 주 0 → 「0회」, 0으로 나누지 않음',/이번 주 0회/.test(v)&&/0회라 비율 계산 안 함/.test(v),v);
+   T('문의 0 → 0건',/0건/.test(await p.textContent('[data-t=ask]')));
+   T('경고 없음 → 신호등 정상',/ok/.test(await p.getAttribute('[data-t=signal]','class')));
+   T('들어온 곳 없음 → 자료 없음',/자료 없음/.test(await p.textContent('[data-t=top]')));await ctx.close();}
+  // 5. 갱신 멈춤
+  {const {ctx,p}=await open(browser,U('base'),{now:'2027-01-06T12:00:00+09:00'});await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+   T('갱신 26시간 넘게 멈춤 → 점검 지연 경고',/26시간 넘게/.test(await p.textContent('[data-t=warn]')));await ctx.close();}
+  // 6. 폭 320·글자 200%: 가로 넘침 없음
+  for(const [w,z] of [[320,1],[390,2],[360,2]]){const {ctx,p}=await open(browser,U('base'),{w});await unlock(p);await p.waitForSelector('#app:not([hidden])',{timeout:20000});
+    if(z>1)await p.addStyleTag({content:'html{font-size:200%!important} body{font-size:34px!important}'});
+    let over=[];for(const t of ['한눈에','방문','홍보','운영','기록']){await p.click('button[data-tab='+t+']');const o=await p.evaluate(()=>{const de=document.documentElement;return de.scrollWidth-de.clientWidth;});if(o>1)over.push(t+':'+o);}
+    T('가로 넘침 없음 폭'+w+(z>1?' 글자200%':''),over.length===0,over.join(','));await ctx.close();}
+  await browser.close();for(const k in srv)srv[k].close();fs.rmSync(tmp,{recursive:true,force:true});
+  console.log('합계: 통과 '+ok+' · 실패 '+bad);process.exit(bad?1:0);
+})();
