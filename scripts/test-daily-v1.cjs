@@ -100,6 +100,14 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
   T('마감일 형식 틀림 → 그 항목만 숨김(나머지 4가지는 보임)',(await r.p.$$('.dl-card')).length===4&&!/에너지바우처/.test(t2));await r.ctx.close();
   r=await open('Benefits.html',{now:'2026-12-20T09:00:00+09:00',route:serve(withItems(a=>a.map((x,i)=>i===0?Object.assign(x,{마감일:'2026-12-01'}):x)))});
   T('마감일이 확인일보다 앞섬 → 그 항목 숨김',!/에너지바우처/.test(await r.p.textContent('#dl-root')));await r.ctx.close();
+  {const r2=await open('Benefits.html',{now:'2026-12-20T09:00:00+09:00'});
+   const res=await r2.p.evaluate(()=>{const D=window.HJDaily||window.HJ_DAILY||window.D;const base={제목:'가',한줄:'나',출처이름:'다',출처:'https://example.go.kr/a',확인일:'2026-12-18',확인주기:'상시'};
+     const cases={정상:base,제목없음:Object.assign({},base,{제목:''}),제목공백:Object.assign({},base,{제목:'  '}),한줄없음:Object.assign({},base,{한줄:undefined}),출처이름없음:Object.assign({},base,{출처이름:null}),
+      출처http:Object.assign({},base,{출처:'http://x.kr'}),출처자바스크립트:Object.assign({},base,{출처:'javascript:alert(1)'}),확인일숫자:Object.assign({},base,{확인일:20261218}),확인일한자리:Object.assign({},base,{확인일:'2026-1-8'}),확인일시각붙음:Object.assign({},base,{확인일:'2026-12-18T00:00'}),
+      확인주기없음:Object.assign({},base,{확인주기:undefined}),확인주기이상:Object.assign({},base,{확인주기:'매일'}),문의번호이상:Object.assign({},base,{문의번호:'국번없이'}),문의번호정상:Object.assign({},base,{문의번호:'1600-3190'}),마감일빈글자:Object.assign({},base,{마감일:''}),마감일정상:Object.assign({},base,{마감일:'2026-12-31'}),null항목:null};
+     if(!D||!D.okItem)return {err:'no okItem'};const o={};for(const k in cases)o[k]=D.okItem(cases[k]);return o;});
+   T('필수 칸 검사: 정상·문의번호 정상·마감일 정상만 통과, 빈 글자·누락·http·javascript 주소·날짜 형식·확인주기 이상·문의번호 이상·빈 마감일은 숨김',
+     res&&res.정상&&res.문의번호정상&&res.마감일정상&&['제목없음','제목공백','한줄없음','출처이름없음','출처http','출처자바스크립트','확인일숫자','확인일한자리','확인일시각붙음','확인주기없음','확인주기이상','문의번호이상','마감일빈글자','null항목'].every(k=>res[k]===false),JSON.stringify(res));await r2.ctx.close();}
   r=await open('Benefits.html',{now:'2026-12-20T09:00:00+09:00',route:serve({설명:'x',항목:'깨짐'})});
   T('항목 목록 자체가 깨짐 → 「점검하고 있어요」',/점검하고 있어요/.test(await r.p.textContent('#dl-root')));await r.ctx.close();
   r=await open('Benefits.html',{now:'2026-12-30T09:00:00+09:00',route:q=>q.fulfill({status:500,body:''})});

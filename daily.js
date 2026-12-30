@@ -113,13 +113,25 @@ D.realDate=realDate;
    연도별(해마다 금액·기준이 바뀌는 것): 30일 규칙 + 해가 바뀌면(확인한 해 ≠ 올해) 숨김
    마감 임박(마감까지 30일 이하): 확인한 지 7일 넘으면 숨김 — 마감 직전 정보는 매주 다시 확인 */
 D.RULE={상시:30,임박기간:30,임박확인:7};
+/* 항목 필수 칸 검사(피트 재검수: 필수 항목 누락·형식 오류): 제목·한줄·출처이름은 빈 글자 아님, 출처는 https 주소,
+   확인일은 실제 날짜, 확인주기는 상시/연도별 둘 중 하나, 문의번호가 있으면 전화번호 모양, 마감일이 있으면 실제 날짜 */
+function txt(v){return typeof v==='string'&&v.trim().length>0;}
+function okItem(x){if(!x||typeof x!=='object')return false;
+  if(!txt(x.제목)||!txt(x.한줄)||!txt(x.출처이름))return false;
+  if(typeof x.출처!=='string'||!/^https:\/\/[^\s"'<>]+$/.test(x.출처))return false;
+  if(!realDate(x.확인일))return false;
+  if(x.확인주기!=='상시'&&x.확인주기!=='연도별')return false;
+  if(x.문의번호!=null&&!(typeof x.문의번호==='string'&&/^[0-9]{2,4}-[0-9]{3,4}(-[0-9]{4})?$/.test(x.문의번호)))return false;
+  if(x.마감일!=null&&!realDate(x.마감일))return false;
+  return true;}
+D.okItem=okItem;
 D.filterBenefits=function(data){
   var today=kst().iso,keep=[],hid={마감:0,오래됨:0,형식:0,미래:0},R=D.RULE;
   var items=data&&Array.isArray(data.항목)?data.항목:null;
   if(!items)return {list:[],hidden:hid,last:null,broken:true};
   items.forEach(function(x){
-    if(!x||!x.제목||!x.출처||!realDate(x.확인일)){hid.형식++;return;}
-    if(x.마감일!=null&&(!realDate(x.마감일)||x.마감일<x.확인일)){hid.형식++;return;}
+    if(!okItem(x)){hid.형식++;return;}
+    if(x.마감일!=null&&x.마감일<x.확인일){hid.형식++;return;}
     if(x.확인일>today){hid.미래++;return;}
     if(x.마감일&&x.마감일<today){hid.마감++;return;}
     var age=isoDays(x.확인일,today),left=x.마감일?isoDays(today,x.마감일):null;
