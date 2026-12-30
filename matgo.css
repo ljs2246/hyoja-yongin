@@ -1,0 +1,96 @@
+/* 효자 사랑방 맞고 화면 — 시안 A(진녹 펠트·원목·아이보리)를 바탕으로 B의 차분함, C의 절제된 입체감. 2026-12-30 클로드 */
+.mg{--wood:#4A2A18;--wood2:#6B3E24;--felt:#1E4D33;--felt2:#163C28;--ivory:#FBF3E2;--ivory2:#F1E3C6;--gold:#C9A45C;--ink:#2E1A0E;--wine:#8E1F2C;--green:#1F5A3A;
+  margin:0;min-height:100vh;background:linear-gradient(#3B2214,#5A331E 220px,#3B2214);color:var(--ink);
+  font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-size:20px;-webkit-text-size-adjust:100%}
+.mg *{box-sizing:border-box}
+.mg button{font:inherit;color:inherit;cursor:pointer}
+.mg :focus-visible{outline:4px solid #FFD27A;outline-offset:2px}
+.mg-top{display:flex;align-items:center;gap:8px;padding:10px 10px 6px;max-width:720px;margin:0 auto}
+.mg-title{flex:1;min-width:0;background:var(--ivory);border:2px solid var(--gold);border-radius:18px;padding:6px 12px;text-align:center;box-shadow:inset 0 0 0 3px #E8D4A8,0 3px 0 #2A170C}
+.mg-title b{display:block;font-size:1.5rem;font-weight:900;line-height:1.2;letter-spacing:.02em}
+.mg-title small{display:block;font-size:.95rem;color:#6A4A33;font-weight:700}
+.mg-ic{min-width:60px;min-height:60px;padding:4px 6px;background:var(--ivory);border:2px solid var(--gold);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:.85rem;font-weight:800;line-height:1.15;box-shadow:0 3px 0 #2A170C}
+.mg-ic span{font-size:1.4rem;line-height:1}
+.mg-ic[aria-pressed=false]{opacity:.75}
+.mg-em{background:#C0392B;color:#fff;border-color:#8E1F1A}
+.mg-main{max-width:720px;margin:0 auto;padding:0 8px 16px}
+.mg-bar{display:flex;align-items:center;gap:10px;background:var(--ivory);border:2px solid var(--gold);border-radius:20px;padding:8px 12px;margin:6px 0;box-shadow:0 3px 0 #2A170C;flex-wrap:wrap}
+.mg-av{width:52px;height:52px;border-radius:50%;background:#EADBC0;border:2px solid var(--gold);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.mg-av svg{width:34px;height:34px}
+.mg-name{font-size:1.35rem;font-weight:900;white-space:nowrap}
+.mg-pill{display:inline-flex;align-items:center;gap:4px;background:var(--green);color:#fff;border-radius:999px;padding:4px 12px;font-size:.95rem;font-weight:800}
+.mg-pill.wait{background:#8A6A1E}.mg-pill.off{background:#8E1F2C}
+.mg-backs{display:flex;gap:3px;margin-left:auto;align-items:center;flex-wrap:wrap}
+.mg-backs .mg-card{width:22px;height:32px}
+.mg-backs em{font-style:normal;font-weight:800;font-size:.95rem;margin-left:4px}
+.mg-felt{background:radial-gradient(ellipse at 50% 30%,#245C3D,var(--felt) 60%,var(--felt2));border:3px solid var(--gold);border-radius:24px;padding:10px;box-shadow:inset 0 2px 10px rgba(0,0,0,.45);color:#fff}
+.mg-table{display:flex;gap:10px;align-items:flex-start}
+.mg-deck{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.95rem;font-weight:800}
+.mg-deck .mg-card{width:56px;height:82px;box-shadow:2px 2px 0 #EADBC0,4px 4px 0 #D9C59E,6px 6px 0 rgba(0,0,0,.35)}
+.mg-floor{flex:1;display:flex;flex-wrap:wrap;gap:6px;min-height:90px;align-content:flex-start}
+.mg-floor .mg-card{width:52px;height:76px}
+.mg-floor .mg-card.can{outline:4px solid #FFD27A;outline-offset:1px}
+.mg-floor .mg-card.pick{cursor:pointer;outline:4px dashed #FFD27A;animation:mgPulse 1s infinite}
+.mg-got{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 8px;background:var(--ivory2);color:var(--ink);border-radius:16px;padding:6px 10px;margin-top:8px;border:1px solid var(--gold);flex-wrap:wrap}
+.mg-got b{justify-self:start;font-size:1rem;background:var(--green);color:#fff;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.mg-got .cnt{font-size:1.05rem;font-weight:700}
+.mg-got .pt{font-size:1.3rem;font-weight:900;white-space:nowrap}
+.mg-got button{min-height:44px;border-radius:12px;border:1px solid var(--gold);background:var(--ivory);padding:0 10px;font-size:.95rem;font-weight:800}
+.mg-gotcards{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:3px}
+.mg-gotcards .mg-card{width:34px;height:50px}
+.mg-turn{margin:12px auto 6px;display:flex;align-items:center;justify-content:center;gap:8px}
+.mg-turn p{margin:0;background:var(--green);color:#fff;border:3px solid var(--gold);border-radius:22px;padding:8px 22px;font-size:1.45rem;font-weight:900;text-align:center;box-shadow:0 3px 0 #2A170C}
+.mg-turn p.them{background:#6B4A2A}
+.mg-turn button{min-width:56px;min-height:56px;border-radius:16px;border:2px solid var(--gold);background:var(--ivory);font-size:.9rem;font-weight:800}
+.mg-msg{min-height:1.6em;text-align:center;color:#FFE9B8;font-weight:800;font-size:1.05rem;margin:0 0 4px}
+.mg-hand{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:8px;background:var(--felt2);border-radius:20px;border:3px solid var(--gold)}
+.mg-hand .mg-card{width:100%;height:auto;aspect-ratio:2/2.9;cursor:pointer;transition:transform .15s}
+.mg-hand .mg-card.sel{transform:translateY(-10px);outline:5px solid #FFD27A}
+.mg-hand .mg-card.match::after{content:'짝';position:absolute;right:3px;top:3px;background:#FFD27A;color:#2E1A0E;border-radius:8px;font-size:.75rem;font-weight:900;padding:0 4px}
+.mg-act{display:flex;gap:10px;margin-top:10px}
+.mg-btn{flex:1;min-height:60px;border-radius:18px;border:2px solid var(--gold);background:var(--ivory);font-size:1.3rem!important;font-weight:900;box-shadow:0 3px 0 #2A170C}
+.mg-btn.go{background:var(--green);color:#fff}
+.mg-btn:disabled{opacity:.45;cursor:default}
+/* 패 앞면: 독자 그림(달 숫자·이름·종류가 크게 보이게) */
+.mg-card{position:relative;border-radius:8px;background:var(--ivory);border:2px solid #D9C59E;color:var(--ink);overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:2px;user-select:none;-webkit-user-select:none}
+.mg-card .mo{align-self:flex-start;font-weight:900;font-size:1rem;line-height:1;background:var(--mc);color:#fff;border-radius:6px;padding:2px 4px}
+.mg-card svg{width:86%;height:auto;flex:1;min-height:0}
+.mg-card .kd{font-size:.72rem;font-weight:900;line-height:1.1;border-radius:6px;padding:1px 4px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mg-card .kd.광{background:#C9A45C;color:#2E1A0E}.mg-card .kd.열끗{background:#2C5E8C;color:#fff}.mg-card .kd.피,.mg-card .kd.쌍피{background:#E5DCCB;color:#2E1A0E}
+.mg-card .kd.홍단,.mg-card .kd.비띠{background:#B3261E;color:#fff}.mg-card .kd.청단{background:#1F4E8C;color:#fff}.mg-card .kd.초단{background:#3D6B2A;color:#fff}
+.mg-hand .mg-card .mo{font-size:1.2rem}.mg-hand .mg-card .kd{font-size:.85rem}
+.mg-card.back{background:repeating-radial-gradient(circle at 50% 120%,#9B2635 0 4px,#7A1826 4px 8px);border-color:#E8D4A8}
+.mg-card.back>*{display:none}
+/* 모달 */
+.mg-dlg{position:fixed;inset:0;background:rgba(20,10,4,.7);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.mg-dlg[hidden]{display:none}
+.mg-box{background:var(--ivory);color:var(--ink);border:3px solid var(--gold);border-radius:24px;max-width:520px;width:100%;max-height:88vh;overflow:auto;padding:18px;font-size:1.15rem;line-height:1.6}
+.mg-box h2{margin:0 0 8px;font-size:1.6rem}
+.mg-box ul{padding-left:1.2em;margin:6px 0}
+.mg-box .mg-act{flex-wrap:wrap}
+.mg-note{font-size:1rem;color:#6A4A33}
+/* 사랑방·친구방 */
+.mg-room{background:var(--ivory);border:3px solid var(--gold);border-radius:24px;padding:16px;display:flex;flex-direction:column;gap:12px;font-size:1.15rem;line-height:1.6;margin-top:8px}
+.mg-room h2{margin:0;font-size:1.5rem}
+.mg-code{font-size:2.4rem;font-weight:900;letter-spacing:.3em;text-align:center;background:#fff;border:2px dashed var(--gold);border-radius:16px;padding:6px}
+.mg-room input{font:inherit;font-size:2rem;letter-spacing:.3em;text-align:center;width:100%;min-height:64px;border:3px solid #8C6A55;border-radius:16px;background:#fff}
+.mg-test{border:2px dashed #8E1F2C;border-radius:16px;padding:10px;background:#FFF4F0;font-size:1rem}
+.mg-test b{color:#8E1F2C}
+.mg-test .mg-btn{font-size:1.05rem!important;min-height:52px;background:#FFF}
+.mg-off{background:#8E1F2C;color:#fff;border-radius:16px;padding:10px 14px;font-weight:800;text-align:center}
+@keyframes mgPulse{50%{outline-color:#fff}}
+@keyframes mgIn{from{transform:scale(.6) translateY(20px);opacity:0}to{transform:none;opacity:1}}
+.mg-card.new{animation:mgIn .35s ease-out}
+.mg.calm *{animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce){.mg *{animation:none!important;transition:none!important}}
+@media (max-width:360px){.mg{font-size:18px}.mg-floor .mg-card{width:46px;height:68px}.mg-deck .mg-card{width:48px;height:70px}.mg-ic{min-width:54px}}
+
+/* 사랑방 첫 화면 큰 단추 */
+.mg-lobby{display:flex;align-items:center;gap:14px;min-height:96px;padding:14px 16px;border-radius:22px;background:linear-gradient(#1F5A3A,#174630);color:#fff;text-decoration:none;border:3px solid #C9A45C;box-shadow:0 4px 0 #2A170C}
+.mg-lobby .ic{font-size:2.2rem;width:3.4rem;height:3.4rem;border-radius:50%;background:#FBF3E2;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.mg-lobby b{display:block;font-size:1.6rem;font-weight:900}
+.mg-lobby small{display:block;font-size:1.05rem;opacity:.95;line-height:1.4}
+.mg-lobby i{margin-left:auto;font-style:normal;font-size:2rem}
+.mg-lobby.fr{background:linear-gradient(#7A2A33,#5E1E27)}
+.mg-lobby.home{background:#FFFDF9;color:#3B2314;border-color:#D8C3AE;min-height:72px}
+.mg-lobby.home b{font-size:1.3rem}

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="robots" content="noindex,nofollow">
+<title>혼자 맞고 · 효자 사랑방 (시험판)</title>
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="fonts/noto-sans-kr.css">
+<link rel="stylesheet" href="matgo.css?v=1">
+</head>
+<body class="mg" data-mode="solo">
+<header class="mg-top">
+<div class="mg-title"><b>혼자 맞고</b><small>컴퓨터와 연습</small></div>
+<button type="button" class="mg-ic" id="mg-sound" aria-pressed="true"><span aria-hidden="true">🔊</span><em style="font-style:normal">소리 켬</em></button>
+<button type="button" class="mg-ic" id="mg-exit"><span aria-hidden="true">⎋</span>나가기</button>
+</header>
+<main class="mg-main"><section id="mg-game">
+<div class="mg-bar"><span class="mg-av" id="mg-opav"></span><span class="mg-name" id="mg-opname">상대 0점</span><span class="mg-pill">난이도 · 보통</span><span class="mg-backs" id="mg-backs"></span></div>
+<div class="mg-felt"><div class="mg-table"><div class="mg-deck"><div class="mg-card back" aria-hidden="true"><span></span></div><span id="mg-deckn">남은 패</span></div><div class="mg-floor" id="mg-floor" aria-label="바닥 패"></div></div>
+<div class="mg-got" id="mg-got-op"></div><div class="mg-got" id="mg-got-me"></div></div>
+<div class="mg-turn" id="mg-turn"><p role="status" aria-live="polite">내 차례</p><button type="button" id="mg-say" aria-label="지금 상황 소리로 듣기">🔊<br>듣기</button></div>
+<p class="mg-msg" id="mg-msg" aria-live="polite"></p>
+<div class="mg-bar"><span class="mg-av" id="mg-myav"></span><span class="mg-name" id="mg-myname">나 0점</span><button type="button" class="mg-ic" id="mg-help" style="margin-left:auto;flex-direction:row;gap:6px;min-height:52px;padding:0 14px;font-size:1rem"><span aria-hidden="true">?</span>도움말</button></div>
+<div class="mg-hand" id="mg-hand" aria-label="내 손패"></div>
+<div class="mg-act"><button type="button" class="mg-btn go" id="mg-go" disabled>낼 패를 먼저 고르세요</button><button type="button" class="mg-btn" id="mg-cancel" style="flex:0 0 6rem">취소</button></div>
+<p style="margin:14px 0 0;text-align:center"><a class="mg-ic mg-em" id="mg-em" href="Emergency.html" style="display:inline-flex;flex-direction:row;gap:8px;padding:0 16px;text-decoration:none;font-size:1.05rem">🚑 급할 때 119·병원·약국</a></p>
+</section></main>
+<div class="mg-dlg" id="mg-helpdlg" hidden role="dialog" aria-modal="true" aria-labelledby="mg-helph"><div class="mg-box"><h2 id="mg-helph">맞고 쉽게 하는 법</h2>
+<ul><li>내 차례에 손패 한 장을 눌러 고른 뒤 「내기」를 누르세요. 같은 패를 한 번 더 눌러도 돼요.</li>
+<li>바닥에 같은 달(숫자) 패가 있으면 짝지어 가져와요. 없으면 바닥에 놓여요.</li>
+<li>그다음 남은 패 한 장이 저절로 뒤집혀요. 같은 달이 있으면 그것도 가져와요.</li>
+<li>노란 「짝」 표시는 바닥에 같은 달이 있다는 뜻이에요.</li>
+<li>먼저 <b>7점</b>이 되면 이겨요. 패가 다 떨어질 때까지 아무도 7점이 안 되면 비겨요.</li>
+<li>점수: 광 3장 3점(비 광이 섞이면 2점), 4장 4점, 5장 15점 · 열끗 5장부터 1점 · 띠 5장부터 1점 · 홍단·청단·초단 3점 · 고도리 5점 · 피 10장부터 1점(쌍피는 2장으로 셈).</li></ul>
+<p class="mg-note">시험판에서는 고·스톱, 박, 흔들기, 피 빼앗기를 쓰지 않아요. 돈이나 게임머니, 순위, 보상은 없어요. 점수는 이번 판에서만 쓰고 사라져요.</p>
+<div class="mg-act"><button type="button" class="mg-btn" id="mg-calm" aria-pressed="false">움직임 줄이기</button><button type="button" class="mg-btn go" id="mg-helpclose">닫기</button></div></div></div><div class="mg-dlg" id="mg-exitdlg" hidden role="dialog" aria-modal="true" aria-labelledby="mg-exith"><div class="mg-box"><h2 id="mg-exith">나가기할까요?</h2><p>지금 판은 저장되지 않고 사라져요.</p><div class="mg-act"><a class="mg-btn go" href="Sarang.html" style="display:flex;align-items:center;justify-content:center;text-decoration:none">네, 나가기</a><button type="button" class="mg-btn" id="mg-exitno">계속하기</button></div></div></div><div class="mg-dlg" id="mg-end" hidden role="dialog" aria-modal="true"><div class="mg-box"><div id="mg-endbody"></div><div class="mg-act"><button type="button" class="mg-btn go" id="mg-again">새 판</button><a class="mg-btn" href="Sarang.html" style="display:flex;align-items:center;justify-content:center;text-decoration:none">사랑방으로</a></div></div></div>
+<script src="voice.js"></script>
+<script src="matgo-engine.js?v=1"></script>
+<script src="matgo-ui.js?v=1"></script>
+</body>
+</html>

@@ -1,10 +1,16 @@
-const V='hyoja-v94dl-20261230a';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
+const V='hyoja-v95mg-20261230a';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
 const PREFIX='hyoja-v';
 const MAINT='hyoja-maintenance-20261221';   // [v72 대표 결정 12-22 B] 「새 단장 안내」 판 저장 공간 — 정확히 이 이름만 지움(다른 서비스 저장 공간은 건드리지 않음)
-const CORE=["home.html", "nd.css", "nd-sub.css", "daily.css", "daily.js", "Today.html", "Play.html", "Benefits.html", "nd-home.js", "Emergency.html", "All.html", "Centers.html", "Culture.html", "Guide.html", "Info.html", "Health.html", "Jobs.html", "Transit.html", "Welfare.html", "site.js", "voice.js", "theme.css", "events.js", "family.js", "Regions.html", "region-core.js", "region-profiles.js", "region-catalog.js", "region-ui.js", "medical-maps.js", "medical-search.js", "assets/family-final.webp", "assets/hero-father-daughter-temp.webp", "assets/hyoja-ruby-coral.png", "footer.js", "read.js", "say.js", "places.js", "sound.js", "install.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "data/emergency.json", "fonts/noto-sans-kr.css", "fonts/noto-sans-kr-a.woff"];
+const CORE=["home.html", "nd.css", "nd-sub.css", "daily.css", "daily.js", "Sarang.html", "Matgo-solo.html", "Matgo-friend.html", "matgo.css", "matgo-engine.js", "matgo-ui.js", "Today.html", "Play.html", "Benefits.html", "nd-home.js", "Emergency.html", "All.html", "Centers.html", "Culture.html", "Guide.html", "Info.html", "Health.html", "Jobs.html", "Transit.html", "Welfare.html", "site.js", "voice.js", "theme.css", "events.js", "family.js", "Regions.html", "region-core.js", "region-profiles.js", "region-catalog.js", "region-ui.js", "medical-maps.js", "medical-search.js", "assets/family-final.webp", "assets/hero-father-daughter-temp.webp", "assets/hyoja-ruby-coral.png", "footer.js", "read.js", "say.js", "places.js", "sound.js", "install.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "data/emergency.json", "fonts/noto-sans-kr.css", "fonts/noto-sans-kr-a.woff"];
 const OPTIONAL=["./", "index.html"];  // 지문 검사 없이 내용 검사만 하고, 실패해도 설치를 막지 않음
 // 필수 파일 지문(SHA-256). 이 판에 들어갈 파일과 한 글자라도 다르면 설치하지 않아요(피트 L3).
 const HASH={
+"Sarang.html": "5cd7875e8ae0b4142a2fd1c6a1e741066d3689633cf6bd2022a2248628c174c3",
+"Matgo-solo.html": "aa8cf50ae1ad05713d48852af76a91f78a351663c5025d62d56b1f5d9c19d66c",
+"Matgo-friend.html": "e43059480c2531f1114abe24b4646510cfb0f1a9cc6be04f68203fbce8d2dbae",
+"matgo.css": "66c33e2aff0729c5be2937eb1777b06f436c73baa776380c5511275430d2fce5",
+"matgo-engine.js": "2edb3606178cad22059b3cf4e1cbde044c2cd686adb10e9eb897937e682661c1",
+"matgo-ui.js": "415aee437361e37d66b59894d18326e6961347b864503860489f8efb2fc219d2",
 "daily.css": "2b5a569d426bd35e20ee4fcb25fc8663b99f30c98c531fde5f8c66021723924e",
 "daily.js": "c00cc7614394c827a5641c78229f56fdb04fc034f9266e14a4a42a51d3b29478",
 "Today.html": "3e430dce9f7efdec5a06d72d7b729b9dbef49880746d86bf3a441d68d7295c08",
@@ -16,7 +22,7 @@ const HASH={
 "install.js": "fc237bd057748aae4dcfd9bda136f920f8ae382ffa695b05ecdd413db97f1e7b",
 "home.html": "7990c0d7f852ac575ed11e3ae6646ecf9a5826da286fa82b62687b3683d2785b",
 "Emergency.html": "17c621f8f5dccfc23d63170145e896d5f311e9bd85125d932c7bd7151d33b152",
-"All.html": "73b07d575e38aa72df2a284efc037ed6068197e86121bd174ba6e2120c76be4a",
+"All.html": "bcf2ee466df62952ce3b2ffd83ebc3ca6f7fcbf970aa241c2c25e126f0780d13",
 "Centers.html": "f28314db5d35db9a577f49c2363da5d7a057d88c5a66f7201188433bafd6ec91",
 "Culture.html": "2a07a541f1d3eddbde9735be4c6680355ff81d096d17c6d6e58c692d8c243370",
 "Guide.html": "a5c37d2d8e6ff55dc749759ff810b6f7170819054193acfefdc09cda9751aed4",
@@ -39,7 +45,7 @@ const HASH={
 "assets/family-final.webp": "03f5aef5902dbdd246b74a9b178f1726a70194a377a9bdc174352ef6f07a4c6f",
 "assets/hero-father-daughter-temp.webp": "0647fb28ba6bd7a282618dd0863738321c24b4492ee5d2b0d41ddd1b040f85a8",
 "assets/hyoja-ruby-coral.png": "d6e72fe1c1cb53e3cef874a9bb673d98e56c88ab355fb826b199ebaeec62202c",
-"footer.js": "e5849a3ba6ecffc85fc10d71c884bb4f0c3edbfe32eb623efda4bc9ecda073b0",
+"footer.js": "8057484d4317fbf4d830f1f61d6e9f065cae0c4fb9341b0dbab673a466ad0871",
 "read.js": "996f06a8a9779d16eab7fb8da7a42ffd10a39594ae436e0cd6c1eb6e8c742a35",
 "voice.js": "bf88a9e2815256bc82df7b59730326e0007eaf62c0c544c1a118ada53f92905a",
 "say.js": "bef828031d8147f0a5aecaffb1de6175587ac1e14de3140b8165d782fbba518e",
