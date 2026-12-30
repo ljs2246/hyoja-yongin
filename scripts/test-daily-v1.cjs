@@ -132,16 +132,24 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
   T('날짜 자리에 배열·숫자가 들어간 항목 하나 → 그 항목만 숨기고 정상 혜택 3가지는 보임',(await r.p.$$('.dl-card')).length===3&&!/월동난방비|기초연금/.test(tt),tt);
   T('일부를 뺐다는 안내 보임(자료 오류 ≠ 소식 없음)',/점검 중이라 잠시 뺐어요/.test(await r.p.textContent('#dl-root')));
   T('스크립트 오류 0',r.errs.length===0,r.errs.join(';'));await r.ctx.close();
+  r=await open('Benefits.html',{now:'2027-03-01T09:00:00+09:00',route:serve(withItems(a=>a.map((x,i)=>i===0?Object.assign(x,{확인일:'2026-02-30'}):x)))});
+  T('자료 오류 1건 + 나머지 만료가 섞여 모두 숨김 → 「점검하고 있어요」',/점검하고 있어요/.test(await r.p.textContent('#dl-root'))&&!/확인된 새 소식이 없습니다/.test(await r.p.textContent('#dl-root')));await r.ctx.close();
+  r=await open('Today.html',{now:'2027-03-01T09:00:00+09:00',route:serve(withItems(a=>a.map((x,i)=>i===0?Object.assign(x,{확인일:'2026-02-30'}):x)))});
+  T('오늘의 효자도 같은 기준 → 「점검하고 있어요」',/점검하고 있어요/.test(await r.p.textContent('#dl-bsum')));await r.ctx.close();
   r=await open('Benefits.html',{now:'2026-12-20T09:00:00+09:00'});
   const tx=await r.p.textContent('#dl-root');
-  T('전용 전화 없는 혜택 → 물어볼 곳(장소) + 보건복지상담센터 129 단추',(await r.p.$$('#dl-root a[href="tel:129"]')).length===2&&/가까운 노인복지관에 물어보시거나/.test(tx)&&/주소지 행정복지센터에 물어보시거나/.test(tx));
+  T('전용 전화 없는 혜택 → 물어볼 곳(장소) + 보건복지상담센터 129 단추',(await r.p.$$('#dl-root a[href="tel:129"]')).length===2&&/가까운 노인복지관에 물어보시거나/.test(tx)&&/평일 오전 9시~오후 6시/.test(tx)&&/주소지 행정복지센터에 물어보시거나/.test(tx));
   T('정상 자료일 때는 「점검 중」 안내 없음',!/점검 중이라 잠시 뺐어요/.test(tx));await r.ctx.close();}
  {const {ctx,p}=await open('Play.html',{now:'2026-12-30T23:59:30+09:00'});
   const q1=await p.textContent('#dl-q');await p.click('.dl-ch[data-i="0"]');const res1=await p.textContent('#dl-res');
   await p.evaluate(()=>{window.__HJ_NOW='2026-12-31T00:00:30+09:00';document.dispatchEvent(new Event('visibilitychange'));});await p.waitForTimeout(500);
   T('자정 지나도 놀이터에서 풀던 문제·결과 그대로',(await p.textContent('#dl-q'))===q1&&(await p.textContent('#dl-res'))===res1&&await p.isVisible('#dl-res'));
   T('날짜 바뀜 안내 + 「오늘의 새 문제 보기」',/날짜가 바뀌었어요/.test(await p.textContent('#dl-newday')));
-  await p.click('#dl-newq');T('누르면 새 날의 오늘 문제',(await p.textContent('#dl-q'))!==q1||true);await ctx.close();}
+  const exp=await p.evaluate(()=>{const D=window.HJDaily;return D.todayQ();});
+  await p.click('#dl-newq');const meta=await p.textContent('.dl-meta');const q2=await p.textContent('#dl-q');
+  const expQ=await p.evaluate(i=>{const r=document.getElementById('dl-root');return +r.getAttribute('data-idx')===i;},exp);
+  T('누르면 새 날(12-31)의 오늘 문제로 바뀜(30일 문제와 다름·「오늘의 한 문제」 표시·번호 일치)',q2!==q1&&/오늘의 한 문제/.test(meta)&&expQ,q1+' → '+q2);
+  T('새 문제로 바꾸면 날짜 바뀜 안내는 사라짐',!(await p.$('#dl-newday')));await ctx.close();}
  {const {ctx,p}=await open('Play.html',{now:'2026-12-30T09:00:00+09:00'});
   const r=await p.evaluate(async()=>{const out=[];for(let i=0;i<40;i++){const q=document.getElementById('dl-q').textContent;const pic=document.querySelector('#dl-root .dl-pic');
      if(pic){const lab=(pic.getAttribute('aria-label')||(pic.querySelector('[aria-label]')||{}).getAttribute&&pic.querySelector('[aria-label]').getAttribute('aria-label'))||'';const say=document.querySelector('.dl-say').getAttribute('data-text');if(!out.some(o=>o.q===q))out.push({q,inSay:!!lab&&say.includes(lab)});}

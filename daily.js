@@ -143,7 +143,8 @@ D.filterBenefits=function(data){
   keep.sort(function(a,b){return (a.남은날==null?999:a.남은날)-(b.남은날==null?999:b.남은날);});
   var lastOk=realDate(data.마지막확인일)&&data.마지막확인일<=today?data.마지막확인일:null;
   /* 자료 고장: 항목이 있는데 하나도 못 쓰고 그 원인이 형식·미래 날짜뿐이면 「새 소식 없음」이 아니라 「자료 점검 중」 */
-  var broken=!keep.length&&items.length>0&&(hid.형식+hid.미래)===items.length;
+  /* 보여 줄 것이 하나도 없는데 그중 자료 오류(형식·미래 날짜)가 하나라도 있으면 「점검 중」 — 만료가 섞여 있어도 같음(피트 2회차) */
+  var broken=!keep.length&&items.length>0&&(hid.형식+hid.미래)>0;
   return {list:keep,hidden:hid,last:lastOk,broken:broken};
 };
 D.loadBenefits=function(){return fetch('daily/benefits.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json();});};
@@ -157,7 +158,7 @@ D.renderBenefits=function(root){
     if(!f.list.length){root.innerHTML='<div class="dl-empty"><p><b>확인된 새 소식이 없습니다.</b></p><p>마지막 확인일: '+(f.last?kDate(f.last):'자료 없음')+'</p><p class="dl-note">확인한 지 오래되었거나 마감이 지난 소식은 다시 확인할 때까지 숨겨요.</p><a class="dl-btn" href="Welfare.html">복지·혜택 화면 보기</a></div>';return;}
     root.innerHTML=f.list.map(function(x){
       var due=x.남은날!=null?'<p class="dl-due">⏰ 신청 마감까지 '+(x.남은날===0?'오늘이 마지막 날':x.남은날+'일')+' ('+kDate(x.마감일)+'까지)</p>':'';
-      var tel=x.문의번호?'<a class="dl-btn dl-tel" href="'+telHref(x.문의번호)+'">📞 '+esc(x.문의이름||'문의')+' '+esc(x.문의번호)+'</a>':'<p class="dl-note">이 혜택만 맡는 전화는 공식 확인 중이에요. '+esc(x.문의곳||'가까운 행정복지센터')+'에 물어보시거나, 복지 상담 전화를 이용해 주세요.</p><a class="dl-btn dl-tel" href="tel:129">📞 보건복지상담센터 129</a>';
+      var tel=x.문의번호?'<a class="dl-btn dl-tel" href="'+telHref(x.문의번호)+'">📞 '+esc(x.문의이름||'문의')+' '+esc(x.문의번호)+'</a>':'<p class="dl-note">이 혜택만 맡는 전화는 공식 확인 중이에요. '+esc(x.문의곳||'가까운 행정복지센터')+'에 물어보시거나, 복지 상담 전화를 이용해 주세요. 129 일반 복지상담은 평일 오전 9시~오후 6시예요.</p><a class="dl-btn dl-tel" href="tel:129">📞 보건복지상담센터 129</a>';
       return '<article class="dl-card"><h2>'+esc(x.제목)+'</h2>'+due
         +'<p><b>누구에게</b> '+esc(x.한줄)+'</p>'
         +(x.기간?'<p><b>언제·무엇을</b> '+esc(x.기간)+'</p>':'')
