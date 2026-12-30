@@ -1,12 +1,12 @@
-const V='hyoja-v94dl-20261230a';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
+const V='hyoja-v94dl-20261230b';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
 const PREFIX='hyoja-v';
 const MAINT='hyoja-maintenance-20261221';   // [v72 대표 결정 12-22 B] 「새 단장 안내」 판 저장 공간 — 정확히 이 이름만 지움(다른 서비스 저장 공간은 건드리지 않음)
 const CORE=["home.html", "nd.css", "nd-sub.css", "daily.css", "daily.js", "Today.html", "Play.html", "Benefits.html", "nd-home.js", "Emergency.html", "All.html", "Centers.html", "Culture.html", "Guide.html", "Info.html", "Health.html", "Jobs.html", "Transit.html", "Welfare.html", "site.js", "voice.js", "theme.css", "events.js", "family.js", "Regions.html", "region-core.js", "region-profiles.js", "region-catalog.js", "region-ui.js", "medical-maps.js", "medical-search.js", "assets/family-final.webp", "assets/hero-father-daughter-temp.webp", "assets/hyoja-ruby-coral.png", "footer.js", "read.js", "say.js", "places.js", "sound.js", "install.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "data/emergency.json", "fonts/noto-sans-kr.css", "fonts/noto-sans-kr-a.woff"];
 const OPTIONAL=["./", "index.html"];  // 지문 검사 없이 내용 검사만 하고, 실패해도 설치를 막지 않음
 // 필수 파일 지문(SHA-256). 이 판에 들어갈 파일과 한 글자라도 다르면 설치하지 않아요(피트 L3).
 const HASH={
-"daily.css": "2b5a569d426bd35e20ee4fcb25fc8663b99f30c98c531fde5f8c66021723924e",
-"daily.js": "c00cc7614394c827a5641c78229f56fdb04fc034f9266e14a4a42a51d3b29478",
+"daily.css": "9e192379e71a70153231172bdf3b742d7b1ee69dfc50562d668f427ff563a940",
+"daily.js": "12a8afb15a653f27c676f888257e4a6aa59ff8bb7b70a4090ac8731210d483d4",
 "Today.html": "3e430dce9f7efdec5a06d72d7b729b9dbef49880746d86bf3a441d68d7295c08",
 "Play.html": "db19617143604b0e55288d0cafbedc88c18c35270e6401522d6b256fbfc01242",
 "Benefits.html": "112a9026967cb8e96ac40b2cf724c09c63c4dbd56f4692ca1d90ad8fae77008f",
@@ -39,7 +39,7 @@ const HASH={
 "assets/family-final.webp": "03f5aef5902dbdd246b74a9b178f1726a70194a377a9bdc174352ef6f07a4c6f",
 "assets/hero-father-daughter-temp.webp": "0647fb28ba6bd7a282618dd0863738321c24b4492ee5d2b0d41ddd1b040f85a8",
 "assets/hyoja-ruby-coral.png": "d6e72fe1c1cb53e3cef874a9bb673d98e56c88ab355fb826b199ebaeec62202c",
-"footer.js": "e5849a3ba6ecffc85fc10d71c884bb4f0c3edbfe32eb623efda4bc9ecda073b0",
+"footer.js": "2bbb2ade2bee1e933b57c91042b31a51eed3627cc529c63b6c607e48a0c6b7c9",
 "read.js": "996f06a8a9779d16eab7fb8da7a42ffd10a39594ae436e0cd6c1eb6e8c742a35",
 "voice.js": "bf88a9e2815256bc82df7b59730326e0007eaf62c0c544c1a118ada53f92905a",
 "say.js": "bef828031d8147f0a5aecaffb1de6175587ac1e14de3140b8165d782fbba518e",

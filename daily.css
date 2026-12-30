@@ -34,3 +34,5 @@
 .dl-empty p{margin:0}
 .dl-qprev{font-weight:700}
 .dl-wrap [hidden],.dl-res[hidden],.dl-btn[hidden]{display:none!important}
+.dl-warn{margin:8px 0;padding:10px 12px;border-radius:12px;background:#FFF4E5;border:1px solid #E8A33D;color:#5A3A00;font-weight:700}
+.dl-broken{border-color:#E8A33D}
