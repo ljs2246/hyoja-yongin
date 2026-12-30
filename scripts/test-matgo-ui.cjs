@@ -98,6 +98,12 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    T(name+': 입력칸 '+r.ins+'개 중 허용(방 번호 숫자 4자리) '+r.allowed+'개·돈/결제 입력칸 0·결제 연결 0',r.ins===r.allowed&&r.moneyIn===0&&r.pay===0,JSON.stringify(r));}
  {const {ctx,p}=await open('Sarang.html');await stateCheck2(p);await ctx.close();
   async function stateCheck2(p){const r=await p.evaluate(()=>({ins:document.querySelectorAll('input:not([type=range]),select,textarea').length,rng:document.querySelectorAll('input[type=range]').length,pay:[...document.querySelectorAll('a[href]')].filter(a=>/pay|toss|checkout|billing/i.test(a.href)).length}));T('사랑방 첫 화면: 입력칸 0(효자 공통 글자 크기 조절 막대 제외)·결제 연결 0',r.ins===0&&r.pay===0,JSON.stringify(r));}}
+ {const {ctx,p}=await open('Sarang.html');let dlg=0;p.on('dialog',d=>{dlg++;d.dismiss();});
+  const r=await p.evaluate(()=>{const e=document.getElementById('sr-em');if(!e)return null;const b=e.getBoundingClientRect();const top=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);
+    const navs=[...document.querySelectorAll('nav,.hj-bnav,.bottom-nav,[class*=bnav]')].filter(n=>getComputedStyle(n).position==='fixed').map(n=>n.getBoundingClientRect());
+    const overlap=navs.some(n=>!(b.bottom<=n.top||b.top>=n.bottom));return {h:Math.round(b.height),inView:b.top>=0&&b.bottom<=innerHeight,onTop:!!top&&(top===e||e.contains(top)),overlap,href:e.getAttribute('href')};});
+  T('사랑방 첫 화면: 급할 때 단추 64px·첫 화면 안·가림 없음·아래 메뉴와 겹치지 않음',!!r&&r.h>=64&&r.inView&&r.onTop&&!r.overlap&&r.href==='Emergency.html',JSON.stringify(r));
+  await p.click('#sr-em');await p.waitForURL(/Emergency/,{timeout:5000}).catch(()=>{});T('사랑방 첫 화면: 급할 때 → 확인 창 없이 응급 화면',/Emergency\.html/.test(p.url())&&dlg===0,'창 '+dlg);await ctx.close();}
  {const {ctx,p}=await open('Matgo-solo.html');
   await stateCheck(p,'혼자-게임 중');
   await p.click('#mg-help');await stateCheck(p,'혼자-도움말 창');await p.click('#mg-helpclose');
