@@ -130,6 +130,9 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  {let r=await open('Benefits.html',{now:'2026-12-20T09:00:00+09:00',route:serve(withItems(a=>a.map((x,i)=>i===1?Object.assign(x,{확인일:['2026-12-18']}):i===2?Object.assign(x,{마감일:20261231}):x)))});
   const tt=(await r.p.$$eval('.dl-card h2',l=>l.map(h=>h.textContent))).join('/');
   T('날짜 자리에 배열·숫자가 들어간 항목 하나 → 그 항목만 숨기고 정상 혜택 3가지는 보임',(await r.p.$$('.dl-card')).length===3&&!/월동난방비|기초연금/.test(tt),tt);
+  {const r3=await open('Today.html',{now:'2026-12-20T09:00:00+09:00',route:serve(withItems(a=>a.map((x,i)=>i===1?Object.assign(x,{확인일:['2026-12-18']}):x)))});
+   T('오늘의 효자: 정상+오류 섞임 → 혜택 요약과 「일부 … 점검 중이라 잠시 뺐어요」(혜택 화면과 같은 안내)',/점검 중이라 잠시 뺐어요/.test(await r3.p.textContent('#dl-bsum'))&&/공식 확인한 혜택 4가지/.test(await r3.p.textContent('#dl-bsum')));await r3.ctx.close();
+   const r4=await open('Today.html',{now:'2026-12-20T09:00:00+09:00'});T('오늘의 효자: 정상 자료일 때는 점검 안내 없음',!/점검 중/.test(await r4.p.textContent('#dl-bsum')));await r4.ctx.close();}
   T('일부를 뺐다는 안내 보임(자료 오류 ≠ 소식 없음)',/점검 중이라 잠시 뺐어요/.test(await r.p.textContent('#dl-root')));
   T('스크립트 오류 0',r.errs.length===0,r.errs.join(';'));await r.ctx.close();
   r=await open('Benefits.html',{now:'2027-03-01T09:00:00+09:00',route:serve(withItems(a=>a.map((x,i)=>i===0?Object.assign(x,{확인일:'2026-02-30'}):x)))});

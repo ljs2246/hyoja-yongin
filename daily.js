@@ -184,7 +184,7 @@ D.renderToday=function(root){
   D.loadBenefits().then(function(data){var f=D.filterBenefits(data),el=document.getElementById('dl-bsum');
     if(f.broken){el.innerHTML='<p><b>혜택 자료를 점검하고 있어요.</b></p><p class="dl-note">확인되는 대로 다시 보여 드릴게요.</p>';return;}
     if(!f.list.length){el.innerHTML='<p><b>확인된 새 소식이 없습니다.</b></p><p class="dl-note">마지막 확인일: '+(f.last?kDate(f.last):'자료 없음')+'</p>';return;}
-    var x=f.list[0];el.innerHTML='<p><b>'+esc(x.제목)+'</b>'+(x.남은날!=null?' — 신청 마감까지 '+(x.남은날===0?'오늘이 마지막 날':x.남은날+'일'):'')+'</p><p class="dl-note">공식 확인한 혜택 '+f.list.length+'가지 · 확인한 날 '+kDate(x.확인일)+'</p>';
+    var x=f.list[0];el.innerHTML='<p><b>'+esc(x.제목)+'</b>'+(x.남은날!=null?' — 신청 마감까지 '+(x.남은날===0?'오늘이 마지막 날':x.남은날+'일'):'')+'</p><p class="dl-note">공식 확인한 혜택 '+f.list.length+'가지 · 확인한 날 '+kDate(x.확인일)+'</p>'+((f.hidden.형식+f.hidden.미래)?'<p class="dl-note dl-warn">일부 혜택 자료는 점검 중이라 잠시 뺐어요.</p>':'');
   }).catch(function(){var el=document.getElementById('dl-bsum');if(el)el.innerHTML='<p>혜택 소식을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>';});
 };
 
