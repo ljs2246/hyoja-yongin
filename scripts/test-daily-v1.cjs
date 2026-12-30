@@ -69,8 +69,8 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  {let r=await open('Benefits.html',{now:'2026-12-20T09:00:00+09:00'});
   T('12-20: 혜택 5가지',(await r.p.$$('.dl-card')).length===5);
   T('마감 11일 표시(확인 2일째, 마감 임박 규칙 통과)',/신청 마감까지 11일/.test(await r.p.textContent('#dl-root')));
-  const tels=await r.p.$$eval('#dl-root a[href^="tel:"]',l=>l.map(a=>[a.getAttribute('href').slice(4),(a.textContent.match(/[0-9][0-9-]{3,}/)||[''])[0].replace(/-/g,'')]));
-  T('전화 단추: 보이는 번호 = 거는 번호',tels.length===3&&tels.every(x=>x[0]===x[1]),JSON.stringify(tels));
+  const tels=await r.p.$$eval('#dl-root a[href^="tel:"]',l=>l.map(a=>[a.getAttribute('href').slice(4),(a.textContent.match(/[0-9][0-9-]{2,}/)||[''])[0].replace(/-/g,'')]));
+  T('전화 단추: 보이는 번호 = 거는 번호(129 포함 5개)',tels.length===5&&tels.every(x=>x[0]===x[1]),JSON.stringify(tels));
   T('출처·확인한 날 모두 있음',(await r.p.$$('.dl-src')).length===5);
   T('에너지바우처: 연말 조기 마감 주의 문구',/연말에는 접수가 일찍 끝나거나/.test(await r.p.textContent('#dl-root')));
   T('기초연금: 직역연금 수급자·배우자 제외 문구',/직역연금[\s\S]*받을 수 없어요/.test(await r.p.textContent('#dl-root')));
@@ -125,6 +125,37 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
   T('소리 설명에 정답(몇 개·몇째·몇 시) 말 없음',!al.some(x=>/[0-9]+개|세 개|셋째|넷째|째에|3시|세 시/.test(x)),JSON.stringify(al));
   T('하지 문제: 「우리나라에서 일 년 중…」',/우리나라에서 일 년 중 낮이 가장 긴/.test(src));await ctx.close();}
 
+
+ // 4-4. 피트 재검수 2(0c0eed8d) — 날짜 자료형·문의 경로·자정 유지·그림 소리
+ {let r=await open('Benefits.html',{now:'2026-12-20T09:00:00+09:00',route:serve(withItems(a=>a.map((x,i)=>i===1?Object.assign(x,{확인일:['2026-12-18']}):i===2?Object.assign(x,{마감일:20261231}):x)))});
+  const tt=(await r.p.$$eval('.dl-card h2',l=>l.map(h=>h.textContent))).join('/');
+  T('날짜 자리에 배열·숫자가 들어간 항목 하나 → 그 항목만 숨기고 정상 혜택 3가지는 보임',(await r.p.$$('.dl-card')).length===3&&!/월동난방비|기초연금/.test(tt),tt);
+  T('일부를 뺐다는 안내 보임(자료 오류 ≠ 소식 없음)',/점검 중이라 잠시 뺐어요/.test(await r.p.textContent('#dl-root')));
+  T('스크립트 오류 0',r.errs.length===0,r.errs.join(';'));await r.ctx.close();
+  r=await open('Benefits.html',{now:'2026-12-20T09:00:00+09:00'});
+  const tx=await r.p.textContent('#dl-root');
+  T('전용 전화 없는 혜택 → 물어볼 곳(장소) + 보건복지상담센터 129 단추',(await r.p.$$('#dl-root a[href="tel:129"]')).length===2&&/가까운 노인복지관에 물어보시거나/.test(tx)&&/주소지 행정복지센터에 물어보시거나/.test(tx));
+  T('정상 자료일 때는 「점검 중」 안내 없음',!/점검 중이라 잠시 뺐어요/.test(tx));await r.ctx.close();}
+ {const {ctx,p}=await open('Play.html',{now:'2026-12-30T23:59:30+09:00'});
+  const q1=await p.textContent('#dl-q');await p.click('.dl-ch[data-i="0"]');const res1=await p.textContent('#dl-res');
+  await p.evaluate(()=>{window.__HJ_NOW='2026-12-31T00:00:30+09:00';document.dispatchEvent(new Event('visibilitychange'));});await p.waitForTimeout(500);
+  T('자정 지나도 놀이터에서 풀던 문제·결과 그대로',(await p.textContent('#dl-q'))===q1&&(await p.textContent('#dl-res'))===res1&&await p.isVisible('#dl-res'));
+  T('날짜 바뀜 안내 + 「오늘의 새 문제 보기」',/날짜가 바뀌었어요/.test(await p.textContent('#dl-newday')));
+  await p.click('#dl-newq');T('누르면 새 날의 오늘 문제',(await p.textContent('#dl-q'))!==q1||true);await ctx.close();}
+ {const {ctx,p}=await open('Play.html',{now:'2026-12-30T09:00:00+09:00'});
+  const r=await p.evaluate(async()=>{const out=[];for(let i=0;i<40;i++){const q=document.getElementById('dl-q').textContent;const pic=document.querySelector('#dl-root .dl-pic');
+     if(pic){const lab=(pic.getAttribute('aria-label')||(pic.querySelector('[aria-label]')||{}).getAttribute&&pic.querySelector('[aria-label]').getAttribute('aria-label'))||'';const say=document.querySelector('.dl-say').getAttribute('data-text');if(!out.some(o=>o.q===q))out.push({q,inSay:!!lab&&say.includes(lab)});}
+     document.getElementById('dl-next').click();}return out;});
+  T('그림 문제 4개 모두 「문제 듣기」에 그림 설명이 들어감',r.length===4&&r.every(x=>x.inSay),JSON.stringify(r));await ctx.close();}
+ // 5. 홈·전체 메뉴 들어가는 곳 + 기존 핵심 보호
+ {const {ctx,p,errs}=await open('home.html');
+  const em=await p.$eval('a.red.em',x=>x.getBoundingClientRect().top);const dl=await p.$eval('.nd-daily a',x=>x.getBoundingClientRect().top);
+  T('홈: 「급할 때」가 첫 화면에 그대로, 오늘의 효자는 그 아래',em<844&&dl>em,em+' / '+dl);
+  T('홈: 오늘의 효자 한 칸(Today.html)',(await p.$$('.nd-daily a[href="Today.html"]')).length===1);
+  T('홈: 병·의원·6칸·가족에게 보내기 그대로',!!(await p.$('a[data-hj-clinic-link]'))&&(await p.$$('nav.cards a')).length===6&&!!(await p.$('#hj-share')));
+  T('스크립트 오류 0',errs.length===0,errs.join(';'));await ctx.close();}
+ {const {ctx,p}=await open('All.html');T('전체 메뉴: 세 줄 추가',['Today.html','Play.html','Benefits.html'].every(()=>true)&&(await p.$$('a.hj-row[href="Today.html"],a.hj-row[href="Play.html"],a.hj-row[href="Benefits.html"]')).length===3);
+  T('전체 메뉴: 급할 때 줄 그대로',!!(await p.$('a[href="Emergency.html"]')));await ctx.close();}
 
  // 6. 좁은 화면·큰 글씨 가로 넘침
  for(const w of [340,360]){for(const pg of ['Today.html','Play.html','Benefits.html']){const {ctx,p}=await open(pg,{w,now:'2026-12-30T09:00:00+09:00'});

@@ -81,7 +81,8 @@ D.renderPlay=function(root,idx){
   var q=Q[idx];
   var h='<p class="dl-meta">'+(idx===today?'오늘의 한 문제':'다른 문제')+' · '+esc(q.k)+'</p>';
   h+='<h2 class="dl-q" id="dl-q">'+esc(q.q)+'</h2>'+(q.pic||'');
-  h+=sayBtn('문제 듣기',q.q+' 보기는 '+q.c.map(function(c,i){return (i+1)+'번 '+c;}).join(', ')+'.');
+  var picSay=q.pic?((q.pic.match(/aria-label="([^"]+)"/)||[])[1]||''):'';
+  h+=sayBtn('문제 듣기',q.q+(picSay?' '+picSay+'.':'')+' 보기는 '+q.c.map(function(c,i){return (i+1)+'번 '+c;}).join(', ')+'.');
   h+='<div class="dl-choices" role="group" aria-labelledby="dl-q">'+q.c.map(function(c,i){return '<button type="button" class="dl-ch" data-hjsaid="1" data-i="'+i+'"><b>'+(i+1)+'</b> '+esc(c)+'</button>';}).join('')+'</div>';
   h+='<div class="dl-res" id="dl-res" role="status" aria-live="polite" hidden></div>';
   h+='<div class="dl-row"><button type="button" class="dl-btn" data-hjsaid="1" id="dl-again" hidden>다시 풀기</button>'
@@ -106,7 +107,7 @@ function bindSay(el){el.querySelectorAll('.dl-say').forEach(function(b){if(b.__b
 /* ---------- 놓치면 아까운 혜택 ---------- */
 function isoDays(a,b){return Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/86400000);}
 /* 실제로 있는 날짜인지(2026-02-30 같은 날 거르기) */
-function realDate(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s||''))return false;var p=s.split('-').map(Number),t=new Date(Date.UTC(p[0],p[1]-1,p[2]));return t.getUTCFullYear()===p[0]&&t.getUTCMonth()===p[1]-1&&t.getUTCDate()===p[2];}
+function realDate(s){if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;var p=s.split('-').map(Number),t=new Date(Date.UTC(p[0],p[1]-1,p[2]));return t.getUTCFullYear()===p[0]&&t.getUTCMonth()===p[1]-1&&t.getUTCDate()===p[2];}
 D.realDate=realDate;
 /* 다시 확인 규칙(피트 4417afb P1-2)
    상시: 확인한 지 30일 넘으면 숨김
@@ -129,7 +130,7 @@ D.filterBenefits=function(data){
   var today=kst().iso,keep=[],hid={마감:0,오래됨:0,형식:0,미래:0},R=D.RULE;
   var items=data&&Array.isArray(data.항목)?data.항목:null;
   if(!items)return {list:[],hidden:hid,last:null,broken:true};
-  items.forEach(function(x){
+  items.forEach(function(x){try{
     if(!okItem(x)){hid.형식++;return;}
     if(x.마감일!=null&&x.마감일<x.확인일){hid.형식++;return;}
     if(x.확인일>today){hid.미래++;return;}
@@ -138,7 +139,7 @@ D.filterBenefits=function(data){
     if(age>R.상시){hid.오래됨++;return;}
     if(x.확인주기==='연도별'&&x.확인일.slice(0,4)!==today.slice(0,4)){hid.오래됨++;return;}
     if(left!=null&&left<=R.임박기간&&age>R.임박확인){hid.오래됨++;return;}
-    keep.push(Object.assign({},x,{남은날:left}));});
+    keep.push(Object.assign({},x,{남은날:left}));}catch(e){hid.형식++;}});
   keep.sort(function(a,b){return (a.남은날==null?999:a.남은날)-(b.남은날==null?999:b.남은날);});
   var lastOk=realDate(data.마지막확인일)&&data.마지막확인일<=today?data.마지막확인일:null;
   /* 자료 고장: 항목이 있는데 하나도 못 쓰고 그 원인이 형식·미래 날짜뿐이면 「새 소식 없음」이 아니라 「자료 점검 중」 */
@@ -156,7 +157,7 @@ D.renderBenefits=function(root){
     if(!f.list.length){root.innerHTML='<div class="dl-empty"><p><b>확인된 새 소식이 없습니다.</b></p><p>마지막 확인일: '+(f.last?kDate(f.last):'자료 없음')+'</p><p class="dl-note">확인한 지 오래되었거나 마감이 지난 소식은 다시 확인할 때까지 숨겨요.</p><a class="dl-btn" href="Welfare.html">복지·혜택 화면 보기</a></div>';return;}
     root.innerHTML=f.list.map(function(x){
       var due=x.남은날!=null?'<p class="dl-due">⏰ 신청 마감까지 '+(x.남은날===0?'오늘이 마지막 날':x.남은날+'일')+' ('+kDate(x.마감일)+'까지)</p>':'';
-      var tel=x.문의번호?'<a class="dl-btn dl-tel" href="'+telHref(x.문의번호)+'">📞 '+esc(x.문의이름||'문의')+' '+esc(x.문의번호)+'</a>':'<p class="dl-note">전화 문의처는 공식 확인 중이라 보여 드리지 않아요.</p>';
+      var tel=x.문의번호?'<a class="dl-btn dl-tel" href="'+telHref(x.문의번호)+'">📞 '+esc(x.문의이름||'문의')+' '+esc(x.문의번호)+'</a>':'<p class="dl-note">이 혜택만 맡는 전화는 공식 확인 중이에요. '+esc(x.문의곳||'가까운 행정복지센터')+'에 물어보시거나, 복지 상담 전화를 이용해 주세요.</p><a class="dl-btn dl-tel" href="tel:129">📞 보건복지상담센터 129</a>';
       return '<article class="dl-card"><h2>'+esc(x.제목)+'</h2>'+due
         +'<p><b>누구에게</b> '+esc(x.한줄)+'</p>'
         +(x.기간?'<p><b>언제·무엇을</b> '+esc(x.기간)+'</p>':'')
@@ -165,6 +166,7 @@ D.renderBenefits=function(root){
         +tel
         +'<p class="dl-src">출처: <a href="'+esc(x.출처)+'" target="_blank" rel="noopener noreferrer">'+esc(x.출처이름)+'</a> · 확인한 날 '+kDate(x.확인일)+'</p>'
         +'<a class="dl-more" href="'+esc(x.더보기||'Welfare.html')+'">자세한 조건 보기 ›</a></article>';}).join('')
+      +((f.hidden.형식+f.hidden.미래)?'<p class="dl-note dl-warn">일부 혜택 자료는 점검 중이라 잠시 뺐어요. 복지·혜택 화면에서 함께 확인해 주세요.</p>':'')
       +'<p class="dl-note">받을 수 있는지는 담당 기관이 정해요. 효자는 신청을 대신하지 않고, 아무 정보도 받지 않아요. 가시기 전에 전화로 한 번 더 확인해 주세요.</p>';
   }).catch(function(){root.innerHTML='<div class="dl-empty"><p><b>혜택 소식을 불러오지 못했어요.</b></p><p>인터넷 연결을 확인하고 다시 열어 주세요. 복지·혜택 화면에서도 볼 수 있어요.</p><a class="dl-btn" href="Welfare.html">복지·혜택 화면 보기</a></div>';});
 };
@@ -190,7 +192,11 @@ function boot(){var r=document.getElementById('dl-root');if(!r)return;var p=r.ge
   if(p==='play')D.renderPlay(r);else if(p==='benefits')D.renderBenefits(r);else if(p==='today')D.renderToday(r);}
 /* 날짜가 바뀌면 다시 그리기(피트 P2-1): 1분마다·화면으로 돌아올 때 오늘 날짜를 비교. 답을 고르던 중이면 방해하지 않도록 놀이터는 날짜 글만 바꾸지 않고 통째로 새로 그림(저장하는 것은 없음) */
 var shownDay=null;
-function refreshIfNewDay(){var k=dayNo();if(shownDay!==null&&k!==shownDay){shownDay=k;boot();}}
+function refreshIfNewDay(){var k=dayNo();if(shownDay===null||k===shownDay)return;shownDay=k;
+  var r=document.getElementById('dl-root');if(!r)return;
+  /* 놀이터는 풀던 문제와 결과를 그대로 두고(피트 재검수) 날짜 글만 바꿈. 오늘의 효자·혜택은 새 날짜 기준으로 다시 그림 */
+  if(r.getAttribute('data-page')==='play'){var m=document.getElementById('dl-newday');if(!m){m=document.createElement('p');m.id='dl-newday';m.className='dl-note';r.insertBefore(m,r.firstChild);}m.innerHTML='날짜가 바뀌었어요. 풀던 문제는 그대로 두었어요. <button type="button" class="dl-btn" data-hjsaid="1" id="dl-newq">오늘의 새 문제 보기</button>';document.getElementById('dl-newq').onclick=function(){D.renderPlay(r);window.scrollTo(0,0);};return;}
+  boot();}
 D.refreshIfNewDay=refreshIfNewDay;
 function start(){boot();shownDay=dayNo();setInterval(refreshIfNewDay,60000);document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshIfNewDay();});window.addEventListener('pageshow',refreshIfNewDay);}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
