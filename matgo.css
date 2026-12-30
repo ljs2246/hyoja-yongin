@@ -94,3 +94,9 @@
 .mg-lobby.fr{background:linear-gradient(#7A2A33,#5E1E27)}
 .mg-lobby.home{background:#FFFDF9;color:#3B2314;border-color:#D8C3AE;min-height:72px}
 .mg-lobby.home b{font-size:1.3rem}
+
+/* 급할 때: 어떤 상태(친구 기다림·도움말·결과·나가기 창)에서도 맨 위에 보이고 바로 누를 수 있게 — 피트 재검수 P1 */
+.mg-embar{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:center;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(30,16,8,.96),rgba(30,16,8,.85))}
+.mg-embar .mg-em{display:flex;flex-direction:row;gap:8px;width:100%;max-width:520px;min-height:64px;padding:0 16px;text-decoration:none;font-size:1.15rem}
+body.mg{padding-bottom:96px}
+.mg-dlg{padding-bottom:96px}

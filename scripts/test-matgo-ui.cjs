@@ -87,8 +87,37 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  // 5. 돈·게임머니 말이 화면에 없음
  for(const pg of ['Sarang.html','Matgo-solo.html','Matgo-friend.html']){const {ctx,p}=await open(pg);const t=(await p.evaluate(()=>document.body.innerText)).replace(/[^.\n]*없어요/g,'');
    const hit=(t.match(/(코인|베팅|배당|충전|환전|상금|랭킹|보상|구매)/g)||[]);T(pg+': [검사 범위: 화면 글자 중 「…없어요」 안내 문장 제외] 코인·베팅·충전·랭킹·보상 말 없음',hit.length===0,hit.join());await ctx.close();}
- // 5-2. 기능 검사: 돈·결제 관련 입력칸·결제 연결·외부 전송 코드 없음 (낱말 검사와 별개)
- for(const pg of ['Sarang.html','Matgo-solo.html','Matgo-friend.html']){const {ctx,p}=await open(pg);const r=await p.evaluate(()=>({inp:document.querySelectorAll('input:not([type=range]),select,textarea,form').length,pay:[...document.querySelectorAll('a[href]')].filter(a=>/pay|toss|kakaopay|checkout|billing/i.test(a.href)).length}));T(pg+': 입력칸·결제 연결 0 (기능 검사)',r.inp===0&&r.pay===0,JSON.stringify(r));await ctx.close();}
+ // 5-2. 모든 상태 검사(피트 재검수 P1·P2): 상태마다 ① 급할 때가 맨 위에 보이고 바로 누를 수 있음 ② 입력칸은 허용된 방 번호칸(숫자 4자리)만, 돈·결제 입력칸·결제 연결 0
+ async function stateCheck(p,name){const r=await p.evaluate(()=>{const e=document.getElementById('mg-em');const b=e.getBoundingClientRect();const top=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);
+   const ins=[...document.querySelectorAll('input,select,textarea')].filter(x=>x.getBoundingClientRect().width>0);
+   const allowed=ins.filter(x=>x.id==='f-code'&&x.getAttribute('inputmode')==='numeric'&&x.maxLength===4&&x.type==='text');
+   const moneyIn=ins.filter(x=>/돈|금액|원|카드|계좌|결제|충전|price|amount|card|pay/i.test((x.id||'')+(x.name||'')+(x.placeholder||'')+((x.labels&&x.labels[0]&&x.labels[0].textContent)||'')));
+   const pay=[...document.querySelectorAll('a[href],form[action]')].filter(a=>/pay|toss|kakaopay|checkout|billing|결제/i.test(a.href||a.action||'')).length;
+   return {vis:b.height>=64&&b.bottom<=innerHeight+1&&b.top>=0,onTop:!!top&&(top===e||e.contains(top)),h:Math.round(b.height),ins:ins.length,allowed:allowed.length,moneyIn:moneyIn.length,pay};});
+   T(name+': 급할 때 맨 위·바로 누름(64px)',r.vis&&r.onTop,JSON.stringify({h:r.h,onTop:r.onTop}));
+   T(name+': 입력칸 '+r.ins+'개 중 허용(방 번호 숫자 4자리) '+r.allowed+'개·돈/결제 입력칸 0·결제 연결 0',r.ins===r.allowed&&r.moneyIn===0&&r.pay===0,JSON.stringify(r));}
+ {const {ctx,p}=await open('Sarang.html');await stateCheck2(p);await ctx.close();
+  async function stateCheck2(p){const r=await p.evaluate(()=>({ins:document.querySelectorAll('input:not([type=range]),select,textarea').length,rng:document.querySelectorAll('input[type=range]').length,pay:[...document.querySelectorAll('a[href]')].filter(a=>/pay|toss|checkout|billing/i.test(a.href)).length}));T('사랑방 첫 화면: 입력칸 0(효자 공통 글자 크기 조절 막대 제외)·결제 연결 0',r.ins===0&&r.pay===0,JSON.stringify(r));}}
+ {const {ctx,p}=await open('Matgo-solo.html');
+  await stateCheck(p,'혼자-게임 중');
+  await p.click('#mg-help');await stateCheck(p,'혼자-도움말 창');await p.click('#mg-helpclose');
+  await p.click('#mg-exit');await stateCheck(p,'혼자-나가기 창');await p.click('#mg-exitno');
+  await playOut(p);T('혼자-결과 창 열림',await p.isVisible('#mg-end'));await stateCheck(p,'혼자-결과 창');
+  let dlg=0;p.on('dialog',d=>{dlg++;d.dismiss();});await p.click('#mg-em');await p.waitForURL(/Emergency/,{timeout:5000}).catch(()=>{});
+  T('혼자-결과 창이 열린 채로 급할 때 → 확인 창 없이 응급 화면',/Emergency\.html/.test(p.url())&&dlg===0,'창 '+dlg);await ctx.close();}
+ {const {ctx,p}=await open('Matgo-friend.html');
+  await stateCheck(p,'친구-첫 메뉴');
+  await p.click('#f-join');await stateCheck(p,'친구-초대받아 들어가기(방 번호칸)');await p.click('#f-back');
+  await p.click('#f-make');await stateCheck(p,'친구-친구 기다리는 중');
+  await p.click('#f-arrive');await stateCheck(p,'친구-연결됨·시작 전');
+  await p.click('#f-start');await p.waitForSelector('#mg-game:not([hidden])',{timeout:5000});await stateCheck(p,'친구-게임 중');
+  await p.click('#mg-help');await stateCheck(p,'친구-도움말 창');await p.click('#mg-helpclose');
+  await p.click('#mg-exit');await stateCheck(p,'친구-방 나가기 창');await p.click('#mg-exitno');
+  await p.click('#f-drop');await stateCheck(p,'친구-연결 끊김');await p.click('#f-reconn');await p.waitForTimeout(500);
+  await playOut(p,60);if(await p.isVisible('#mg-end'))await stateCheck(p,'친구-결과 창');else T('친구-결과 창 열림',false,'끝까지 못 감');
+  await ctx.close();}
+ {const {ctx,p}=await open('Matgo-friend.html');await p.click('#f-make');let dlg=0;p.on('dialog',d=>{dlg++;d.dismiss();});await p.click('#mg-em');await p.waitForURL(/Emergency/,{timeout:5000}).catch(()=>{});
+  T('친구-기다리는 중 급할 때 → 확인 창 없이 응급 화면',/Emergency\.html/.test(p.url())&&dlg===0,'창 '+dlg);await ctx.close();}
  // 6. 좁은 화면·큰 글씨·가로 모드
  for(const [w,h,z] of [[340,740,1],[360,780,1],[390,844,1],[360,780,2],[844,390,1]]){for(const pg of ['Sarang.html','Matgo-solo.html','Matgo-friend.html']){
    const {ctx,p}=await open(pg,{w,h});if(z>1)await p.addStyleTag({content:'html{font-size:200%!important}.mg{font-size:34px!important}'});await p.waitForTimeout(150);
