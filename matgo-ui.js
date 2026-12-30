@@ -94,7 +94,7 @@ function bindTop(){
   var cm=$('#mg-calm');cm.onclick=function(){var on=document.body.classList.toggle('calm');cm.setAttribute('aria-pressed',String(on));cm.textContent=on?'움직임 줄임: 켬':'움직임 줄이기';};
   $('#mg-exit').onclick=function(){$('#mg-exitdlg').hidden=false;$('#mg-exitno').focus();};
   $('#mg-exitno').onclick=function(){$('#mg-exitdlg').hidden=true;};
-  $('#mg-em').onclick=function(e){if(st&&!st.over&&!confirm('게임을 두고 「급할 때」 화면으로 갈까요?'))e.preventDefault();};
+  /* 급할 때: 확인 창 없이 바로 이동(피트 재검수 ① — 응급 안내가 게임보다 우선). 판은 원래 저장하지 않음. */
 }
 
 /* ---------- 친구와 맞고: 모의 방(시험판) ---------- */

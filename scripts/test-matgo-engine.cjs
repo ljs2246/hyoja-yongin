@@ -54,5 +54,5 @@ T('섞기 고름(카이제곱 '+chi.toFixed(1)+' < 70, 자유도 47)',v.length==
  T('바닥 같은 달 2장 → 내가 고른 패를 가져감',found);}
 // 7. 돈·게임머니 말 없음
 const src=require('fs').readFileSync(require('path').join(__dirname,'../matgo-engine.js'),'utf8');
-T('엔진에 돈·머니·코인·베팅·충전 말 없음',!/(머니|코인|베팅|배당|충전|환전|상금|money|coin|bet)/i.test(src.replace(/\/\*[\s\S]*?\*\//,'')));
+T('[검사 범위: 엔진 코드, 맨 위 설명 주석 1개 제외 — 주석에는 「돈·게임머니·베팅 없음」 안내가 있음] 돈·머니·코인·베팅·충전 말 없음',!/(머니|코인|베팅|배당|충전|환전|상금|money|coin|bet)/i.test(src.replace(/\/\*[\s\S]*?\*\//,'')));
 console.log('합계: 통과 '+ok+' · 실패 '+bad);process.exit(bad?1:0);

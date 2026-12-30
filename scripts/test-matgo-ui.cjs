@@ -55,8 +55,8 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
   // 소리 끄기
   await p.click('#mg-sound');T('소리 끄기 단추',(await p.getAttribute('#mg-sound','aria-pressed'))==='false'&&/소리 끔/.test(await p.textContent('#mg-sound')));
   // 급할 때 단추: 확인 창 → 취소하면 머무름
-  p.once('dialog',d=>d.dismiss());await p.click('#mg-em');await p.waitForTimeout(300);T('급할 때: 게임 중엔 확인 후 이동(취소하면 머무름)',/Matgo-solo/.test(p.url()));
-  p.once('dialog',d=>d.accept());await p.click('#mg-em');await p.waitForURL(/Emergency/,{timeout:5000}).catch(()=>{});T('급할 때: 확인하면 응급 화면으로',/Emergency\.html/.test(p.url()));
+  {let dlg=0;p.on('dialog',d=>{dlg++;d.dismiss();});const emh=await p.$eval('#mg-em',e=>Math.round(e.getBoundingClientRect().height));T('급할 때 단추 높이 64px 이상',emh>=64,emh+'px');
+  await p.click('#mg-em');await p.waitForURL(/Emergency/,{timeout:5000}).catch(()=>{});T('급할 때: 게임 중에도 확인 창 없이 바로 응급 화면으로',/Emergency\.html/.test(p.url())&&dlg===0,'창 '+dlg);}
   await ctx.close();}
  // 3. 친구와 맞고 (모의)
  {const {ctx,p,errs,other}=await open('Matgo-friend.html');
@@ -86,11 +86,13 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
   T('친구 화면을 열면 혼자 맞고 판은 이어지지 않음(상태 없음)',await p.evaluate(()=>window.HJMatgoUI.state()===null));await ctx.close();}
  // 5. 돈·게임머니 말이 화면에 없음
  for(const pg of ['Sarang.html','Matgo-solo.html','Matgo-friend.html']){const {ctx,p}=await open(pg);const t=(await p.evaluate(()=>document.body.innerText)).replace(/[^.\n]*없어요/g,'');
-   const hit=(t.match(/(코인|베팅|배당|충전|환전|상금|랭킹|보상|구매)/g)||[]);T(pg+': 코인·베팅·충전·랭킹·보상 말 없음',hit.length===0,hit.join());await ctx.close();}
+   const hit=(t.match(/(코인|베팅|배당|충전|환전|상금|랭킹|보상|구매)/g)||[]);T(pg+': [검사 범위: 화면 글자 중 「…없어요」 안내 문장 제외] 코인·베팅·충전·랭킹·보상 말 없음',hit.length===0,hit.join());await ctx.close();}
+ // 5-2. 기능 검사: 돈·결제 관련 입력칸·결제 연결·외부 전송 코드 없음 (낱말 검사와 별개)
+ for(const pg of ['Sarang.html','Matgo-solo.html','Matgo-friend.html']){const {ctx,p}=await open(pg);const r=await p.evaluate(()=>({inp:document.querySelectorAll('input:not([type=range]),select,textarea,form').length,pay:[...document.querySelectorAll('a[href]')].filter(a=>/pay|toss|kakaopay|checkout|billing/i.test(a.href)).length}));T(pg+': 입력칸·결제 연결 0 (기능 검사)',r.inp===0&&r.pay===0,JSON.stringify(r));await ctx.close();}
  // 6. 좁은 화면·큰 글씨·가로 모드
  for(const [w,h,z] of [[340,740,1],[360,780,1],[390,844,1],[360,780,2],[844,390,1]]){for(const pg of ['Sarang.html','Matgo-solo.html','Matgo-friend.html']){
    const {ctx,p}=await open(pg,{w,h});if(z>1)await p.addStyleTag({content:'html{font-size:200%!important}.mg{font-size:34px!important}'});await p.waitForTimeout(150);
-   const r=await p.evaluate(()=>{const de=document.documentElement;const o=de.scrollWidth-de.clientWidth;const small=[...document.querySelectorAll('button,a.mg-btn,a.mg-lobby,#mg-hand .mg-card')].filter(e=>{const b=e.getBoundingClientRect();return b.width>0&&(b.height<44||b.width<44);}).map(e=>(e.id||e.textContent).slice(0,12));return {o,small};});
-   T(pg+' '+w+'×'+h+(z>1?' 글자200%':'')+': 가로 넘침 0·누르는 곳 44px 이상',r.o<=1&&r.small.length===0,'넘침 '+r.o+' 작음 '+r.small.join('/'));await ctx.close();}}
+   const r=await p.evaluate(()=>{const de=document.documentElement;const o=de.scrollWidth-de.clientWidth;const vis=e=>{const b=e.getBoundingClientRect();return b.width>0&&b.height>0;};const own=[...document.querySelectorAll('.mg button,.mg-ic,a.mg-btn,a.mg-lobby,#mg-hand .mg-card,#mg-em,.mg-room button')].filter(vis);const ownS=new Set(own);const small=own.filter(e=>{const b=e.getBoundingClientRect();return b.height<56||b.width<56;}).map(e=>'[사랑방]'+(e.id||e.textContent).trim().slice(0,12)).concat([...document.querySelectorAll('button,a')].filter(e=>vis(e)&&!ownS.has(e)&&!e.closest('footer,.site-foot')).filter(e=>{const b=e.getBoundingClientRect();return b.height<44;}).map(e=>'[공통]'+(e.id||e.textContent).trim().slice(0,12)));return {o,small};});
+   T(pg+' '+w+'×'+h+(z>1?' 글자200%':'')+': 가로 넘침 0·사랑방 단추 56px·공통 단추 44px 이상',r.o<=1&&r.small.length===0,'넘침 '+r.o+' 작음 '+r.small.join('/'));await ctx.close();}}
  await b.close();srv.close();console.log('합계: 통과 '+ok+' · 실패 '+bad);process.exit(bad?1:0);
 })();
