@@ -1,12 +1,11 @@
-# [시험 전용 2026-12-31 · 클로드] 5회차: 약국 기흥구 0줄 응답의 본문 확인(1건만). 인증키 값 기록 0.
-import os, urllib.request, urllib.parse, re
-KEY = os.environ.get("DATA_GO_KR_KEY", "").strip()
-URL = "https://apis.data.go.kr/B552657/ErmctInsttInfoInqireService/getParmacyListInfoInqire"
-for gu in ("용인시 기흥구", "용인시 처인구"):
-    q = {"serviceKey": KEY, "pageNo": "1", "numOfRows": "10", "Q0": "경기도", "Q1": gu}
+# [시험 전용 2026-12-31 · 클로드] 6회차: 새 받기 함수(시험판 autofix)가 실제 응답 구조를 통과하는지 — 서비스마다 1쪽만. 저장 없음, 키 기록 0.
+import importlib.util, os
+spec = importlib.util.spec_from_file_location("fd", os.path.join(os.path.dirname(__file__), "fetch_data.py"))
+fd = importlib.util.module_from_spec(spec); spec.loader.exec_module(fd)
+for name, path in [("응급", "ErmctInfoInqireService/getEgytListInfoInqire"), ("약국", "ErmctInsttInfoInqireService/getParmacyListInfoInqire")]:
+    fd.STOP["why"] = ""
     try:
-        with urllib.request.urlopen(URL + "?" + urllib.parse.urlencode(q, safe=":/"), timeout=60) as r:
-            b = r.read().decode("utf-8", "replace")
-            print(f"[{gu}] HTTP={r.status} 줄수={b.count('<item>')} 머리={re.sub(r'<items>.*', '', b, flags=re.S)[:400].replace(KEY,'[키]')}")
+        items, total = fd.call_page(path, {"Q0": "경기도", "Q1": "용인시 처인구"}, 1)
+        print(f"[{name}] 성공 줄 {len(items)} 전체 {total}")
     except Exception as e:
-        print(f"[{gu}] 실패 {type(e).__name__}")
+        print(f"[{name}] 실패 {fd.safe_reason(e)}")

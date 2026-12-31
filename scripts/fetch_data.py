@@ -1,7 +1,7 @@
 # 용인 응급의료기관·약국 자료를 공공데이터포털에서 받아 data/ 폴더에 저장합니다.
 # 인증키는 환경변수 DATA_GO_KR_KEY 로만 읽고, 화면·기록에 절대 출력하지 않습니다.
 import json
-import re, os, sys, time, urllib.parse, urllib.request
+import re, os, sys, time, ssl, socket, http.client, urllib.parse, urllib.request, urllib.error
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
 
@@ -11,29 +11,123 @@ GU = ["처인구", "기흥구", "수지구"]
 KST = timezone(timedelta(hours=9))
 OUT = os.path.join(os.path.dirname(__file__), "..", "data")
 
+# [2026-12-31 · 대표 지시 「자동 갱신 정상화 최우선」 · 피트 재검수 1회차 P1-1·P1-2]
+# 다시 부르기는 '일시 장애로 확인된 경우'만: 연결 끊김·시간 초과·연결 실패(인증서 오류 제외), 결과 코드 없는 HTTP 500·502·503·504.
+# 그 밖(HTTP 4xx, 결과 코드가 붙은 오류, 인증서 검증 실패, 응답 모양 이상)은 바로 멈추고, 이번 실행의 다른 구·다른 자료도 더 부르지 않음.
+# 단, 결과 코드 03(자료 없음)은 그 요청만 실패로 보고 실행 전체는 멈추지 않음(예전 동작과 같음).
+RETRY_HTTP = {500, 502, 503, 504}
+WAITS = (5, 15)                           # 일시 장애는 5초·15초 쉬고 다시(한 쪽에 최대 3번, 예전과 같은 횟수)
+
+
+class CheckError(RuntimeError):
+    """[피트 재검수2] 이 프로그램이 직접 만든 실패 문구. 상태 파일·기록에는 이 종류의 문구만 그대로 남긴다."""
+
+
+class ApiStop(CheckError):
+    """다시 불러도 안 되는 거절. 한 번 나오면 이번 실행의 다른 구·다른 자료도 더 부르지 않음."""
+
+
+STOP = {"why": ""}
+
+
+def safe_reason(e):
+    """[피트 재검수2 P1-2] 상태 파일·실행 기록에 남길 실패 이유.
+    이 프로그램이 직접 만든 문구(CheckError)만 그대로 남기고, 그 밖의 오류는 원문을 버리고 '처리 중 오류' 하나로 바꾼다.
+    직접 만든 문구라도 인증키·주소 모양이 섞이면(방어) 같은 문구로 바꾼다."""
+    if not isinstance(e, CheckError):
+        return "처리 중 오류"
+    t = str(e)[:200]
+    if (KEY and KEY in t) or "://" in t or "servicekey" in t.lower():
+        return "처리 중 오류"
+    return t
+
+
+def _codes(body):
+    """응답 본문의 결과 코드 — 두 형식(response/header/resultCode, OpenAPI_ServiceResponse/cmmMsgHeader/returnReasonCode)을 모두 읽음. 숫자만, 4자리까지."""
+    try:
+        root = ET.fromstring(body)
+    except Exception:
+        return None, ""
+    c = (root.findtext(".//resultCode") or root.findtext(".//returnReasonCode") or "").strip()
+    if not re.fullmatch(r"[0-9]{1,4}", c):   # [피트 재검수3] 결과 코드는 숫자 1~4자리 원본 그대로만 인정(섞인 글자를 걸러 맞추지 않음)
+        return root, ("" if not c else "모양이상")
+    return root, c
+
+
+def _transient(err):
+    """[피트 재검수2 P1-1] 다시 불러도 되는 '일시 장애'만 참: 시간 초과, 상대가 연결을 끊음·재설정, 응답이 중간에 끊김, 이름 찾기 일시 실패.
+    인증서 오류·연결 거부·주소 없음 등 그 밖은 거짓(바로 멈춤)."""
+    if isinstance(err, ssl.SSLError):
+        return False
+    if isinstance(err, (TimeoutError, socket.timeout, http.client.RemoteDisconnected, ConnectionResetError,
+                        ConnectionAbortedError, http.client.IncompleteRead)):
+        return True
+    if isinstance(err, socket.gaierror) and err.errno == socket.EAI_AGAIN:
+        return True
+    return False
+
+
+def _stop(msg):
+    STOP["why"] = msg
+    return ApiStop(msg)
+
+
 def call_page(path, params, page):
+    """한 쪽 받기. 실패 이유는 정해 둔 문구만 남긴다(주소·인증키·오류 원문은 남기지 않음)."""
+    if STOP["why"]:
+        raise ApiStop(STOP["why"] + " — 이번 실행에서 더 부르지 않음")
     q = {"serviceKey": KEY, "pageNo": str(page), "numOfRows": "200"}
     q.update(params)
     url = f"{BASE}/{path}?" + urllib.parse.urlencode(q, safe=":/")
-    last = None
+    last = "공공데이터 요청 실패 (알 수 없는 오류)"
     for i in range(3):
         try:
             with urllib.request.urlopen(url, timeout=30) as r:
                 body = r.read()
-            root = ET.fromstring(body)
-            code = (root.findtext(".//resultCode") or "").strip()
-            if code not in ("00", ""):
-                raise RuntimeError("API 결과 코드 " + code + " " + (root.findtext(".//resultMsg") or ""))
-            items = [{c.tag: (c.text or "").strip() for c in it} for it in root.iter("item")]
-            total_text = root.findtext(".//totalCount")
-            total = int(total_text) if total_text is not None else None
-            if total is not None and total < 0:
-                raise ValueError("invalid totalCount")
-            return items, total
-        except Exception as e:  # 키가 들어간 주소는 오류 문구에 넣지 않음
-            last = "공공데이터 요청 실패 (" + type(e).__name__ + ")"
-            time.sleep(3)
-    raise RuntimeError(last)
+        except urllib.error.HTTPError as e:  # 키가 들어간 주소는 오류 문구에 넣지 않음
+            try:
+                hb = e.read(4000)
+            except Exception:
+                hb = b""
+            _, rc = _codes(hb)
+            last = "공공데이터 요청 실패 (HTTP " + str(int(e.code)) + (" · 코드 " + rc if rc else "") + ")"
+            if rc or e.code not in RETRY_HTTP:
+                raise _stop(last)
+        except urllib.error.URLError as e:
+            if isinstance(getattr(e, "reason", None), ssl.SSLError):
+                raise _stop("공공데이터 요청 실패 (인증서 확인 실패)")
+            if not _transient(getattr(e, "reason", None)):
+                raise _stop("공공데이터 요청 실패 (연결 오류)")
+            last = "공공데이터 요청 실패 (연결 실패)"
+        except Exception as e:
+            if not _transient(e):
+                raise _stop("공공데이터 요청 실패 (알 수 없는 오류)")
+            last = "공공데이터 요청 실패 (연결 끊김)" if not isinstance(e, (TimeoutError, socket.timeout)) else "공공데이터 요청 실패 (시간 초과)"
+        else:
+            root, code = _codes(body)
+            if root is None:
+                raise _stop("공공데이터 요청 실패 (응답 모양 이상)")
+            if code in ("", "모양이상"):
+                raise _stop("공공데이터 요청 실패 (응답 모양 이상)")   # [피트 재검수2·3] 결과 코드가 없거나 모양이 틀린 응답을 빈 자료로 보지 않음
+            if code not in ("00", "0"):
+                msg = "공공데이터 요청 실패 (결과 코드 " + code + ")"
+                if code == "03":
+                    raise CheckError(msg)
+                raise _stop(msg)
+            # [피트 재검수3] 정상 응답 구조를 엄격히 확인: <response><header><resultCode/></header><body><items/>…<totalCount/></body></response>
+            hdr, bdy = root.find("header"), root.find("body")
+            tt = bdy.find("totalCount") if bdy is not None else None
+            if (root.tag != "response" or hdr is None or (hdr.findtext("resultCode") or "").strip() != code
+                    or bdy is None or bdy.find("items") is None or tt is None):
+                raise _stop("공공데이터 요청 실패 (응답 모양 이상)")
+            total_text = (tt.text or "").strip()
+            if not re.fullmatch(r"[0-9]{1,7}", total_text):
+                raise _stop("공공데이터 요청 실패 (응답 모양 이상)")
+            items = [{c.tag: (c.text or "").strip() for c in it} for it in bdy.find("items").findall("item")]
+            return items, int(total_text)
+        if i < len(WAITS):
+            time.sleep(WAITS[i])
+    raise CheckError(last)
 
 def call(path, params):
     rows = []
@@ -44,19 +138,19 @@ def call(path, params):
         if page == 1:
             expected_total = total
         elif total != expected_total:
-            raise RuntimeError("조회 중 자료 건수가 바뀌어 기존 자료를 유지합니다.")
+            raise CheckError("조회 중 자료 건수가 바뀌어 기존 자료를 유지합니다.")
         if items and items == previous_page:
-            raise RuntimeError("같은 페이지가 반복되어 기존 자료를 유지합니다.")
+            raise CheckError("같은 페이지가 반복되어 기존 자료를 유지합니다.")
         rows.extend(items)
         if expected_total is not None:
             if len(rows) == expected_total:
                 return rows
             if not items or len(rows) > expected_total:
-                raise RuntimeError("전체 건수와 수집 건수가 달라 기존 자료를 유지합니다.")
+                raise CheckError("전체 건수와 수집 건수가 달라 기존 자료를 유지합니다.")
         elif len(items) < 200:
             return rows
         previous_page = items
-    raise RuntimeError("페이지 한도를 초과하여 기존 자료를 유지합니다.")
+    raise CheckError("페이지 한도를 초과하여 기존 자료를 유지합니다.")
 
 def fetch(path, label):
     rows = []
@@ -111,28 +205,28 @@ def check_values(rows):
             if k in ("wgs84Lat", "wgs84Lon") and isinstance(v, (int, float)) and not isinstance(v, bool):
                 v = r[k] = repr(float(v))   # 예: 37.5 → '37.5' (아래 좌표 모양 검사를 그대로 거침)
             if not isinstance(v, str):
-                raise RuntimeError(f"'{k}' 칸에 글자가 아닌 값이 있어 저장하지 않습니다.")
+                raise CheckError(f"'{k}' 칸에 글자가 아닌 값이 있어 저장하지 않습니다.")
             if _CTRL.search(v):
-                raise RuntimeError(f"'{k}' 칸에 보이지 않는 조절 문자가 있어 저장하지 않습니다.")
+                raise CheckError(f"'{k}' 칸에 보이지 않는 조절 문자가 있어 저장하지 않습니다.")
             if k in _SAFE_FORMAT and not _SAFE_FORMAT[k].match(v):
-                raise RuntimeError(f"'{k}' 칸의 값 모양이 식별값과 달라 저장하지 않습니다.")
+                raise CheckError(f"'{k}' 칸의 값 모양이 식별값과 달라 저장하지 않습니다.")
             if k in _FIELD_FORMAT and not _FIELD_FORMAT[k].match(v):
-                raise RuntimeError(f"'{k}' 칸의 값 모양이 정해진 모양과 달라 저장하지 않습니다.")
+                raise CheckError(f"'{k}' 칸의 값 모양이 정해진 모양과 달라 저장하지 않습니다.")
             if k.startswith("dutyTime"):
                 m = _TIME.match(v)
                 if not m or int(m.group(1)) > 25 or int(m.group(2)) > 59:
-                    raise RuntimeError(f"'{k}' 칸이 운영 시각(4자리) 모양이 아니라 저장하지 않습니다.")
+                    raise CheckError(f"'{k}' 칸이 운영 시각(4자리) 모양이 아니라 저장하지 않습니다.")
             if k in ("dutyName", "dutyAddr") and len(v) > 200:          # 빈 이름·주소 줄은 drop_blank_rows가 세어 뺌(5% 넘으면 저장 안 함)
-                raise RuntimeError(f"'{k}' 칸이 너무 길어 저장하지 않습니다.")
+                raise CheckError(f"'{k}' 칸이 너무 길어 저장하지 않습니다.")
             if k in ("wgs84Lat", "wgs84Lon"):
                 lo, hi = _LAT if k == "wgs84Lat" else _LON
                 # [v08 2026-12-22 · 취합 v04 ④1] 화면(medical-maps.js okField)·저장 장치와 같은 모양만: 위도 '숫자2.숫자1~15', 경도 '숫자3.숫자1~15'
                 #  ('37e0'·' 37.1 '·'3_7.5'·'37'처럼 float()만 통과하는 모양은 화면이 약국 자료 전체를 거부하므로 여기서 먼저 막음)
                 if not (_COORD_LAT if k == "wgs84Lat" else _COORD_LON).match(v):
-                    raise RuntimeError(f"'{k}' 칸이 좌표 모양(소수)이 아니라 저장하지 않습니다.")
+                    raise CheckError(f"'{k}' 칸이 좌표 모양(소수)이 아니라 저장하지 않습니다.")
                 f = float(v)
                 if not (lo <= f <= hi):
-                    raise RuntimeError(f"'{k}' 칸이 우리나라 범위 밖이라 저장하지 않습니다.")
+                    raise CheckError(f"'{k}' 칸이 우리나라 범위 밖이라 저장하지 않습니다.")
     return rows
 
 def dedupe(rows):
@@ -219,8 +313,8 @@ def write_bundle(items):
             if os.path.exists(tmp):
                 os.remove(tmp)
         if bad:
-            raise RuntimeError("자료 파일 교체 중 오류가 났고 되돌리기도 실패(복구 실패: " + ", ".join(bad) + "). 저장하지 않습니다. 사람 확인 필요.") from e
-        raise RuntimeError("자료 파일 교체 중 오류가 나서 바꾼 파일을 원래대로 되돌렸습니다.") from e
+            raise CheckError("자료 파일 교체 중 오류가 났고 되돌리기도 실패(복구 실패: " + ", ".join(bad) + "). 저장하지 않습니다. 사람 확인 필요.") from e
+        raise CheckError("자료 파일 교체 중 오류가 나서 바꾼 파일을 원래대로 되돌렸습니다.") from e
 
 def _norm(v):
     return _SPACES.sub(" ", unicodedata.normalize("NFKC", v))
@@ -299,14 +393,14 @@ def check_required(rows):
     """[v07 · 피트 v06 P1] 모든 줄에 기관 코드(hpid)가 있어야 함 — 화면(HJ-008)과 기준 자료 검사가 기관 코드 없는 자료를 통째로 거부하므로 받기 단계에서 먼저 막음(저장 안 함)."""
     miss = sum(1 for r in rows if not isinstance(r.get("hpid"), str) or not r.get("hpid").strip())
     if miss:
-        raise RuntimeError(f"기관 코드가 없는 줄이 {miss}건 있어 저장하지 않고 기존 자료를 유지합니다.")
+        raise CheckError(f"기관 코드가 없는 줄이 {miss}건 있어 저장하지 않고 기존 자료를 유지합니다.")
     return rows
 
 def drop_blank_rows(rows):
     """(남은 줄, 뺀 줄 수)를 돌려준다."""
     bad = [r for r in rows if not (r.get("dutyName") or "").strip() or not (r.get("dutyAddr") or "").strip()]
     if len(bad) > len(rows) * MAX_BAD_RATIO:
-        raise RuntimeError(f"이름·주소 빠진 자료가 {len(bad)}건이라 저장하지 않고 기존 자료를 유지합니다.")
+        raise CheckError(f"이름·주소 빠진 자료가 {len(bad)}건이라 저장하지 않고 기존 자료를 유지합니다.")
     return [r for r in rows if r not in bad], len(bad)
 
 _GU_RE = re.compile(r"^경기도\s*용인시\s*(처인구|기흥구|수지구)(?=\s|,|\(|$)")
@@ -419,28 +513,28 @@ def main():
             check_values(rows)
             rows = mask_mobile(rows)
             if not rows:
-                raise RuntimeError("0건")
+                raise CheckError("0건")
             if leftover_mobile(rows):
-                raise RuntimeError("휴대폰 번호로 보이는 값이 남아 저장하지 않고 기존 자료를 유지합니다.")
+                raise CheckError("휴대폰 번호로 보이는 값이 남아 저장하지 않고 기존 자료를 유지합니다.")
             rows, removed = drop_blank_rows(rows)
             check_required(rows)
             # [v06 · 피트 v05 F2] 주소에서 구를 정확히 하나 뽑지 못한 줄(용인 3개 구 밖·모양 이상)이 있으면 저장하지 않음
             outside = sum(1 for r in rows if gu_of(r.get("dutyAddr")) is None)
             if outside:
                 status.setdefault("사람확인필요", []).append(name)
-                raise RuntimeError(f"주소에서 용인시 구를 찾지 못한 줄이 {outside}건 있어 저장하지 않습니다. 사람 확인 필요.")
+                raise CheckError(f"주소에서 용인시 구를 찾지 못한 줄이 {outside}건 있어 저장하지 않습니다. 사람 확인 필요.")
             n0 = len(rows)
             rows, dup = dedupe(rows)
             if dup > n0 * MAX_DUP_RATIO:
-                raise RuntimeError(f"같은 기관이 {dup}건 겹쳐 수집 이상으로 보고 저장하지 않습니다.")
+                raise CheckError(f"같은 기관이 {dup}건 겹쳐 수집 이상으로 보고 저장하지 않습니다.")
             cc = code_conflicts(rows)       # 실제 운영 자료에도 6건(1.4%) 있음 → 기록하고, 5% 넘을 때만 수집 이상으로 봄(화면은 이름·주소가 겹치는 약국을 이미 '보류'로 숨김)
             if cc > len(rows) * MAX_DUP_RATIO:
                 status.setdefault("사람확인필요", []).append(name)
-                raise RuntimeError(f"이름·주소가 같은데 기관 코드가 다른 줄이 {cc}건으로 많아 저장하지 않습니다. 사람 확인 필요.")
+                raise CheckError(f"이름·주소가 같은데 기관 코드가 다른 줄이 {cc}건으로 많아 저장하지 않습니다. 사람 확인 필요.")
             prev_data, prev_state = _read_prev(os.path.join(OUT, name + ".json"), allowed)
             if prev_state == "손상":
                 status.setdefault("사람확인필요", []).append(name)
-                raise RuntimeError("이전 자료 파일이 손상됐거나 검사를 통과하지 못해 비교할 수 없어 저장하지 않습니다. 사람 확인 필요.")
+                raise CheckError("이전 자료 파일이 손상됐거나 검사를 통과하지 못해 비교할 수 없어 저장하지 않습니다. 사람 확인 필요.")
             prev = int(prev_data.get("건수") or 0)
             held = check_drop(name, rows, prev_data.get("목록") or [], prev, pending_old)
             if held:
@@ -448,7 +542,7 @@ def main():
                     pending_new[name] = held[1]
                 else:
                     status.setdefault("사람확인필요", []).append(name)
-                raise RuntimeError(held[0])
+                raise CheckError(held[0])
             ready[name] = rows
             status[name] = {"상태": "수집 성공", "건수": len(rows), "구별": gu_counts(rows)}
             if dup:
@@ -459,8 +553,8 @@ def main():
                 status[name]["빼낸 줄"] = {"건수": removed, "이유": "이름 또는 주소 없음"}
         except Exception as e:
             ok = False
-            status[name] = {"상태": "실패", "반영": "아니오", "이유": str(e)[:200]}
-            print(label, "실패:", str(e)[:200])
+            status[name] = {"상태": "실패", "반영": "아니오", "이유": safe_reason(e)}
+            print(label, "실패:", safe_reason(e))
     # [v06 · 피트 v05 F4] 두 자료가 모두 통과했을 때만 함께 반영(하나라도 실패하면 아무 자료도 바꾸지 않음 → 상태 표시와 실제 게시 파일이 늘 같음)
     for name in ready:
         if ok:
@@ -476,7 +570,7 @@ def main():
             write_bundle([(os.path.join(OUT, n + ".json"), {"확인한 때": now, "건수": len(r), "목록": r}) for n, r in ready.items()]
                          + [(os.path.join(OUT, "status.json"), status)])
         except Exception as e:
-            fail = {"확인한 때": now, "상태": "실패", "이유": str(e)[:200]}
+            fail = {"확인한 때": now, "상태": "실패", "이유": safe_reason(e)}
             for n in ready:
                 fail[n] = {"상태": "실패", "반영": "아니오", "이유": "묶음 저장 실패"}
             if "복구 실패" in str(e):
@@ -485,7 +579,7 @@ def main():
                 write_json_atomic(os.path.join(OUT, "status.json"), fail)
             except Exception:
                 pass
-            print("저장 실패:", str(e)[:200])
+            print("저장 실패:", safe_reason(e))
             sys.exit(1)
         sys.exit(0)
     write_json_atomic(os.path.join(OUT, "status.json"), status)
