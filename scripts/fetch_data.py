@@ -49,7 +49,9 @@ def _codes(body):
     except Exception:
         return None, ""
     c = (root.findtext(".//resultCode") or root.findtext(".//returnReasonCode") or "").strip()
-    return root, re.sub(r"[^0-9]", "", c)[:4]
+    if not re.fullmatch(r"[0-9]{1,4}", c):   # [피트 재검수3] 결과 코드는 숫자 1~4자리 원본 그대로만 인정(섞인 글자를 걸러 맞추지 않음)
+        return root, ("" if not c else "모양이상")
+    return root, c
 
 
 def _transient(err):
@@ -105,19 +107,24 @@ def call_page(path, params, page):
             root, code = _codes(body)
             if root is None:
                 raise _stop("공공데이터 요청 실패 (응답 모양 이상)")
-            if code == "":
-                raise _stop("공공데이터 요청 실패 (응답 모양 이상)")   # [피트 재검수2] 결과 코드가 없는 응답을 빈 자료로 보지 않음
+            if code in ("", "모양이상"):
+                raise _stop("공공데이터 요청 실패 (응답 모양 이상)")   # [피트 재검수2·3] 결과 코드가 없거나 모양이 틀린 응답을 빈 자료로 보지 않음
             if code not in ("00", "0"):
                 msg = "공공데이터 요청 실패 (결과 코드 " + code + ")"
                 if code == "03":
                     raise CheckError(msg)
                 raise _stop(msg)
-            items = [{c.tag: (c.text or "").strip() for c in it} for it in root.iter("item")]
-            total_text = (root.findtext(".//totalCount") or "").strip()
-            if total_text and not total_text.isdigit():
+            # [피트 재검수3] 정상 응답 구조를 엄격히 확인: <response><header><resultCode/></header><body><items/>…<totalCount/></body></response>
+            hdr, bdy = root.find("header"), root.find("body")
+            tt = bdy.find("totalCount") if bdy is not None else None
+            if (root.tag != "response" or hdr is None or (hdr.findtext("resultCode") or "").strip() != code
+                    or bdy is None or bdy.find("items") is None or tt is None):
                 raise _stop("공공데이터 요청 실패 (응답 모양 이상)")
-            total = int(total_text) if total_text else None
-            return items, total
+            total_text = (tt.text or "").strip()
+            if not re.fullmatch(r"[0-9]{1,7}", total_text):
+                raise _stop("공공데이터 요청 실패 (응답 모양 이상)")
+            items = [{c.tag: (c.text or "").strip() for c in it} for it in bdy.find("items").findall("item")]
+            return items, int(total_text)
         if i < len(WAITS):
             time.sleep(WAITS[i])
     raise CheckError(last)

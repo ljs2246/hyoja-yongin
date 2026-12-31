@@ -145,6 +145,31 @@ class CallPageReasonTests(unittest.TestCase):
                 self.assertEqual(str(c.exception), "공공데이터 요청 실패 (응답 모양 이상)")
                 self.assertEqual(op.call_count, 1)
 
+    def test_bad_structure_or_code_not_empty_data(self):   # [피트 재검수3] 코드 모양·응답 구조가 틀리면 빈 자료로 보지 않음
+        import io
+        class R(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        bad = [b"<response><header><resultCode>0 0</resultCode></header><body><items/><totalCount>0</totalCount></body></response>",
+               b"<response><header><resultCode>A00</resultCode></header><body><items/><totalCount>0</totalCount></body></response>",
+               b"<response><header><resultCode>00</resultCode></header></response>",
+               b"<response><header><resultCode>00</resultCode></header><body><totalCount>0</totalCount></body></response>",
+               b"<response><header><resultCode>00</resultCode></header><body><items/></body></response>",
+               b"<response><header><resultCode>00</resultCode></header><body><items/><totalCount>abc</totalCount></body></response>",
+               b"<other><header><resultCode>00</resultCode></header><body><items/><totalCount>0</totalCount></body></other>",
+               b"<response><body><resultCode>00</resultCode><items/><totalCount>0</totalCount></body></response>"]
+        for body in bad:
+            data.STOP["why"] = ""
+            with self.subTest(body=body[:60]), patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=lambda *a, **k: R(body)) as op, patch.object(data.time, "sleep"):
+                with self.assertRaises(RuntimeError) as c:
+                    data.call_page("path", {}, 1)
+                self.assertEqual(str(c.exception), "공공데이터 요청 실패 (응답 모양 이상)")
+                self.assertEqual(op.call_count, 1)
+        ok = b"<response><header><resultCode>00</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items></items><numOfRows>200</numOfRows><pageNo>1</pageNo><totalCount>0</totalCount></body></response>"
+        data.STOP["why"] = ""
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=lambda *a, **k: R(ok)):
+            self.assertEqual(data.call_page("path", {}, 1), ([], 0))
+
     def test_safe_reason_allowlist(self):    # [피트 재검수2 P1-2] 이 프로그램이 만든 문구(CheckError)만 그대로, 그 밖은 정해 둔 문구
         with patch.object(data, "KEY", "abc123"):
             self.assertEqual(data.safe_reason(data.CheckError("공공데이터 요청 실패 (HTTP 403 · 코드 30)")), "공공데이터 요청 실패 (HTTP 403 · 코드 30)")
