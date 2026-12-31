@@ -113,19 +113,45 @@ class CallPageReasonTests(unittest.TestCase):
 
     def test_only_transient_retries(self):   # 일시 장애(연결 실패·시간 초과·코드 없는 503)만 3번
         from urllib.error import URLError
-        for err in (URLError("temporary failure"), TimeoutError(), self._http(503)):
+        import socket
+        from http.client import RemoteDisconnected, IncompleteRead
+        for err in (URLError(TimeoutError()), URLError(ConnectionResetError()), URLError(socket.gaierror(socket.EAI_AGAIN, "x")),
+                    TimeoutError(), ConnectionResetError(), RemoteDisconnected("x"), IncompleteRead(b""), self._http(503)):
             data.STOP["why"] = ""
             with self.subTest(err=type(err).__name__), patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=err) as op, patch.object(data.time, "sleep"):
                 with self.assertRaises(RuntimeError):
                     data.call_page("path", {}, 1)
                 self.assertEqual(op.call_count, 3)
 
-    def test_safe_reason_allowlist(self):    # [피트 재검수1 P1-2] 허용 문구만 남김
+    def test_nontransient_connection_errors_stop(self):   # [피트 재검수2 P1-1] 일시 장애가 아닌 연결 오류는 1번만
+        import socket
+        for err in (URLError("unknown url type"), URLError(ConnectionRefusedError()), URLError(socket.gaierror(socket.EAI_NONAME, "x")), OSError("x"), ValueError("x")):
+            data.STOP["why"] = ""
+            with self.subTest(err=repr(err)[:40]), patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=err) as op, patch.object(data.time, "sleep"):
+                with self.assertRaises(RuntimeError):
+                    data.call_page("path", {}, 1)
+                self.assertEqual(op.call_count, 1)
+
+    def test_missing_result_code_not_empty_data(self):   # [피트 재검수2 P1-1] 결과 코드 없는 응답을 빈 자료로 보지 않음
+        import io
+        class R(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        for body in (b"<response><body><items></items></body></response>", b"<html><body>maintenance</body></html>", b"not xml"):
+            data.STOP["why"] = ""
+            with self.subTest(body=body[:15]), patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=lambda *a, **k: R(body)) as op, patch.object(data.time, "sleep"):
+                with self.assertRaises(RuntimeError) as c:
+                    data.call_page("path", {}, 1)
+                self.assertEqual(str(c.exception), "공공데이터 요청 실패 (응답 모양 이상)")
+                self.assertEqual(op.call_count, 1)
+
+    def test_safe_reason_allowlist(self):    # [피트 재검수2 P1-2] 이 프로그램이 만든 문구(CheckError)만 그대로, 그 밖은 정해 둔 문구
         with patch.object(data, "KEY", "abc123"):
-            self.assertEqual(data.safe_reason(RuntimeError("공공데이터 요청 실패 (HTTP 403 · 코드 30)")), "공공데이터 요청 실패 (HTTP 403 · 코드 30)")
-            self.assertEqual(data.safe_reason(KeyError("hpid")), "'hpid'")
-            for bad in ("Errno 2 No such file: /tmp/x", "abc123", "x?serviceKey=zz", "'secretField'", "invalid totalCount"):
-                self.assertEqual(data.safe_reason(RuntimeError(bad)), "처리 중 오류", bad)
+            self.assertEqual(data.safe_reason(data.CheckError("공공데이터 요청 실패 (HTTP 403 · 코드 30)")), "공공데이터 요청 실패 (HTTP 403 · 코드 30)")
+            self.assertEqual(data.safe_reason(data.CheckError("'hpid' 칸이 너무 길어 저장하지 않습니다.")), "'hpid' 칸이 너무 길어 저장하지 않습니다.")
+            for bad in (RuntimeError("가나다 123"), KeyError("hpid"), OSError("Errno 2 /tmp/x"), ValueError("invalid"),
+                        data.CheckError("x abc123"), data.CheckError("https://h/?a=1"), data.CheckError("serviceKey=zz")):
+                self.assertEqual(data.safe_reason(bad), "처리 중 오류", repr(bad))
 
     def test_400_no_retry(self):
         with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=self._http(400)) as op, patch.object(data.time, "sleep"):
