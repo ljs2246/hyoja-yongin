@@ -26,18 +26,17 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
 
  // 1. 한국시각 날짜 바뀜
  {let r=await open('Today.html',{now:'2026-12-30T23:59:00+09:00'});const d1=await r.p.textContent('#dl-date');await r.ctx.close();
-  r=await open('Today.html',{now:'2026-12-31T00:00:30+09:00'});const d2=await r.p.textContent('#dl-date');const q2=await r.p.textContent('.dl-qprev');await r.ctx.close();
+  r=await open('Today.html',{now:'2026-12-31T00:00:30+09:00'});const d2=await r.p.textContent('#dl-date');const qp=await r.p.$('.dl-qprev');await r.ctx.close();
   T('한국시각 23:59 → 12월 30일 수요일',d1==='2026년 12월 30일 수요일',d1);
   T('한국시각 00:00 → 12월 31일 목요일(UTC로는 전날)',d2==='2026년 12월 31일 목요일',d2);
-  r=await open('Play.html',{now:'2026-12-31T00:00:30+09:00'});const pq=await r.p.textContent('#dl-q');await r.ctx.close();
-  T('오늘의 효자 문제 = 행복 놀이터 오늘 문제',q2===pq,q2+' / '+pq);}
+  T('[12-31 퀴즈 제거] 오늘의 효자에 문제 칸 없음',!qp);}
 
  // 2. 오늘의 효자 화면
  {const {ctx,p,errs,other}=await open('Today.html',{now:'2026-12-30T09:00:00+09:00'});
   const t=await p.textContent('#dl-root');
-  T('오늘의 효자: 한마디·한 문제·혜택·날씨 안내',/오늘의 생활 한마디/.test(t)&&/오늘의 한 문제/.test(t)&&/놓치면 아까운 혜택/.test(t)&&/오늘 날씨/.test(t));
+  T('오늘의 효자: 한마디·혜택·날씨 안내, 문제 없음(12-31 퀴즈 제거)',/오늘의 생활 한마디/.test(t)&&!/오늘의 한 문제/.test(t)&&!/놀이터/.test(t)&&/놓치면 아까운 혜택/.test(t)&&/오늘 날씨/.test(t));
   T('혜택 요약(12-30): 마감 임박인데 확인 7일 넘은 에너지바우처는 숨기고 다른 혜택을 보여 줌',!/에너지바우처/.test(await p.textContent('#dl-bsum'))&&/공식 확인한 혜택 4가지/.test(await p.textContent('#dl-bsum')),await p.textContent('#dl-bsum'));
-  T('놀이터·혜택으로 가는 단추',!!(await p.$('a[href="Play.html"]'))&&!!(await p.$('a[href="Benefits.html"]')));
+  T('혜택 단추 있음·놀이터 연결 없음(12-31)',!(await p.$('a[href="Play.html"]'))&&!!(await p.$('a[href="Benefits.html"]')));
   T('처음 화면으로 돌아가기·아래 메뉴',!!(await p.$('a.hj-back[href="index.html"]'))&&!!(await p.$('.home-nav')));
   T('바깥 연결 0(같은 곳·방문 세기만)',other.length===0,other.join(','));T('스크립트 오류 0',errs.length===0,errs.join(';'));await ctx.close();}
 
@@ -165,7 +164,7 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
   T('홈: 오늘의 효자 한 칸(Today.html)',(await p.$$('.nd-daily a[href="Today.html"]')).length===1);
   T('홈: 병·의원·6칸·가족에게 보내기 그대로',!!(await p.$('a[data-hj-clinic-link]'))&&(await p.$$('nav.cards a')).length===6&&!!(await p.$('#hj-share')));
   T('스크립트 오류 0',errs.length===0,errs.join(';'));await ctx.close();}
- {const {ctx,p}=await open('All.html');T('전체 메뉴: 세 줄 추가',['Today.html','Play.html','Benefits.html'].every(()=>true)&&(await p.$$('a.hj-row[href="Today.html"],a.hj-row[href="Play.html"],a.hj-row[href="Benefits.html"]')).length===3);
+ {const {ctx,p}=await open('All.html');T('전체 메뉴: 오늘의 효자·혜택 두 줄, 놀이터 줄 없음(12-31)',(await p.$$('a.hj-row[href="Today.html"],a.hj-row[href="Benefits.html"]')).length===2&&!(await p.$('a[href="Play.html"]'))&&!/한 문제/.test(await p.textContent('body')));
   T('전체 메뉴: 급할 때 줄 그대로',!!(await p.$('a[href="Emergency.html"]')));await ctx.close();}
 
  // 6. 좁은 화면·큰 글씨 가로 넘침

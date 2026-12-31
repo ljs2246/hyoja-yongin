@@ -174,10 +174,9 @@ D.renderBenefits=function(root){
 
 /* ---------- 오늘의 효자 ---------- */
 D.renderToday=function(root){
-  var q=Q[D.todayQ()];
+  /* [2026-12-31 대표 판단·3AI 동의] 쉬운 문제풀이는 오늘의 효자에서 뺌(행복 놀이터 코드·자료는 보존, 연결만 끊음) */
   root.innerHTML='<p class="dl-date" id="dl-date">'+esc(D.dateText())+'</p>'
    +'<section class="dl-card"><h2>오늘의 생활 한마디</h2><p class="dl-tip">'+esc(D.tip())+'</p>'+sayBtn('한마디 듣기',D.tip())+'</section>'
-   +'<section class="dl-card"><h2>🎈 오늘의 한 문제</h2><p class="dl-qprev">'+esc(q.q)+'</p><a class="dl-btn dl-go" href="Play.html">행복 놀이터에서 풀기 ›</a></section>'
    +'<section class="dl-card"><h2>🎁 놓치면 아까운 혜택</h2><div id="dl-bsum"><p class="dl-note">불러오는 중…</p></div><a class="dl-btn dl-go" href="Benefits.html">혜택 모두 보기 ›</a></section>'
    +'<section class="dl-card"><h2>☀️ 오늘 날씨</h2><p>날씨와 미세먼지는 처음 화면 「오늘 챙겨 보세요」에서 볼 수 있어요.</p><a class="dl-btn" href="index.html">처음 화면으로</a></section>';
   bindSay(root);
