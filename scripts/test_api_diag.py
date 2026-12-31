@@ -31,3 +31,4 @@ for name, path in T:
         except Exception as e:
             code, body, hd = "연결 실패 " + type(e).__name__ + " " + hide(str(e)), "", {}
         print(f"[{name}] 키{keyed} HTTP={code} {time.time()-t0:.1f}초 Server={hd.get('Server')} 본문={hide(body)}")
+# 3회차 2026-12-31 10:20 키 교체 뒤 확인
