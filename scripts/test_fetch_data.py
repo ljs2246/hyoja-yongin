@@ -62,6 +62,219 @@ class FetchTests(unittest.TestCase):
         self.assertNotIn("https", str(caught.exception))
 
 
+
+class CallPageReasonTests(unittest.TestCase):
+    """[2026-12-31] 실패 이유에 HTTP 번호·결과 코드를 남기고, 인증·한도 거절은 다시 부르지 않음."""
+    def setUp(self):
+        data.STOP["why"] = ""
+
+    def tearDown(self):
+        data.STOP["why"] = ""
+
+    def test_500_with_code_22_no_retry(self):   # [피트 P1-1 재현] 일일 한도 초과
+        body = b"<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>22</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>"
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=self._http(500, body)) as op, patch.object(data.time, "sleep"):
+            with self.assertRaises(RuntimeError):
+                data.call_page("path", {}, 1)
+        self.assertEqual(op.call_count, 1)
+
+    def test_code_formats_both_stop(self):   # [피트 재검수1 P1-1] 두 형식 모두 한도 초과(22)면 1번만
+        for body in (b"<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>22</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>",
+                     b"<response><header><resultCode>22</resultCode><resultMsg>LIMITED</resultMsg></header></response>"):
+            for http in (500, 503, 429):
+                data.STOP["why"] = ""
+                with self.subTest(http=http, body=body[:20]), patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=self._http(http, body)) as op, patch.object(data.time, "sleep"):
+                    with self.assertRaises(RuntimeError) as c:
+                        data.call_page("path", {}, 1)
+                    self.assertEqual(op.call_count, 1)
+                    self.assertIn("코드 22", str(c.exception))
+
+    def test_codes_21_29_and_ssl_stop(self):   # [피트 재검수1 P1-1] 코드 21·29, 인증서 확인 실패도 1번만
+        import io, ssl
+        from urllib.error import URLError
+        class R(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        cases = [lambda: R(b"<response><header><resultCode>21</resultCode></header></response>"),
+                 lambda: R(b"<response><header><resultCode>29</resultCode></header></response>")]
+        for mk in cases:
+            data.STOP["why"] = ""
+            with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=lambda *a, **k: mk()) as op, patch.object(data.time, "sleep"):
+                with self.assertRaises(RuntimeError):
+                    data.call_page("path", {}, 1)
+                self.assertEqual(op.call_count, 1)
+        data.STOP["why"] = ""
+        err = URLError(ssl.SSLCertVerificationError(1, "certificate verify failed https://apis.data.go.kr/?serviceKey=secret"))
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=err) as op, patch.object(data.time, "sleep"):
+            with self.assertRaises(RuntimeError) as c:
+                data.call_page("path", {}, 1)
+        self.assertEqual(op.call_count, 1)
+        self.assertEqual(str(c.exception), "공공데이터 요청 실패 (인증서 확인 실패)")
+
+    def test_only_transient_retries(self):   # 일시 장애(연결 실패·시간 초과·코드 없는 503)만 3번
+        from urllib.error import URLError
+        import socket
+        from http.client import RemoteDisconnected, IncompleteRead
+        for err in (URLError(TimeoutError()), URLError(ConnectionResetError()), URLError(socket.gaierror(socket.EAI_AGAIN, "x")),
+                    TimeoutError(), ConnectionResetError(), RemoteDisconnected("x"), IncompleteRead(b""), self._http(503)):
+            data.STOP["why"] = ""
+            with self.subTest(err=type(err).__name__), patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=err) as op, patch.object(data.time, "sleep"):
+                with self.assertRaises(RuntimeError):
+                    data.call_page("path", {}, 1)
+                self.assertEqual(op.call_count, 3)
+
+    def test_nontransient_connection_errors_stop(self):   # [피트 재검수2 P1-1] 일시 장애가 아닌 연결 오류는 1번만
+        import socket
+        for err in (URLError("unknown url type"), URLError(ConnectionRefusedError()), URLError(socket.gaierror(socket.EAI_NONAME, "x")), OSError("x"), ValueError("x")):
+            data.STOP["why"] = ""
+            with self.subTest(err=repr(err)[:40]), patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=err) as op, patch.object(data.time, "sleep"):
+                with self.assertRaises(RuntimeError):
+                    data.call_page("path", {}, 1)
+                self.assertEqual(op.call_count, 1)
+
+    def test_missing_result_code_not_empty_data(self):   # [피트 재검수2 P1-1] 결과 코드 없는 응답을 빈 자료로 보지 않음
+        import io
+        class R(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        for body in (b"<response><body><items></items></body></response>", b"<html><body>maintenance</body></html>", b"not xml"):
+            data.STOP["why"] = ""
+            with self.subTest(body=body[:15]), patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=lambda *a, **k: R(body)) as op, patch.object(data.time, "sleep"):
+                with self.assertRaises(RuntimeError) as c:
+                    data.call_page("path", {}, 1)
+                self.assertEqual(str(c.exception), "공공데이터 요청 실패 (응답 모양 이상)")
+                self.assertEqual(op.call_count, 1)
+
+    def test_bad_structure_or_code_not_empty_data(self):   # [피트 재검수3] 코드 모양·응답 구조가 틀리면 빈 자료로 보지 않음
+        import io
+        class R(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        bad = [b"<response><header><resultCode>0 0</resultCode></header><body><items/><totalCount>0</totalCount></body></response>",
+               b"<response><header><resultCode>A00</resultCode></header><body><items/><totalCount>0</totalCount></body></response>",
+               b"<response><header><resultCode>00</resultCode></header></response>",
+               b"<response><header><resultCode>00</resultCode></header><body><totalCount>0</totalCount></body></response>",
+               b"<response><header><resultCode>00</resultCode></header><body><items/></body></response>",
+               b"<response><header><resultCode>00</resultCode></header><body><items/><totalCount>abc</totalCount></body></response>",
+               b"<other><header><resultCode>00</resultCode></header><body><items/><totalCount>0</totalCount></body></other>",
+               b"<response><body><resultCode>00</resultCode><items/><totalCount>0</totalCount></body></response>"]
+        for body in bad:
+            data.STOP["why"] = ""
+            with self.subTest(body=body[:60]), patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=lambda *a, **k: R(body)) as op, patch.object(data.time, "sleep"):
+                with self.assertRaises(RuntimeError) as c:
+                    data.call_page("path", {}, 1)
+                self.assertEqual(str(c.exception), "공공데이터 요청 실패 (응답 모양 이상)")
+                self.assertEqual(op.call_count, 1)
+        ok = b"<response><header><resultCode>00</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items></items><numOfRows>200</numOfRows><pageNo>1</pageNo><totalCount>0</totalCount></body></response>"
+        data.STOP["why"] = ""
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=lambda *a, **k: R(ok)):
+            self.assertEqual(data.call_page("path", {}, 1), ([], 0))
+
+    def test_safe_reason_allowlist(self):    # [피트 재검수2 P1-2] 이 프로그램이 만든 문구(CheckError)만 그대로, 그 밖은 정해 둔 문구
+        with patch.object(data, "KEY", "abc123"):
+            self.assertEqual(data.safe_reason(data.CheckError("공공데이터 요청 실패 (HTTP 403 · 코드 30)")), "공공데이터 요청 실패 (HTTP 403 · 코드 30)")
+            self.assertEqual(data.safe_reason(data.CheckError("'hpid' 칸이 너무 길어 저장하지 않습니다.")), "'hpid' 칸이 너무 길어 저장하지 않습니다.")
+            for bad in (RuntimeError("가나다 123"), KeyError("hpid"), OSError("Errno 2 /tmp/x"), ValueError("invalid"),
+                        data.CheckError("x abc123"), data.CheckError("https://h/?a=1"), data.CheckError("serviceKey=zz")):
+                self.assertEqual(data.safe_reason(bad), "처리 중 오류", repr(bad))
+
+    def test_400_no_retry(self):
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=self._http(400)) as op, patch.object(data.time, "sleep"):
+            with self.assertRaises(RuntimeError):
+                data.call_page("path", {}, 1)
+        self.assertEqual(op.call_count, 1)
+
+    def test_auth_stop_blocks_later_services(self):   # [피트 P1-1 재현] 응급에서 키 오류 → 약국도 부르지 않음(전체 1번만)
+        body = b"<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>"
+        tmp = tempfile.mkdtemp()
+        with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키abc+/="), patch.object(data.urllib.request, "urlopen", side_effect=lambda *a, **k: (_ for _ in ()).throw(self._http(403, body))) as op, patch.object(data.time, "sleep"):
+            with self.assertRaises(SystemExit):
+                data.main()
+        self.assertEqual(op.call_count, 1)
+        st = _rd(os.path.join(tmp, "status.json"))
+        self.assertIn("HTTP 403 · 코드 30", st)
+        self.assertIn("더 부르지 않음", st)
+        for bad in ("가상키", "http", "serviceKey"):
+            self.assertNotIn(bad, st)
+
+    def test_unexpected_error_text_not_recorded(self):   # [피트 P1-2 재현] 예상 못 한 오류 글에 주소·키가 섞여도 기록하지 않음
+        key = "가상키abc+/="
+        leak = RuntimeError("boom https://apis.data.go.kr/x?serviceKey=" + data.urllib.parse.quote(key, safe=""))
+        with patch.object(data, "KEY", key), patch.object(data.urllib.request, "urlopen", side_effect=leak), patch.object(data.time, "sleep"):
+            with self.assertRaises(RuntimeError) as c:
+                data.call_page("path", {}, 1)
+        self.assertEqual(str(c.exception), "공공데이터 요청 실패 (알 수 없는 오류)")
+        tmp = tempfile.mkdtemp()
+        def fake(path, label):
+            raise RuntimeError("x https://apis.data.go.kr/?serviceKey=" + key)
+        with patch.object(data, "OUT", tmp), patch.object(data, "KEY", key), patch.object(data, "fetch", fake):
+            with self.assertRaises(SystemExit):
+                data.main()
+        st = _rd(os.path.join(tmp, "status.json"))
+        self.assertNotIn(key, st); self.assertNotIn("http", st)
+        self.assertIn("처리 중 오류", st)
+    def _http(self, code, body=b""):
+        import io
+        from urllib.error import HTTPError
+        return HTTPError("https://example/?serviceKey=secret", code, "x", {}, io.BytesIO(body))
+
+    def test_403_unregistered_key_no_retry_with_code(self):
+        body = b"<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>"
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=self._http(403, body)) as op, patch.object(data.time, "sleep") as sl:
+            with self.assertRaises(RuntimeError) as c:
+                data.call_page("path", {}, 1)
+        self.assertEqual(str(c.exception), "공공데이터 요청 실패 (HTTP 403 · 코드 30)")
+        self.assertEqual(op.call_count, 1)
+        sl.assert_not_called()
+        self.assertNotIn("secret", str(c.exception))
+
+    def test_500_with_code_30_no_retry(self):   # [제미나이 12-31 보완]
+        body = b"<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>"
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=self._http(500, body)) as op, patch.object(data.time, "sleep"):
+            with self.assertRaises(RuntimeError) as c:
+                data.call_page("path", {}, 1)
+        self.assertEqual(str(c.exception), "공공데이터 요청 실패 (HTTP 500 · 코드 30)")
+        self.assertEqual(op.call_count, 1)
+
+    def test_500_without_code_retries(self):
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=[self._http(500), self._http(500), self._http(500)]) as op, patch.object(data.time, "sleep"):
+            with self.assertRaises(RuntimeError) as c:
+                data.call_page("path", {}, 1)
+        self.assertEqual(str(c.exception), "공공데이터 요청 실패 (HTTP 500)")
+        self.assertEqual(op.call_count, 3)
+
+    def test_transient_disconnect_retries_three_times_with_waits(self):
+        from http.client import RemoteDisconnected
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=RemoteDisconnected("x")) as op, patch.object(data.time, "sleep") as sl:
+            with self.assertRaises(RuntimeError) as c:
+                data.call_page("path", {}, 1)
+        self.assertEqual(str(c.exception), "공공데이터 요청 실패 (연결 끊김)")
+        self.assertEqual(op.call_count, 3)
+        self.assertEqual([a.args[0] for a in sl.call_args_list], [5, 15])
+
+    def test_result_code_30_in_body_no_retry(self):
+        import io
+        class R(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        body = b"<response><header><resultCode>30</resultCode></header></response>"
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=lambda *a, **k: R(body)) as op, patch.object(data.time, "sleep"):
+            with self.assertRaises(RuntimeError) as c:
+                data.call_page("path", {}, 1)
+        self.assertEqual(str(c.exception), "공공데이터 요청 실패 (결과 코드 30)")
+        self.assertEqual(op.call_count, 1)
+
+    def test_success_after_one_disconnect(self):
+        import io
+        from http.client import RemoteDisconnected
+        class R(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        ok = b"<response><header><resultCode>00</resultCode></header><body><items><item><dutyName>A</dutyName></item></items><totalCount>1</totalCount></body></response>"
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=[RemoteDisconnected("x"), R(ok)]), patch.object(data.time, "sleep"):
+            items, total = data.call_page("path", {}, 1)
+        self.assertEqual((items, total), ([{"dutyName": "A"}], 1))
+
 class MaskTests(unittest.TestCase):
     # 가짜 번호만 사용 (HJ-009 v02)
     MOBILE = ["010-1234-5678", "010 1234 5678", "010.1234.5678", "01012345678", "(010) 1234-5678",
@@ -341,6 +554,17 @@ class DropTests(unittest.TestCase):
                 for c in ctx: c.stop()
         import json
         return e.exception.code, _jl(os.path.join(tmp, "status.json"))
+
+    def test_save_failure_reason_safe(self):   # [피트 재검수1 P1-2] 묶음 저장 실패 기록도 허용 문구만
+        tmp, snap = self._env()
+        fake = lambda path, label: self.rows(3) if "Egyt" in path else self.rows(300)
+        with patch.object(data, "write_bundle", side_effect=OSError("disk /home/x https://h/?serviceKey=가상키")):
+            code, st = self._run(tmp, fake)
+        self.assertEqual(code, 1)
+        self.assertEqual(st["이유"], "처리 중 오류")
+        raw = json.dumps(st, ensure_ascii=False)
+        for bad in ("가상키", "://", "/home"):
+            self.assertNotIn(bad, raw)
 
     def test_v07_missing_hpid_fails(self):                     # 피트 P1: 기관 코드 없는 한 줄 → 저장 안 함, 두 파일 그대로
         for bad in ({"hpid": None}, {"hpid": ""}, {"hpid": "  "}, "drop"):
