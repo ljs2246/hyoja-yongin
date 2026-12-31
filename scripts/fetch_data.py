@@ -1,7 +1,7 @@
 # 용인 응급의료기관·약국 자료를 공공데이터포털에서 받아 data/ 폴더에 저장합니다.
 # 인증키는 환경변수 DATA_GO_KR_KEY 로만 읽고, 화면·기록에 절대 출력하지 않습니다.
 import json
-import re, os, sys, time, urllib.parse, urllib.request, urllib.error
+import re, os, sys, time, ssl, socket, http.client, urllib.parse, urllib.request, urllib.error
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
 
@@ -11,70 +11,96 @@ GU = ["처인구", "기흥구", "수지구"]
 KST = timezone(timedelta(hours=9))
 OUT = os.path.join(os.path.dirname(__file__), "..", "data")
 
-NO_RETRY_HTTP = {400, 401, 403, 404, 429}   # [2026-12-31 · 대표 지시 「자동 갱신 정상화 최우선」·피트 P1-1] 잘못된 요청·인증·권한·없는 주소·한도 거절은 다시 부르지 않음
-NO_RETRY_CODES = {"10", "11", "12", "20", "22", "30", "31", "32", "33"}   # 포털 공통 오류 코드: 잘못된 요청 값·필수 값 없음·없는 서비스·접근 거부·한도 초과·등록 안 된 키·기한 만료·등록 안 된 IP·서명 안 된 호출
+# [2026-12-31 · 대표 지시 「자동 갱신 정상화 최우선」 · 피트 재검수 1회차 P1-1·P1-2]
+# 다시 부르기는 '일시 장애로 확인된 경우'만: 연결 끊김·시간 초과·연결 실패(인증서 오류 제외), 결과 코드 없는 HTTP 500·502·503·504.
+# 그 밖(HTTP 4xx, 결과 코드가 붙은 오류, 인증서 검증 실패, 응답 모양 이상)은 바로 멈추고, 이번 실행의 다른 구·다른 자료도 더 부르지 않음.
+# 단, 결과 코드 03(자료 없음)은 그 요청만 실패로 보고 실행 전체는 멈추지 않음(예전 동작과 같음).
+RETRY_HTTP = {500, 502, 503, 504}
+WAITS = (5, 15)                           # 일시 장애는 5초·15초 쉬고 다시(한 쪽에 최대 3번, 예전과 같은 횟수)
 
 
 class ApiStop(RuntimeError):
-    """[피트 P1-1] 다시 불러도 안 되는 거절. 한 번 나오면 이번 실행의 다른 구·다른 자료도 더 부르지 않음."""
+    """다시 불러도 안 되는 거절. 한 번 나오면 이번 실행의 다른 구·다른 자료도 더 부르지 않음."""
 
 
 STOP = {"why": ""}
+_SAFE_TEXT = re.compile(r"[가-힣ㄱ-ㅎ0-9 ()·.,:%~\-—/'「」]*")
 
 
 def safe_reason(e):
-    """[피트 P1-2] 상태 파일·실행 기록에 남길 실패 이유. 주소·인증키가 섞일 수 있는 글이면 오류 종류 이름만 남긴다."""
+    """상태 파일·실행 기록에 남길 실패 이유 — 허용한 글자(한글·숫자·몇 가지 기호, 'HTTP')만으로 된 문구만 남기고,
+    그 밖은 정해 둔 문구 하나로 바꾼다(영문·주소·인증키가 섞일 길을 막음)."""
     t = str(e)[:200]
-    k = KEY or ""
-    bad = ("://" in t or "servicekey" in t.lower() or "apis.data.go.kr" in t.lower()
-           or (k and (k in t or urllib.parse.quote(k, safe="") in t or urllib.parse.quote_plus(k) in t)))
-    return ("처리 중 오류 (" + type(e).__name__ + ")") if bad else t
-WAITS = (5, 15)                           # 연결 끊김 같은 일시 장애는 5초·15초 쉬고 다시(한 쪽에 최대 3번, 예전과 같은 횟수)
+    if KEY and KEY in t:
+        return "처리 중 오류"
+    names = PHARMACY_FIELDS | EMERGENCY_FIELDS | _SAFE     # 우리 검사 문구가 쓰는 칸 이름('hpid' 등)만 허용
+    u = re.sub(r"'([A-Za-z0-9]+)'", lambda m: "" if m.group(1) in names else m.group(0), t).replace("HTTP", "")
+    return t if _SAFE_TEXT.fullmatch(u) else "처리 중 오류"
+
+
+def _codes(body):
+    """응답 본문의 결과 코드 — 두 형식(response/header/resultCode, OpenAPI_ServiceResponse/cmmMsgHeader/returnReasonCode)을 모두 읽음. 숫자만, 4자리까지."""
+    try:
+        root = ET.fromstring(body)
+    except Exception:
+        return None, ""
+    c = (root.findtext(".//resultCode") or root.findtext(".//returnReasonCode") or "").strip()
+    return root, re.sub(r"[^0-9]", "", c)[:4]
+
+
+def _stop(msg):
+    STOP["why"] = msg
+    return ApiStop(msg)
 
 
 def call_page(path, params, page):
-    """한 쪽 받기. 실패 이유에 HTTP 번호·포털 결과 코드를 남긴다(주소·인증키는 남기지 않음)."""
+    """한 쪽 받기. 실패 이유는 정해 둔 문구만 남긴다(주소·인증키·오류 원문은 남기지 않음)."""
+    if STOP["why"]:
+        raise ApiStop(STOP["why"] + " — 이번 실행에서 더 부르지 않음")
     q = {"serviceKey": KEY, "pageNo": str(page), "numOfRows": "200"}
     q.update(params)
     url = f"{BASE}/{path}?" + urllib.parse.urlencode(q, safe=":/")
-    last = "공공데이터 요청 실패 (알 수 없음)"
-    if STOP["why"]:
-        raise ApiStop(STOP["why"] + " — 이번 실행에서 더 부르지 않음")
+    last = "공공데이터 요청 실패 (알 수 없는 오류)"
     for i in range(3):
         try:
             with urllib.request.urlopen(url, timeout=30) as r:
                 body = r.read()
-            root = ET.fromstring(body)
-            code = (root.findtext(".//resultCode") or root.findtext(".//returnReasonCode") or "").strip()
-            if code not in ("00", ""):
-                msg = "공공데이터 요청 실패 (결과 코드 " + re.sub(r"[^0-9A-Za-z_]", "", code)[:4] + ")"
-                if code in NO_RETRY_CODES:
-                    STOP["why"] = msg
-                    raise ApiStop(msg)
-                raise ValueError(msg)
-            items = [{c.tag: (c.text or "").strip() for c in it} for it in root.iter("item")]
-            total_text = root.findtext(".//totalCount")
-            total = int(total_text) if total_text is not None else None
-            if total is not None and total < 0:
-                raise ValueError("invalid totalCount")
-            return items, total
-        except ApiStop:
-            raise
         except urllib.error.HTTPError as e:  # 키가 들어간 주소는 오류 문구에 넣지 않음
-            rc = ""
             try:
-                rc = (ET.fromstring(e.read(4000)).findtext(".//returnReasonCode") or "").strip()
+                hb = e.read(4000)
             except Exception:
-                pass
-            rc = re.sub(r"[^0-9]", "", rc)[:4]
+                hb = b""
+            _, rc = _codes(hb)
             last = "공공데이터 요청 실패 (HTTP " + str(int(e.code)) + (" · 코드 " + rc if rc else "") + ")"
-            if e.code in NO_RETRY_HTTP or rc in NO_RETRY_CODES:   # [제미나이 12-31 보완] 다른 HTTP 번호라도 본문 코드가 키·한도 오류면 다시 부르지 않음
-                STOP["why"] = last
-                raise ApiStop(last)
-        except ValueError as e:   # [피트 P1-2] 정해 둔 문구만 기록(예상 못 한 오류 글은 버리고 종류 이름만)
-            last = str(e) if re.fullmatch(r"공공데이터 요청 실패 \(결과 코드 [0-9A-Za-z_]{0,4}\)", str(e)) else "공공데이터 요청 실패 (ValueError)"
-        except Exception as e:
-            last = "공공데이터 요청 실패 (" + type(e).__name__ + ")"
+            if rc or e.code not in RETRY_HTTP:
+                raise _stop(last)
+        except urllib.error.URLError as e:
+            if isinstance(getattr(e, "reason", None), ssl.SSLError):
+                raise _stop("공공데이터 요청 실패 (인증서 확인 실패)")
+            last = "공공데이터 요청 실패 (연결 실패)"
+        except (TimeoutError, socket.timeout):
+            last = "공공데이터 요청 실패 (시간 초과)"
+        except (http.client.RemoteDisconnected, ConnectionError, http.client.IncompleteRead):
+            last = "공공데이터 요청 실패 (연결 끊김)"
+        except ssl.SSLError:
+            raise _stop("공공데이터 요청 실패 (인증서 확인 실패)")
+        except Exception:
+            raise _stop("공공데이터 요청 실패 (알 수 없는 오류)")
+        else:
+            root, code = _codes(body)
+            if root is None:
+                raise _stop("공공데이터 요청 실패 (응답 모양 이상)")
+            if code not in ("00", "0", ""):
+                msg = "공공데이터 요청 실패 (결과 코드 " + code + ")"
+                if code == "03":
+                    raise RuntimeError(msg)
+                raise _stop(msg)
+            items = [{c.tag: (c.text or "").strip() for c in it} for it in root.iter("item")]
+            total_text = (root.findtext(".//totalCount") or "").strip()
+            if total_text and not total_text.isdigit():
+                raise _stop("공공데이터 요청 실패 (응답 모양 이상)")
+            total = int(total_text) if total_text else None
+            return items, total
         if i < len(WAITS):
             time.sleep(WAITS[i])
     raise RuntimeError(last)
@@ -529,7 +555,7 @@ def main():
                 write_json_atomic(os.path.join(OUT, "status.json"), fail)
             except Exception:
                 pass
-            print("저장 실패:", str(e)[:200])
+            print("저장 실패:", safe_reason(e))
             sys.exit(1)
         sys.exit(0)
     write_json_atomic(os.path.join(OUT, "status.json"), status)
