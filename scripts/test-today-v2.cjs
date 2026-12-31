@@ -84,6 +84,8 @@ const ev=(o)=>Object.assign({제목:'가상 음악회',시작일:'2027-01-05',�
  {const {ctx,p}=await open({now:'2027-03-01T09:00:00+09:00',wxTime:'2027-03-01T09:00',pmTime:'2027-02-29T09:00'});const w=await txt(p,'#dl-wx');T('없는 날짜(2027-02-29) 미세먼지는 빼고 날씨만',/지금 -6도/.test(w)&&!/미세먼지/.test(w),w);await ctx.close();}
  {const {ctx,p}=await open();const r=await p.evaluate(()=>[HJDaily.realTime('2027-01-03T24:00'),HJDaily.realTime('2027-01-03T09:60'),HJDaily.realTime('2027-13-01T09:00'),HJDaily.realTime('2027-01-03T09:00')]);T('없는 시각(24시·60분·13월) 거르고 정상 시각은 통과',r.join()==='false,false,false,true',r.join());await ctx.close();}
  {const {ctx,p}=await open({wxTime:'2027-01-03T09:00',pmTime:'2027-01-03T08:00'});const w=await txt(p,'#dl-wx');T('날씨 시각과 미세먼지 시각을 각각 표시',/날씨 09:00 기준/.test(w)&&/08:00 기준/.test(w),w);await ctx.close();}
+ {const {ctx,p}=await open();const r=await p.evaluate(()=>[HJDaily.realTime(['2027-01-03T09:00']),HJDaily.freshTime(['2027-01-03T09:00']),HJDaily.realTime(null),HJDaily.realTime(202701030900)]);T('글자가 아닌 시각(배열·빈값·숫자)은 거름',r.join()==='false,false,false,false',r.join());await ctx.close();}
+ {const {ctx,p}=await open({wx:{current:{time:['2027-01-03T09:00'],temperature_2m:-6.4,apparent_temperature:-11.2,weather_code:0}}});T('배열로 온 날씨 시각은 안 씀',/불러오지 못했어요/.test(await txt(p,'#dl-wx')));await ctx.close();}
  // 5. 큰 글씨·좁은 화면
  for(const w of [340,360]){const {ctx,p}=await open({w});await p.evaluate(()=>{document.documentElement.style.fontSize='200%';});await p.waitForTimeout(200);
   const over=await p.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);T('폭'+w+' 글자200% 가로 넘침 없음',over<=1,String(over));await ctx.close();}

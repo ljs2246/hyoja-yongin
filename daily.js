@@ -199,8 +199,8 @@ D.loadWeather=function(){
 D.WX_RULE={지난:2*3600000,앞섬:15*60000};
 D.WMO=[0,1,2,3,45,48,51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99];
 D.okTemp=function(v){return typeof v==='number'&&isFinite(v)&&v>=-50&&v<=50;};
-/* [피트 재검수3 P1] 없는 날짜·시각(2027-02-29, 24:00, 61분 등)은 거름 */
-D.realTime=function(tm){tm=String(tm||'');if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(tm)||!realDate(tm.slice(0,10)))return false;var h=+tm.slice(11,13),m=+tm.slice(14,16);return h<=23&&m<=59;};
+/* [피트 재검수3 P1] 없는 날짜·시각(2027-02-29, 24:00, 61분 등)은 거름 · [재검수3 결과] 글자(문자열)가 아닌 값(배열·숫자 등)도 거름 */
+D.realTime=function(tm){if(typeof tm!=='string')return false;if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(tm)||!realDate(tm.slice(0,10)))return false;var h=+tm.slice(11,13),m=+tm.slice(14,16);return h<=23&&m<=59;};
 D.freshTime=function(tm){if(!D.realTime(tm))return false;var t=Date.parse(tm+':00+09:00'),n=now().getTime();
   return isFinite(t)&&n-t<=D.WX_RULE.지난&&t-n<=D.WX_RULE.앞섬;};
 /* 이번 주 용인 소식 — 필수 칸·상태·날짜 검사 */
