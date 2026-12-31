@@ -17,7 +17,7 @@ const ev=(o)=>Object.assign({제목:'가상 음악회',시작일:'2027-01-05',�
    await p.route(/goatcounter/,r=>r.abort());
    const wx=o.wx===undefined?{current:{time:(o.wxTime||'2027-01-03T09:00'),temperature_2m:-6.4,apparent_temperature:-11.2,weather_code:0}}:o.wx;
    await p.route(/api\.open-meteo\.com/,r=>wx==='fail'?r.abort():r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(wx)}));
-   await p.route(/air-quality-api\.open-meteo\.com/,r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({current:{time:(o.pmTime||'2027-01-03T09:00'),pm2_5:40,pm10:60}})}));
+   await p.route(/air-quality-api\.open-meteo\.com/,r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({current:{time:(o.pmTime||'2027-01-03T09:00'),pm2_5:(o.pm===undefined?40:o.pm),pm10:60}})}));
    if(o.events!==undefined)await p.route('**/daily/events.json*',r=>o.events==='fail'?r.fulfill({status:500,body:''}):r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(o.events)}));
    await p.addInitScript(n=>{window.__HJ_NOW=n;},o.now||'2027-01-03T09:05:00+09:00');
    if(o.noShare)await p.addInitScript(()=>{try{delete Navigator.prototype.share;}catch(e){};Object.defineProperty(navigator,'share',{value:undefined,configurable:true});});
@@ -69,6 +69,16 @@ const ev=(o)=>Object.assign({제목:'가상 음악회',시작일:'2027-01-05',�
   T('확인 늦어진 소식은 보낼 글에도 안 들어감',!/용인 소식:/.test(await txt(p,'#dl-sharetext')));await ctx.close();}
  {const {ctx,p}=await open({events:{마지막확인일:'2027-01-02',항목:[ev({비용:''})]}});const e=await txt(p,'#dl-ev');T('보일 소식 없이 형식 오류만 있으면 「점검하고 있어요」(없어요 아님)',/점검하고 있어요/.test(e)&&!/소식이 없어요/.test(e),e);await ctx.close();}
  {const {ctx,p}=await open({w:360});const y=await p.$eval('a.dl-em',e=>e.getBoundingClientRect().top+scrollY);T('급할 때 단추가 화면 위쪽(날짜 바로 아래, 처음 화면 안)',y<700,String(y));await ctx.close();}
+
+ // [피트 재검수2] 값 범위·자정 직후 보내기
+ {const {ctx,p}=await open({wx:{current:{time:'2027-01-03T09:00',temperature_2m:-6,apparent_temperature:-10,weather_code:999}}});T('없는 기상 코드(999)는 안 씀',/불러오지 못했어요/.test(await txt(p,'#dl-wx')));await ctx.close();}
+ {const {ctx,p}=await open({wx:{current:{time:'2027-01-03T09:00',temperature_2m:80,apparent_temperature:80,weather_code:0}}});T('말이 안 되는 기온(80도)은 안 씀',/불러오지 못했어요/.test(await txt(p,'#dl-wx')));await ctx.close();}
+ {const {ctx,p}=await open({pm:-5});const w=await txt(p,'#dl-wx');T('음수 초미세먼지는 빼고 날씨만',/지금 -6도/.test(w)&&!/미세먼지/.test(w),w);await ctx.close();}
+ {const {ctx,p}=await open({now:'2027-01-03T23:59:30+09:00',wxTime:'2027-01-03T23:45',pmTime:'2027-01-03T23:00',events:{마지막확인일:'2027-01-02',항목:[ev({제목:'오늘 끝나는 행사',시작일:'2027-01-03',끝일:'2027-01-03'})]}});
+  const s1=await txt(p,'#dl-sharetext');
+  await p.evaluate(()=>{window.__HJ_NOW='2027-01-04T00:00:30+09:00';window.__shared=null;navigator.share=(d)=>{window.__shared=d;return Promise.resolve();};});
+  await p.click('#dl-sharebtn');await p.waitForTimeout(200);const sh=await p.evaluate(()=>window.__shared),pv=await txt(p,'#dl-sharetext');
+  T('자정 직후 보내기: 어제 끝난 행사는 빠지고, 미리 보기와 실제 보낸 글이 같음',/오늘 끝나는 행사/.test(s1)&&sh&&!/오늘 끝나는 행사/.test(sh.text)&&sh.text===pv,(sh&&sh.text)||'');await ctx.close();}
  // 5. 큰 글씨·좁은 화면
  for(const w of [340,360]){const {ctx,p}=await open({w});await p.evaluate(()=>{document.documentElement.style.fontSize='200%';});await p.waitForTimeout(200);
   const over=await p.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);T('폭'+w+' 글자200% 가로 넘침 없음',over<=1,String(over));await ctx.close();}

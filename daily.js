@@ -190,12 +190,15 @@ D.loadWeather=function(){
   var a='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+WX_LAT+'&longitude='+WX_LON+'&current=pm2_5,pm10&timezone=Asia%2FSeoul';
   function j(u){return Promise.race([fetch(u).then(function(r){if(!r.ok)throw 0;return r.json();}),new Promise(function(_,no){setTimeout(function(){no(0);},12000);})]);}
   return Promise.all([j(w),j(a).catch(function(){return null;})]).then(function(r){var c=r[0]&&r[0].current,d=r[1]&&r[1].current;
-    if(!c||typeof c.temperature_2m!=='number'||typeof c.apparent_temperature!=='number'||typeof c.weather_code!=='number'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(c.time||'')))throw 0;
+    /* [피트 재검수2 P1-1] 값 범위·기상 코드 검사: 기온·체감 -50~50도, 기상 코드는 정해진 목록(WMO)만, 초미세먼지 0~1000 */
+    if(!c||!D.okTemp(c.temperature_2m)||!D.okTemp(c.apparent_temperature)||D.WMO.indexOf(c.weather_code)<0||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(c.time||'')))throw 0;
     /* [피트 재검수 P1-1] 날씨·미세먼지 기준 시각을 따로 검사: 2시간보다 오래됐거나 15분 넘게 앞선(미래) 값은 쓰지 않음 */
     if(!D.freshTime(c.time))throw 0;
-    var pmOk=d&&typeof d.pm2_5==='number'&&D.freshTime(d.time);
+    var pmOk=d&&typeof d.pm2_5==='number'&&isFinite(d.pm2_5)&&d.pm2_5>=0&&d.pm2_5<=1000&&D.freshTime(d.time);
     return {t:Math.round(c.temperature_2m),f:Math.round(c.apparent_temperature),code:c.weather_code,pm25:pmOk?d.pm2_5:null,at:c.time,pmAt:pmOk?d.time:null};});};
 D.WX_RULE={지난:2*3600000,앞섬:15*60000};
+D.WMO=[0,1,2,3,45,48,51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99];
+D.okTemp=function(v){return typeof v==='number'&&isFinite(v)&&v>=-50&&v<=50;};
 D.freshTime=function(tm){if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(tm||'')))return false;var t=Date.parse(tm+':00+09:00'),n=now().getTime();
   return isFinite(t)&&n-t<=D.WX_RULE.지난&&t-n<=D.WX_RULE.앞섬;};
 /* 이번 주 용인 소식 — 필수 칸·상태·날짜 검사 */
@@ -240,46 +243,50 @@ D.renderToday=function(root){
    +'<pre class="dl-preview" id="dl-sharetext" aria-label="보낼 내용 미리 보기"></pre><button type="button" class="dl-btn" id="dl-sharebtn">가족에게 보내기</button><button type="button" class="dl-btn dl-ghost" id="dl-copybtn">글 복사하기</button><p class="dl-note" id="dl-sharemsg" role="status"></p></section>';
   function shareText(){var L=['[효자 용인] '+D.dateText()];
     if(st.wx&&D.freshTime(st.wx.at)){var w=D.wxText(st.wx);L.push(w.line+'.'+(w.tip?' '+w.tip:''));}
-    var ev=st.ev&&st.ev.list&&st.ev.list[0];if(ev)L.push('용인 소식: '+ev.제목+' ('+evDate(ev)+', '+ev.장소+')');
-    var bn=st.bn&&st.bn.list&&st.bn.list[0];if(bn)L.push('놓치면 아까운 혜택: '+bn.제목+(bn.남은날!=null?' — 마감까지 '+(bn.남은날===0?'오늘이 마지막 날':bn.남은날+'일'):''));
+    /* [피트 재검수2 P1-2] 보낼 글을 만들 때마다 지금 날짜로 행사·혜택을 다시 걸러 냄(자정 직후 지난 행사가 남지 않게) */
+    var fe=st.evData?D.filterEvents(st.evData):null;if(fe&&(fe.broken||fe.stale))fe=null;
+    var fb=st.bnData?D.filterBenefits(st.bnData):null;if(fb&&fb.broken)fb=null;
+    var ev=fe&&fe.list[0];if(ev)L.push('용인 소식: '+ev.제목+' ('+evDate(ev)+', '+ev.장소+')');
+    var bn=fb&&fb.list[0];if(bn)L.push('놓치면 아까운 혜택: '+bn.제목+(bn.남은날!=null?' — 마감까지 '+(bn.남은날===0?'오늘이 마지막 날':bn.남은날+'일'):''));
     L.push('자세히 보기: '+location.origin+location.pathname.replace(/[^\/]*$/,'')+'Today.html?from=family');return L.join('\n');}
   D.shareText=shareText;
   function upd(){var t=document.getElementById('dl-sharetext');if(t)t.textContent=shareText();}
   /* [피트 재검수 P1-1] 화면을 오래 열어 두어 날씨가 오래되면 화면·보낼 글에서 뺌(1분마다 확인) */
   function wxExpire(){if(!document.getElementById('dl-wx'))return clearInterval(D.__wxT);if(st.wx&&!D.freshTime(st.wx.at)){st.wx=null;document.getElementById('dl-wx').innerHTML='<p><b>날씨 정보가 오래되어 숨겼어요.</b></p><p class="dl-note">화면을 다시 열면 새로 불러와요.</p>';upd();}
-    if(st.wx&&st.wx.pmAt&&!D.freshTime(st.wx.pmAt)){st.wx.pm25=null;st.wx.pmAt=null;var dl=document.getElementById('dl-dust');if(dl)dl.remove();upd();}}
+    if(st.wx&&st.wx.pmAt&&!D.freshTime(st.wx.pmAt)){st.wx.pm25=null;st.wx.pmAt=null;var dl=document.getElementById('dl-dust');if(dl)dl.remove();}
+    upd();}
   clearInterval(D.__wxT);D.__wxT=setInterval(wxExpire,60000);D.wxExpire=wxExpire;
   upd();
   D.loadWeather().then(function(wx){st.wx=wx;var w=D.wxText(wx),el=document.getElementById('dl-wx');
     el.innerHTML='<p class="dl-tip"><b>'+esc(w.line)+'</b></p>'+(w.tip?'<p>'+esc(w.tip)+'</p>':'')+(w.dust?'<p id="dl-dust">'+esc(w.dust)+'</p>':'')
      +'<p class="dl-note">'+esc(w.at)+' 기준 · Open-Meteo 기상 예측 모델 자료(현재 값, 하루 예보 아님)</p>';upd();
   }).catch(function(){st.wx=null;var el=document.getElementById('dl-wx');el.innerHTML='<p><b>날씨를 지금 불러오지 못했어요.</b></p><p class="dl-note">잠시 뒤 다시 열어 주세요. 옷차림 안내는 날씨를 확인한 뒤에만 보여 드려요.</p>';upd();});
-  loadJson('daily/events.json').then(function(data){var f=D.filterEvents(data),el=document.getElementById('dl-ev');st.ev=f;
+  loadJson('daily/events.json').then(function(data){var f=D.filterEvents(data),el=document.getElementById('dl-ev');st.ev=f;st.evData=f.broken||f.stale?null:data;
     if(f.broken)throw 0;
     var g=f.guide.map(function(x){return '<a class="dl-btn dl-ghost" href="'+esc(x.주소)+'" target="_blank" rel="noopener">'+esc(x.이름)+' 열기 ›</a>';}).join('');
     /* [피트 재검수 P1-2] 자료 오류·확인 늦어짐은 「소식 없음」과 다르게 알림 */
     var warn=(f.stale?'<p class="dl-note dl-warn">소식 자료 확인이 늦어지고 있어요. 공식 누리집에서 직접 확인해 주세요.</p>':'')+(f.hid?'<p class="dl-note dl-warn">일부 소식 자료는 점검 중이라 잠시 뺐어요.</p>':'');
-    if(f.stale){st.ev=null;el.innerHTML='<p><b>용인 소식을 지금 보여 드리기 어려워요.</b></p>'+warn+g;upd();return;}
+    if(f.stale){st.ev=null;st.evData=null;el.innerHTML='<p><b>용인 소식을 지금 보여 드리기 어려워요.</b></p>'+warn+g;upd();return;}
     if(!f.list.length){el.innerHTML=(f.hid?'<p><b>용인 소식 자료를 점검하고 있어요.</b></p>':'<p><b>앞으로 7일 동안 확인된 용인 소식이 없어요.</b></p>')+warn+'<p class="dl-note">효자가 공식 누리집에서 확인한 소식만 보여 드려요. 마지막 확인일: '+kDate(data.마지막확인일)+'</p>'+g;upd();return;}
     el.innerHTML=f.list.map(function(x){return '<div class="dl-ev"><p><b>'+esc(x.제목)+'</b>'+(x.상태==='변경'?' <span class="dl-warn">일정 바뀜</span>':'')+'</p><p>'+esc(evDate(x))+(x.시간?' · '+esc(x.시간):'')+' · '+esc(x.장소)+'</p><p>비용: '+esc(x.비용)+' · 예약: '+esc(x.예약)+'</p>'
       +(x.문의번호?'<a class="dl-btn" href="'+telHref(x.문의번호)+'">📞 '+esc(x.문의번호)+' 전화로 확인</a>':'')
       +'<p class="dl-note">출처: <a href="'+esc(x.출처)+'" target="_blank" rel="noopener">'+esc(x.출처이름)+'</a> · 확인한 날 '+esc(kDate(x.확인일))+'</p></div>';}).join('')
       +warn+'<p class="dl-note">가시기 전에 꼭 전화나 누리집으로 한 번 더 확인해 주세요.</p>';upd();
-  }).catch(function(){st.ev=null;var el=document.getElementById('dl-ev');el.innerHTML='<p><b>용인 소식 자료를 지금 확인하지 못했어요.</b></p><p class="dl-note">인터넷 연결을 확인하고 다시 열어 주세요.</p>';upd();});
-  D.loadBenefits().then(function(data){var f=D.filterBenefits(data),el=document.getElementById('dl-bsum');st.bn=f.broken?null:f;
+  }).catch(function(){st.ev=null;st.evData=null;var el=document.getElementById('dl-ev');el.innerHTML='<p><b>용인 소식 자료를 지금 확인하지 못했어요.</b></p><p class="dl-note">인터넷 연결을 확인하고 다시 열어 주세요.</p>';upd();});
+  D.loadBenefits().then(function(data){var f=D.filterBenefits(data),el=document.getElementById('dl-bsum');st.bn=f.broken?null:f;st.bnData=f.broken?null:data;
     if(f.broken){el.innerHTML='<p><b>혜택 자료를 점검하고 있어요.</b></p><p class="dl-note">확인되는 대로 다시 보여 드릴게요.</p>';upd();return;}
     if(!f.list.length){el.innerHTML='<p><b>확인된 새 소식이 없습니다.</b></p><p class="dl-note">마지막 확인일: '+(f.last?kDate(f.last):'자료 없음')+'</p>';upd();return;}
     var x=f.list[0];el.innerHTML='<p><b>'+esc(x.제목)+'</b>'+(x.남은날!=null?' — 신청 마감까지 '+(x.남은날===0?'오늘이 마지막 날':x.남은날+'일'):'')+'</p><p class="dl-note">공식 확인한 혜택 '+f.list.length+'가지 · 확인한 날 '+kDate(x.확인일)+'</p>'+((f.hidden.형식+f.hidden.미래)?'<p class="dl-note dl-warn">일부 혜택 자료는 점검 중이라 잠시 뺐어요.</p>':'');upd();
-  }).catch(function(){st.bn=null;var el=document.getElementById('dl-bsum');if(el)el.innerHTML='<p>혜택 소식을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>';upd();});
+  }).catch(function(){st.bn=null;st.bnData=null;var el=document.getElementById('dl-bsum');if(el)el.innerHTML='<p>혜택 소식을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>';upd();});
   loadJson('daily/tips.json').then(function(data){var x=D.pickTip(data);if(!x)return;var c=document.getElementById('dl-tipc');c.hidden=false;
     document.getElementById('dl-tip').innerHTML='<p class="dl-tip">'+esc(x.문구)+'</p>'+sayBtn('수칙 듣기',x.문구)+'<p class="dl-note">출처: <a href="'+esc(x.출처)+'" target="_blank" rel="noopener">'+esc(x.출처이름)+'</a> · 확인한 날 '+esc(kDate(x.확인일))+'</p>';bindSay(c);}).catch(function(){});
   function msg(t){document.getElementById('dl-sharemsg').textContent=t;}
-  function copy(){var t=shareText();
+  function copy(){upd();var t=shareText();
     var done=function(){msg('글을 복사했어요. 카카오톡이나 문자 창에 길게 눌러 붙여 넣어 주세요.');};
     if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,fallback);}else fallback();
     function fallback(){try{var ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:0;top:0;opacity:0';document.body.appendChild(ta);ta.select();var ok=document.execCommand('copy');document.body.removeChild(ta);if(ok)done();else msg('복사가 안 되는 휴대폰이에요. 위 글을 길게 눌러 직접 복사해 주세요.');}catch(e){msg('복사가 안 되는 휴대폰이에요. 위 글을 길게 눌러 직접 복사해 주세요.');}}}
   document.getElementById('dl-copybtn').onclick=copy;
-  document.getElementById('dl-sharebtn').onclick=function(){var t=shareText();
+  document.getElementById('dl-sharebtn').onclick=function(){upd();var t=shareText();
     if(navigator.share){navigator.share({title:'효자 용인 — 오늘의 효자',text:t}).then(function(){msg('보내기 창을 열었어요.');},function(){msg('보내기를 그만두셨어요. 아래 「글 복사하기」로도 보낼 수 있어요.');});}
     else{copy();}};
 };
