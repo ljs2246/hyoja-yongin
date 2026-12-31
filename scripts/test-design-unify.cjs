@@ -35,5 +35,7 @@ for(const pg of ['Welfare','Emergency']){const c=await b.newContext({viewport:{w
  await p.goto(base+pg+'.html');await p.waitForTimeout(700);await p.click('#hj-readbar button');await p.waitForTimeout(600);if(await p.$('#hj-voice-ask-yes:visible')){await p.click('#hj-voice-ask-yes');}await p.waitForTimeout(1500);
  const said=(await p.evaluate(()=>window.__said.join(' ')));
  T(pg+': 소리로 읽어 주기가 본문을 읽고 설정 글자(버튼 소리 설정·목소리 고르기·글자 크기)는 안 읽음',said.length>50&&!/버튼 소리 설정|말 빠르기 고르기|글자 크기|소리로 읽어 주기/.test(said),JSON.stringify(said.slice(0,160)));await c.close();}
+{const {c,p}=await open('Emergency');const f=await p.evaluate(()=>parseFloat(getComputedStyle(document.querySelector('.hj-notice-urgent')).fontSize));T('Emergency: 맨 위 119 안전 안내 19px 이상',f>=19,String(f));await c.close();}
+{const {c,p}=await open('Regions');const f=await p.evaluate(()=>{const e=[...document.querySelectorAll('p')].find(x=>/실제 위치를 추적하지/.test(x.textContent));return e?parseFloat(getComputedStyle(e).fontSize):0;});T('Regions: 위치 추적 안 함 안내 19px 이상',f>=19,String(f));await c.close();}
 {const {c,p}=await open('home');const r=await p.evaluate(()=>!!document.querySelector('.hj-sub-tools'));T('홈은 그대로(정리 스크립트 영향 없음)',!r);await c.close();}
 console.log('합계: 통과 '+ok+' · 실패 '+bad);await b.close();srv.close();process.exit(bad?1:0);});

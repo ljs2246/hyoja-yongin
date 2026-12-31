@@ -96,3 +96,5 @@ body:not(.family-home) a.hj-back{color:#4F5B32!important;border:2px solid #6C7A4
 .hj-subpage .home-sound-settings button{min-height:56px!important}
 .hj-sub-voice{min-height:56px!important;font-size:19px!important}
 body:not(.family-home) a.hj-back{min-height:56px!important}
+/* [피트 재검수 1회차 보완] 급할 때 화면 맨 위 119 안내도 19px(안전 안내) */
+.hj-subpage .hj-notice.hj-notice-urgent{font-size:19px!important}
