@@ -65,6 +65,54 @@ class FetchTests(unittest.TestCase):
 
 class CallPageReasonTests(unittest.TestCase):
     """[2026-12-31] 실패 이유에 HTTP 번호·결과 코드를 남기고, 인증·한도 거절은 다시 부르지 않음."""
+    def setUp(self):
+        data.STOP["why"] = ""
+
+    def tearDown(self):
+        data.STOP["why"] = ""
+
+    def test_500_with_code_22_no_retry(self):   # [피트 P1-1 재현] 일일 한도 초과
+        body = b"<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>22</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>"
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=self._http(500, body)) as op, patch.object(data.time, "sleep"):
+            with self.assertRaises(RuntimeError):
+                data.call_page("path", {}, 1)
+        self.assertEqual(op.call_count, 1)
+
+    def test_400_no_retry(self):
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=self._http(400)) as op, patch.object(data.time, "sleep"):
+            with self.assertRaises(RuntimeError):
+                data.call_page("path", {}, 1)
+        self.assertEqual(op.call_count, 1)
+
+    def test_auth_stop_blocks_later_services(self):   # [피트 P1-1 재현] 응급에서 키 오류 → 약국도 부르지 않음(전체 1번만)
+        body = b"<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>"
+        tmp = tempfile.mkdtemp()
+        with patch.object(data, "OUT", tmp), patch.object(data, "KEY", "가상키abc+/="), patch.object(data.urllib.request, "urlopen", side_effect=lambda *a, **k: (_ for _ in ()).throw(self._http(403, body))) as op, patch.object(data.time, "sleep"):
+            with self.assertRaises(SystemExit):
+                data.main()
+        self.assertEqual(op.call_count, 1)
+        st = _rd(os.path.join(tmp, "status.json"))
+        self.assertIn("HTTP 403 · 코드 30", st)
+        self.assertIn("더 부르지 않음", st)
+        for bad in ("가상키", "http", "serviceKey"):
+            self.assertNotIn(bad, st)
+
+    def test_unexpected_error_text_not_recorded(self):   # [피트 P1-2 재현] 예상 못 한 오류 글에 주소·키가 섞여도 기록하지 않음
+        key = "가상키abc+/="
+        leak = RuntimeError("boom https://apis.data.go.kr/x?serviceKey=" + data.urllib.parse.quote(key, safe=""))
+        with patch.object(data, "KEY", key), patch.object(data.urllib.request, "urlopen", side_effect=leak), patch.object(data.time, "sleep"):
+            with self.assertRaises(RuntimeError) as c:
+                data.call_page("path", {}, 1)
+        self.assertEqual(str(c.exception), "공공데이터 요청 실패 (RuntimeError)")
+        tmp = tempfile.mkdtemp()
+        def fake(path, label):
+            raise RuntimeError("x https://apis.data.go.kr/?serviceKey=" + key)
+        with patch.object(data, "OUT", tmp), patch.object(data, "KEY", key), patch.object(data, "fetch", fake):
+            with self.assertRaises(SystemExit):
+                data.main()
+        st = _rd(os.path.join(tmp, "status.json"))
+        self.assertNotIn(key, st); self.assertNotIn("http", st)
+        self.assertIn("처리 중 오류 (RuntimeError)", st)
     def _http(self, code, body=b""):
         import io
         from urllib.error import HTTPError

@@ -11,8 +11,24 @@ GU = ["처인구", "기흥구", "수지구"]
 KST = timezone(timedelta(hours=9))
 OUT = os.path.join(os.path.dirname(__file__), "..", "data")
 
-NO_RETRY_HTTP = {401, 403, 429}          # [2026-12-31 · 대표 지시 「자동 갱신 정상화 최우선」] 인증·권한·한도 거절은 다시 부르지 않음
-NO_RETRY_CODES = {"20", "22", "30", "31", "32", "33"}   # 포털 공통 오류 코드(접근 거부·한도·등록 안 된 키 등)
+NO_RETRY_HTTP = {400, 401, 403, 404, 429}   # [2026-12-31 · 대표 지시 「자동 갱신 정상화 최우선」·피트 P1-1] 잘못된 요청·인증·권한·없는 주소·한도 거절은 다시 부르지 않음
+NO_RETRY_CODES = {"10", "11", "12", "20", "22", "30", "31", "32", "33"}   # 포털 공통 오류 코드: 잘못된 요청 값·필수 값 없음·없는 서비스·접근 거부·한도 초과·등록 안 된 키·기한 만료·등록 안 된 IP·서명 안 된 호출
+
+
+class ApiStop(RuntimeError):
+    """[피트 P1-1] 다시 불러도 안 되는 거절. 한 번 나오면 이번 실행의 다른 구·다른 자료도 더 부르지 않음."""
+
+
+STOP = {"why": ""}
+
+
+def safe_reason(e):
+    """[피트 P1-2] 상태 파일·실행 기록에 남길 실패 이유. 주소·인증키가 섞일 수 있는 글이면 오류 종류 이름만 남긴다."""
+    t = str(e)[:200]
+    k = KEY or ""
+    bad = ("://" in t or "servicekey" in t.lower() or "apis.data.go.kr" in t.lower()
+           or (k and (k in t or urllib.parse.quote(k, safe="") in t or urllib.parse.quote_plus(k) in t)))
+    return ("처리 중 오류 (" + type(e).__name__ + ")") if bad else t
 WAITS = (5, 15)                           # 연결 끊김 같은 일시 장애는 5초·15초 쉬고 다시(한 쪽에 최대 3번, 예전과 같은 횟수)
 
 
@@ -22,6 +38,8 @@ def call_page(path, params, page):
     q.update(params)
     url = f"{BASE}/{path}?" + urllib.parse.urlencode(q, safe=":/")
     last = "공공데이터 요청 실패 (알 수 없음)"
+    if STOP["why"]:
+        raise ApiStop(STOP["why"] + " — 이번 실행에서 더 부르지 않음")
     for i in range(3):
         try:
             with urllib.request.urlopen(url, timeout=30) as r:
@@ -31,7 +49,8 @@ def call_page(path, params, page):
             if code not in ("00", ""):
                 msg = "공공데이터 요청 실패 (결과 코드 " + re.sub(r"[^0-9A-Za-z_]", "", code)[:4] + ")"
                 if code in NO_RETRY_CODES:
-                    raise RuntimeError(msg)
+                    STOP["why"] = msg
+                    raise ApiStop(msg)
                 raise ValueError(msg)
             items = [{c.tag: (c.text or "").strip() for c in it} for it in root.iter("item")]
             total_text = root.findtext(".//totalCount")
@@ -39,7 +58,7 @@ def call_page(path, params, page):
             if total is not None and total < 0:
                 raise ValueError("invalid totalCount")
             return items, total
-        except RuntimeError:
+        except ApiStop:
             raise
         except urllib.error.HTTPError as e:  # 키가 들어간 주소는 오류 문구에 넣지 않음
             rc = ""
@@ -50,9 +69,10 @@ def call_page(path, params, page):
             rc = re.sub(r"[^0-9]", "", rc)[:4]
             last = "공공데이터 요청 실패 (HTTP " + str(int(e.code)) + (" · 코드 " + rc if rc else "") + ")"
             if e.code in NO_RETRY_HTTP or rc in NO_RETRY_CODES:   # [제미나이 12-31 보완] 다른 HTTP 번호라도 본문 코드가 키·한도 오류면 다시 부르지 않음
-                raise RuntimeError(last)
-        except ValueError as e:
-            last = str(e) if str(e).startswith("공공데이터 요청 실패") else "공공데이터 요청 실패 (ValueError)"
+                STOP["why"] = last
+                raise ApiStop(last)
+        except ValueError as e:   # [피트 P1-2] 정해 둔 문구만 기록(예상 못 한 오류 글은 버리고 종류 이름만)
+            last = str(e) if re.fullmatch(r"공공데이터 요청 실패 \(결과 코드 [0-9A-Za-z_]{0,4}\)", str(e)) else "공공데이터 요청 실패 (ValueError)"
         except Exception as e:
             last = "공공데이터 요청 실패 (" + type(e).__name__ + ")"
         if i < len(WAITS):
@@ -483,8 +503,8 @@ def main():
                 status[name]["빼낸 줄"] = {"건수": removed, "이유": "이름 또는 주소 없음"}
         except Exception as e:
             ok = False
-            status[name] = {"상태": "실패", "반영": "아니오", "이유": str(e)[:200]}
-            print(label, "실패:", str(e)[:200])
+            status[name] = {"상태": "실패", "반영": "아니오", "이유": safe_reason(e)}
+            print(label, "실패:", safe_reason(e))
     # [v06 · 피트 v05 F4] 두 자료가 모두 통과했을 때만 함께 반영(하나라도 실패하면 아무 자료도 바꾸지 않음 → 상태 표시와 실제 게시 파일이 늘 같음)
     for name in ready:
         if ok:
@@ -500,7 +520,7 @@ def main():
             write_bundle([(os.path.join(OUT, n + ".json"), {"확인한 때": now, "건수": len(r), "목록": r}) for n, r in ready.items()]
                          + [(os.path.join(OUT, "status.json"), status)])
         except Exception as e:
-            fail = {"확인한 때": now, "상태": "실패", "이유": str(e)[:200]}
+            fail = {"확인한 때": now, "상태": "실패", "이유": safe_reason(e)}
             for n in ready:
                 fail[n] = {"상태": "실패", "반영": "아니오", "이유": "묶음 저장 실패"}
             if "복구 실패" in str(e):
