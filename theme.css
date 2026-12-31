@@ -73,3 +73,18 @@ body:not(.family-home) .home-nav>a[aria-current=page]{color:#A92B22!important;ba
 p a[href]:not([class]),li a[href]:not([class]){text-decoration:underline;text-underline-offset:3px}
 .hj-tw2.hj-after>a:not([class]){min-height:44px;display:flex;align-items:center}
 [data-hj-blocked]>span:last-child{text-wrap:balance}
+
+/* [디자인 통일 2027-01-01] 대표 08:07 「디자인 전체 검토 후 문제 수정」 · 표어 「부모님을 생각하는 마음」(08:12)
+   ① 하위 화면 소리 설정 접기 ② 선택 표시 색 통일(홈과 같은 초록 #285E54) ③ 바탕색 규칙 #FCF2E5 */
+.hj-sub-tools{display:flex;flex-direction:column;gap:8px;padding:8px 12px 10px;background:#FCF2E5}
+.hj-sub-tools #hj-sizebar{border-radius:16px}
+.hj-subpage .home-sound-settings{border:1px solid #E1D1C1;border-radius:16px;background:#FFFDFA;overflow:hidden}
+.hj-subpage .home-sound-settings summary{min-height:48px;box-sizing:border-box;display:list-item;list-style-position:inside;padding:10px 14px;font-size:17px;font-weight:700;color:#71584C;cursor:pointer}
+.hj-subpage .home-sound-settings #hj-readbar,.hj-subpage .home-sound-settings #hj-sndbar{background:#F3E9DE!important;border-color:#E1D1C1!important}
+.hj-subpage .home-sound-settings button{min-height:48px!important}
+.hj-sub-voice{display:flex;align-items:center;justify-content:center;min-height:52px;margin:8px 12px;border-radius:26px;border:2px solid #D9A066;background:#fff;color:#7A3510;font-size:18px;font-weight:700;text-decoration:none}
+.hj-subpage #hj-sizebar button,#hj-sizebar button{border:2px solid #285E54!important;color:#285E54!important;background:#fff!important}
+.hj-subpage #hj-sizebar button[aria-pressed=true],#hj-sizebar button[aria-pressed=true]{background:#285E54!important;border-color:#285E54!important;color:#fff!important}
+body:not(.family-home) .home-nav>a[aria-current=page]{color:#285E54!important;background:#DCEAE2!important;box-shadow:inset 0 -5px 0 #285E54!important;border-radius:16px}
+body.hj-subpage,body.hj-subpage .hj-page{background:#FCF2E5!important}
+body:not(.family-home) a.hj-back{color:#4F5B32!important;border:2px solid #6C7A47!important;background:#FFFDF7!important;font-weight:800!important;border-radius:24px!important;justify-content:center!important}
