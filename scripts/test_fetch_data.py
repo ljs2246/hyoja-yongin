@@ -62,6 +62,56 @@ class FetchTests(unittest.TestCase):
         self.assertNotIn("https", str(caught.exception))
 
 
+
+class CallPageReasonTests(unittest.TestCase):
+    """[2026-12-31] 실패 이유에 HTTP 번호·결과 코드를 남기고, 인증·한도 거절은 다시 부르지 않음."""
+    def _http(self, code, body=b""):
+        import io
+        from urllib.error import HTTPError
+        return HTTPError("https://example/?serviceKey=secret", code, "x", {}, io.BytesIO(body))
+
+    def test_403_unregistered_key_no_retry_with_code(self):
+        body = b"<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>"
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=self._http(403, body)) as op, patch.object(data.time, "sleep") as sl:
+            with self.assertRaises(RuntimeError) as c:
+                data.call_page("path", {}, 1)
+        self.assertEqual(str(c.exception), "공공데이터 요청 실패 (HTTP 403 · 코드 30)")
+        self.assertEqual(op.call_count, 1)
+        sl.assert_not_called()
+        self.assertNotIn("secret", str(c.exception))
+
+    def test_transient_disconnect_retries_three_times_with_waits(self):
+        from http.client import RemoteDisconnected
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=RemoteDisconnected("x")) as op, patch.object(data.time, "sleep") as sl:
+            with self.assertRaises(RuntimeError) as c:
+                data.call_page("path", {}, 1)
+        self.assertEqual(str(c.exception), "공공데이터 요청 실패 (RemoteDisconnected)")
+        self.assertEqual(op.call_count, 3)
+        self.assertEqual([a.args[0] for a in sl.call_args_list], [5, 15])
+
+    def test_result_code_30_in_body_no_retry(self):
+        import io
+        class R(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        body = b"<response><header><resultCode>30</resultCode></header></response>"
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=lambda *a, **k: R(body)) as op, patch.object(data.time, "sleep"):
+            with self.assertRaises(RuntimeError) as c:
+                data.call_page("path", {}, 1)
+        self.assertEqual(str(c.exception), "공공데이터 요청 실패 (결과 코드 30)")
+        self.assertEqual(op.call_count, 1)
+
+    def test_success_after_one_disconnect(self):
+        import io
+        from http.client import RemoteDisconnected
+        class R(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        ok = b"<response><header><resultCode>00</resultCode></header><body><items><item><dutyName>A</dutyName></item></items><totalCount>1</totalCount></body></response>"
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=[RemoteDisconnected("x"), R(ok)]), patch.object(data.time, "sleep"):
+            items, total = data.call_page("path", {}, 1)
+        self.assertEqual((items, total), ([{"dutyName": "A"}], 1))
+
 class MaskTests(unittest.TestCase):
     # 가짜 번호만 사용 (HJ-009 v02)
     MOBILE = ["010-1234-5678", "010 1234 5678", "010.1234.5678", "01012345678", "(010) 1234-5678",

@@ -1,7 +1,7 @@
 # 용인 응급의료기관·약국 자료를 공공데이터포털에서 받아 data/ 폴더에 저장합니다.
 # 인증키는 환경변수 DATA_GO_KR_KEY 로만 읽고, 화면·기록에 절대 출력하지 않습니다.
 import json
-import re, os, sys, time, urllib.parse, urllib.request
+import re, os, sys, time, urllib.parse, urllib.request, urllib.error
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
 
@@ -11,28 +11,52 @@ GU = ["처인구", "기흥구", "수지구"]
 KST = timezone(timedelta(hours=9))
 OUT = os.path.join(os.path.dirname(__file__), "..", "data")
 
+NO_RETRY_HTTP = {401, 403, 429}          # [2026-12-31 · 대표 지시 「자동 갱신 정상화 최우선」] 인증·권한·한도 거절은 다시 부르지 않음
+NO_RETRY_CODES = {"20", "22", "30", "31", "32", "33"}   # 포털 공통 오류 코드(접근 거부·한도·등록 안 된 키 등)
+WAITS = (5, 15)                           # 연결 끊김 같은 일시 장애는 5초·15초 쉬고 다시(한 쪽에 최대 3번, 예전과 같은 횟수)
+
+
 def call_page(path, params, page):
+    """한 쪽 받기. 실패 이유에 HTTP 번호·포털 결과 코드를 남긴다(주소·인증키는 남기지 않음)."""
     q = {"serviceKey": KEY, "pageNo": str(page), "numOfRows": "200"}
     q.update(params)
     url = f"{BASE}/{path}?" + urllib.parse.urlencode(q, safe=":/")
-    last = None
+    last = "공공데이터 요청 실패 (알 수 없음)"
     for i in range(3):
         try:
             with urllib.request.urlopen(url, timeout=30) as r:
                 body = r.read()
             root = ET.fromstring(body)
-            code = (root.findtext(".//resultCode") or "").strip()
+            code = (root.findtext(".//resultCode") or root.findtext(".//returnReasonCode") or "").strip()
             if code not in ("00", ""):
-                raise RuntimeError("API 결과 코드 " + code + " " + (root.findtext(".//resultMsg") or ""))
+                msg = "공공데이터 요청 실패 (결과 코드 " + re.sub(r"[^0-9A-Za-z_]", "", code)[:4] + ")"
+                if code in NO_RETRY_CODES:
+                    raise RuntimeError(msg)
+                raise ValueError(msg)
             items = [{c.tag: (c.text or "").strip() for c in it} for it in root.iter("item")]
             total_text = root.findtext(".//totalCount")
             total = int(total_text) if total_text is not None else None
             if total is not None and total < 0:
                 raise ValueError("invalid totalCount")
             return items, total
-        except Exception as e:  # 키가 들어간 주소는 오류 문구에 넣지 않음
+        except RuntimeError:
+            raise
+        except urllib.error.HTTPError as e:  # 키가 들어간 주소는 오류 문구에 넣지 않음
+            rc = ""
+            try:
+                rc = (ET.fromstring(e.read(4000)).findtext(".//returnReasonCode") or "").strip()
+            except Exception:
+                pass
+            rc = re.sub(r"[^0-9]", "", rc)[:4]
+            last = "공공데이터 요청 실패 (HTTP " + str(int(e.code)) + (" · 코드 " + rc if rc else "") + ")"
+            if e.code in NO_RETRY_HTTP:
+                raise RuntimeError(last)
+        except ValueError as e:
+            last = str(e) if str(e).startswith("공공데이터 요청 실패") else "공공데이터 요청 실패 (ValueError)"
+        except Exception as e:
             last = "공공데이터 요청 실패 (" + type(e).__name__ + ")"
-            time.sleep(3)
+        if i < len(WAITS):
+            time.sleep(WAITS[i])
     raise RuntimeError(last)
 
 def call(path, params):
