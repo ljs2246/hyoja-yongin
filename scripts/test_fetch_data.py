@@ -80,6 +80,21 @@ class CallPageReasonTests(unittest.TestCase):
         sl.assert_not_called()
         self.assertNotIn("secret", str(c.exception))
 
+    def test_500_with_code_30_no_retry(self):   # [제미나이 12-31 보완]
+        body = b"<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>"
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=self._http(500, body)) as op, patch.object(data.time, "sleep"):
+            with self.assertRaises(RuntimeError) as c:
+                data.call_page("path", {}, 1)
+        self.assertEqual(str(c.exception), "공공데이터 요청 실패 (HTTP 500 · 코드 30)")
+        self.assertEqual(op.call_count, 1)
+
+    def test_500_without_code_retries(self):
+        with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=[self._http(500), self._http(500), self._http(500)]) as op, patch.object(data.time, "sleep"):
+            with self.assertRaises(RuntimeError) as c:
+                data.call_page("path", {}, 1)
+        self.assertEqual(str(c.exception), "공공데이터 요청 실패 (HTTP 500)")
+        self.assertEqual(op.call_count, 3)
+
     def test_transient_disconnect_retries_three_times_with_waits(self):
         from http.client import RemoteDisconnected
         with patch.object(data, "KEY", "secret"), patch.object(data.urllib.request, "urlopen", side_effect=RemoteDisconnected("x")) as op, patch.object(data.time, "sleep") as sl:

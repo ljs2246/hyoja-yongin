@@ -49,7 +49,7 @@ def call_page(path, params, page):
                 pass
             rc = re.sub(r"[^0-9]", "", rc)[:4]
             last = "공공데이터 요청 실패 (HTTP " + str(int(e.code)) + (" · 코드 " + rc if rc else "") + ")"
-            if e.code in NO_RETRY_HTTP:
+            if e.code in NO_RETRY_HTTP or rc in NO_RETRY_CODES:   # [제미나이 12-31 보완] 다른 HTTP 번호라도 본문 코드가 키·한도 오류면 다시 부르지 않음
                 raise RuntimeError(last)
         except ValueError as e:
             last = str(e) if str(e).startswith("공공데이터 요청 실패") else "공공데이터 요청 실패 (ValueError)"
