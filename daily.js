@@ -183,7 +183,7 @@ D.wxText=function(wx){var c=wx.code,sky='흐려요';
   var f=wx.f,tip='';
   if(f<=0)tip='매우 추워요. 따뜻하게 입고, 미끄러운 길을 조심하세요.';else if(f<=10)tip='쌀쌀해요. 겉옷을 챙기세요.';else if(f>=30)tip='무더워요. 물을 자주 드세요.';
   if(/비|눈/.test(sky))tip+=(tip?' ':'')+'우산을 챙기고 미끄럼을 조심하세요.';
-  var dust='';if(typeof wx.pm25==='number'){var p=wx.pm25,g=p<=15?'좋음':(p<=35?'보통':(p<=75?'나쁨':'매우 나쁨'));dust='초미세먼지 '+g+(g==='나쁨'||g==='매우 나쁨'?' — 마스크를 쓰세요.':'');}
+  var dust='';if(typeof wx.pm25==='number'){var p=wx.pm25,g=p<=15?'좋음':(p<=35?'보통':(p<=75?'나쁨':'매우 나쁨'));dust='초미세먼지 '+g+(g==='나쁨'||g==='매우 나쁨'?' — 마스크를 쓰세요.':'')+(wx.pmAt?' ('+String(wx.pmAt).slice(11,16)+' 기준)':'');}
   return {line:'지금 '+wx.t+'도, '+sky,tip:tip,dust:dust,at:String(wx.at||'').slice(11,16)};};
 D.loadWeather=function(){
   var w='https://api.open-meteo.com/v1/forecast?latitude='+WX_LAT+'&longitude='+WX_LON+'&current=temperature_2m,apparent_temperature,weather_code&timezone=Asia%2FSeoul';
@@ -199,7 +199,9 @@ D.loadWeather=function(){
 D.WX_RULE={지난:2*3600000,앞섬:15*60000};
 D.WMO=[0,1,2,3,45,48,51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99];
 D.okTemp=function(v){return typeof v==='number'&&isFinite(v)&&v>=-50&&v<=50;};
-D.freshTime=function(tm){if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(tm||'')))return false;var t=Date.parse(tm+':00+09:00'),n=now().getTime();
+/* [피트 재검수3 P1] 없는 날짜·시각(2027-02-29, 24:00, 61분 등)은 거름 */
+D.realTime=function(tm){tm=String(tm||'');if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(tm)||!realDate(tm.slice(0,10)))return false;var h=+tm.slice(11,13),m=+tm.slice(14,16);return h<=23&&m<=59;};
+D.freshTime=function(tm){if(!D.realTime(tm))return false;var t=Date.parse(tm+':00+09:00'),n=now().getTime();
   return isFinite(t)&&n-t<=D.WX_RULE.지난&&t-n<=D.WX_RULE.앞섬;};
 /* 이번 주 용인 소식 — 필수 칸·상태·날짜 검사 */
 D.EV_RULE={확인:7,앞으로:7};
@@ -259,7 +261,7 @@ D.renderToday=function(root){
   upd();
   D.loadWeather().then(function(wx){st.wx=wx;var w=D.wxText(wx),el=document.getElementById('dl-wx');
     el.innerHTML='<p class="dl-tip"><b>'+esc(w.line)+'</b></p>'+(w.tip?'<p>'+esc(w.tip)+'</p>':'')+(w.dust?'<p id="dl-dust">'+esc(w.dust)+'</p>':'')
-     +'<p class="dl-note">'+esc(w.at)+' 기준 · Open-Meteo 기상 예측 모델 자료(현재 값, 하루 예보 아님)</p>';upd();
+     +'<p class="dl-note">날씨 '+esc(w.at)+' 기준'+(w.dust?' · 초미세먼지는 위에 적은 시각 기준':'')+' · Open-Meteo 기상 예측 모델 자료(현재 값, 하루 예보 아님)</p>';upd();
   }).catch(function(){st.wx=null;var el=document.getElementById('dl-wx');el.innerHTML='<p><b>날씨를 지금 불러오지 못했어요.</b></p><p class="dl-note">잠시 뒤 다시 열어 주세요. 옷차림 안내는 날씨를 확인한 뒤에만 보여 드려요.</p>';upd();});
   loadJson('daily/events.json').then(function(data){var f=D.filterEvents(data),el=document.getElementById('dl-ev');st.ev=f;st.evData=f.broken||f.stale?null:data;
     if(f.broken)throw 0;

@@ -79,6 +79,11 @@ const ev=(o)=>Object.assign({제목:'가상 음악회',시작일:'2027-01-05',�
   await p.evaluate(()=>{window.__HJ_NOW='2027-01-04T00:00:30+09:00';window.__shared=null;navigator.share=(d)=>{window.__shared=d;return Promise.resolve();};});
   await p.click('#dl-sharebtn');await p.waitForTimeout(200);const sh=await p.evaluate(()=>window.__shared),pv=await txt(p,'#dl-sharetext');
   T('자정 직후 보내기: 어제 끝난 행사는 빠지고, 미리 보기와 실제 보낸 글이 같음',/오늘 끝나는 행사/.test(s1)&&sh&&!/오늘 끝나는 행사/.test(sh.text)&&sh.text===pv,(sh&&sh.text)||'');await ctx.close();}
+ // [피트 재검수3] 없는 날짜·시각 거르기, 날씨·미세먼지 시각 각각 표시
+ {const {ctx,p}=await open({now:'2027-03-01T09:00:00+09:00',wxTime:'2027-02-29T09:00',pmTime:'2027-03-01T09:00'});T('없는 날짜(2027-02-29) 날씨는 안 씀',/불러오지 못했어요/.test(await txt(p,'#dl-wx')));await ctx.close();}
+ {const {ctx,p}=await open({now:'2027-03-01T09:00:00+09:00',wxTime:'2027-03-01T09:00',pmTime:'2027-02-29T09:00'});const w=await txt(p,'#dl-wx');T('없는 날짜(2027-02-29) 미세먼지는 빼고 날씨만',/지금 -6도/.test(w)&&!/미세먼지/.test(w),w);await ctx.close();}
+ {const {ctx,p}=await open();const r=await p.evaluate(()=>[HJDaily.realTime('2027-01-03T24:00'),HJDaily.realTime('2027-01-03T09:60'),HJDaily.realTime('2027-13-01T09:00'),HJDaily.realTime('2027-01-03T09:00')]);T('없는 시각(24시·60분·13월) 거르고 정상 시각은 통과',r.join()==='false,false,false,true',r.join());await ctx.close();}
+ {const {ctx,p}=await open({wxTime:'2027-01-03T09:00',pmTime:'2027-01-03T08:00'});const w=await txt(p,'#dl-wx');T('날씨 시각과 미세먼지 시각을 각각 표시',/날씨 09:00 기준/.test(w)&&/08:00 기준/.test(w),w);await ctx.close();}
  // 5. 큰 글씨·좁은 화면
  for(const w of [340,360]){const {ctx,p}=await open({w});await p.evaluate(()=>{document.documentElement.style.fontSize='200%';});await p.waitForTimeout(200);
   const over=await p.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);T('폭'+w+' 글자200% 가로 넘침 없음',over<=1,String(over));await ctx.close();}

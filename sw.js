@@ -1,4 +1,4 @@
-const V='hyoja-v94dl-20261231j';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
+const V='hyoja-v94dl-20261231k';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
 const PREFIX='hyoja-v';
 const MAINT='hyoja-maintenance-20261221';   // [v72 대표 결정 12-22 B] 「새 단장 안내」 판 저장 공간 — 정확히 이 이름만 지움(다른 서비스 저장 공간은 건드리지 않음)
 const CORE=["home.html", "nd.css", "nd-sub.css", "daily.css", "daily.js", "Today.html", "Play.html", "Benefits.html", "nd-home.js", "Emergency.html", "All.html", "Centers.html", "Culture.html", "Guide.html", "Info.html", "Health.html", "Jobs.html", "Transit.html", "Welfare.html", "site.js", "voice.js", "theme.css", "events.js", "family.js", "Regions.html", "region-core.js", "region-profiles.js", "region-catalog.js", "region-ui.js", "medical-maps.js", "medical-search.js", "assets/family-final.webp", "assets/hero-father-daughter-temp.webp", "assets/hyoja-ruby-coral.png", "footer.js", "read.js", "say.js", "places.js", "sound.js", "install.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "data/emergency.json", "fonts/noto-sans-kr.css", "fonts/noto-sans-kr-a.woff"];
@@ -6,7 +6,7 @@ const OPTIONAL=["./", "index.html"];  // 지문 검사 없이 내용 검사만 �
 // 필수 파일 지문(SHA-256). 이 판에 들어갈 파일과 한 글자라도 다르면 설치하지 않아요(피트 L3).
 const HASH={
 "daily.css": "16b0a1d4819bee28f0ac7f38f6431a9f16b8382b04f0fcdabfa05119c1a228cb",
-"daily.js": "a28cb6748c22aa362830d1f5f64e2204175d1d2ba37e50a6cabf9517811c74e5",
+"daily.js": "1754a97e1ccaeaad6ebed3a9a3409a4a4776a66d38f1a856f11a4e5f206d91e7",
 "Today.html": "909095b8752c5ef109e4bf6bd3b8e8d4d81a50d4de398b476a402cd8dee2de37",
 "Play.html": "db19617143604b0e55288d0cafbedc88c18c35270e6401522d6b256fbfc01242",
 "Benefits.html": "112a9026967cb8e96ac40b2cf724c09c63c4dbd56f4692ca1d90ad8fae77008f",
@@ -39,7 +39,7 @@ const HASH={
 "assets/family-final.webp": "03f5aef5902dbdd246b74a9b178f1726a70194a377a9bdc174352ef6f07a4c6f",
 "assets/hero-father-daughter-temp.webp": "0647fb28ba6bd7a282618dd0863738321c24b4492ee5d2b0d41ddd1b040f85a8",
 "assets/hyoja-ruby-coral.png": "d6e72fe1c1cb53e3cef874a9bb673d98e56c88ab355fb826b199ebaeec62202c",
-"footer.js": "42a61cd877bfe5f1c958292927f77e855c694209352b6b62e3bfb248a0a89d6d",
+"footer.js": "be8d26278327c99e06ce8333b1a313d6d46964849d7751a9f94a4fd566fd812e",
 "read.js": "996f06a8a9779d16eab7fb8da7a42ffd10a39594ae436e0cd6c1eb6e8c742a35",
 "voice.js": "bf88a9e2815256bc82df7b59730326e0007eaf62c0c544c1a118ada53f92905a",
 "say.js": "bef828031d8147f0a5aecaffb1de6175587ac1e14de3140b8165d782fbba518e",
