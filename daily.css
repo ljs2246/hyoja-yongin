@@ -36,3 +36,10 @@
 .dl-wrap [hidden],.dl-res[hidden],.dl-btn[hidden]{display:none!important}
 .dl-warn{margin:8px 0;padding:10px 12px;border-radius:12px;background:#FFF4E5;border:1px solid #E8A33D;color:#5A3A00;font-weight:700}
 .dl-broken{border-color:#E8A33D}
+/* [12-31 재설계] 오늘의 효자 — 소식·보내기 */
+.dl-preview{white-space:pre-wrap;word-break:keep-all;background:#FFFDF8;border:2px dashed #E0B988;border-radius:14px;padding:12px 14px;font:inherit;font-size:18px;line-height:1.6;margin:8px 0 12px;color:#3B2314}
+.dl-btn.dl-ghost{background:#fff;color:#B8501A;border:2px solid #D9A066}
+.dl-ev{border-top:1px solid #F0D9BC;padding-top:10px;margin-top:10px}
+.dl-ev:first-child{border-top:0;padding-top:0;margin-top:0}
+.dl-share .dl-btn{width:100%;margin-top:8px}
+.dl-btn.dl-em{background:#C62828;color:#fff;min-height:64px;font-size:21px;font-weight:900;display:flex;align-items:center;justify-content:center;border-radius:18px;margin-top:6px}

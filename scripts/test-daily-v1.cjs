@@ -12,7 +12,7 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  const b=await chromium.launch({executablePath:process.env.CHROME});
  async function open(page,o={}){const ctx=await b.newContext({viewport:{width:o.w||390,height:844}});const p=await ctx.newPage();
    const errs=[],other=[];p.on('pageerror',e=>errs.push(String(e)));
-   p.on('request',q=>{const u=q.url();if(!u.startsWith(BASE)&&!/goatcounter/.test(u))other.push(u);});
+   p.on('request',q=>{const u=q.url();if(!u.startsWith(BASE)&&!/goatcounter|^https:\/\/(api|air-quality-api)\.open-meteo\.com\//.test(u))other.push(u);});   // [12-31] 날씨는 처음 화면과 같은 기존 연결(가짜 응답 없이 막음)
    await p.route(/open-meteo|airkorea|goatcounter/,r=>r.abort());
    if(o.now)await p.addInitScript(n=>{window.__HJ_NOW=n;},o.now);
    if(o.route)await p.route('**/daily/benefits.json*',o.route);
@@ -34,11 +34,11 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  // 2. 오늘의 효자 화면
  {const {ctx,p,errs,other}=await open('Today.html',{now:'2026-12-30T09:00:00+09:00'});
   const t=await p.textContent('#dl-root');
-  T('오늘의 효자: 한마디·혜택·날씨 안내, 문제 없음(12-31 퀴즈 제거)',/오늘의 생활 한마디/.test(t)&&!/오늘의 한 문제/.test(t)&&!/놀이터/.test(t)&&/놓치면 아까운 혜택/.test(t)&&/오늘 날씨/.test(t));
+  T('오늘의 효자(12-31 재설계): 날씨·용인 소식·혜택·보내기 칸, 문제·놀이터 없음',/지금 용인 날씨/.test(t)&&/이번 주 용인 소식/.test(t)&&/놓치면 아까운 혜택/.test(t)&&/가족에게 보내기/.test(t)&&!/오늘의 한 문제/.test(t)&&!/놀이터/.test(t));
   T('혜택 요약(12-30): 마감 임박인데 확인 7일 넘은 에너지바우처는 숨기고 다른 혜택을 보여 줌',!/에너지바우처/.test(await p.textContent('#dl-bsum'))&&/공식 확인한 혜택 4가지/.test(await p.textContent('#dl-bsum')),await p.textContent('#dl-bsum'));
   T('혜택 단추 있음·놀이터 연결 없음(12-31)',!(await p.$('a[href="Play.html"]'))&&!!(await p.$('a[href="Benefits.html"]')));
   T('처음 화면으로 돌아가기·아래 메뉴',!!(await p.$('a.hj-back[href="index.html"]'))&&!!(await p.$('.home-nav')));
-  T('바깥 연결 0(같은 곳·방문 세기만)',other.length===0,other.join(','));T('스크립트 오류 0',errs.length===0,errs.join(';'));await ctx.close();}
+  T('바깥 연결 0(같은 곳·방문 세기·기존 날씨 연결만)',other.length===0,other.join(','));T('스크립트 오류 0',errs.length===0,errs.join(';'));await ctx.close();}
 
  // 3. 행복 놀이터 풀기
  {const {ctx,p,errs}=await open('Play.html',{now:'2026-12-30T09:00:00+09:00'});
