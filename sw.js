@@ -1,14 +1,18 @@
-const V='hyoja-v95du-20270101d';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
+const V='hyoja-v97dm-20270101a';  // [v65 취합 v04 ④4] 판마다 다른 저장소 이름(같은 이름을 다시 쓰면 설치 실패 때 이전 정상판까지 지워질 수 있었음)
 const PREFIX='hyoja-v';
 const MAINT='hyoja-maintenance-20261221';   // [v72 대표 결정 12-22 B] 「새 단장 안내」 판 저장 공간 — 정확히 이 이름만 지움(다른 서비스 저장 공간은 건드리지 않음)
-const CORE=["home.html", "Emergency.html", "All.html", "Centers.html", "Culture.html", "Guide.html", "Info.html", "Health.html", "Jobs.html", "Transit.html", "Welfare.html", "site.js", "voice.js", "theme.css", "events.js", "family.js", "Regions.html", "region-core.js", "region-profiles.js", "region-catalog.js", "region-ui.js", "medical-maps.js", "medical-search.js", "assets/family-final.webp", "assets/hero-father-daughter-temp.webp", "assets/hyoja-ruby-coral.png", "footer.js", "read.js", "say.js", "places.js", "sound.js", "subpage-tidy.js", "install.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "data/emergency.json", "fonts/noto-sans-kr.css", "fonts/noto-sans-kr-a.woff"];
+const CORE=["home.html", "daily.css", "daily.js", "Today.html", "Benefits.html", "Emergency.html", "All.html", "Centers.html", "Culture.html", "Guide.html", "Info.html", "Health.html", "Jobs.html", "Transit.html", "Welfare.html", "site.js", "voice.js", "theme.css", "events.js", "family.js", "Regions.html", "region-core.js", "region-profiles.js", "region-catalog.js", "region-ui.js", "medical-maps.js", "medical-search.js", "assets/family-final.webp", "assets/hero-father-daughter-temp.webp", "assets/hyoja-ruby-coral.png", "footer.js", "read.js", "say.js", "places.js", "sound.js", "subpage-tidy.js", "install.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "data/emergency.json", "fonts/noto-sans-kr.css", "fonts/noto-sans-kr-a.woff"];
 const OPTIONAL=["./", "index.html"];  // 지문 검사 없이 내용 검사만 하고, 실패해도 설치를 막지 않음
 // 필수 파일 지문(SHA-256). 이 판에 들어갈 파일과 한 글자라도 다르면 설치하지 않아요(피트 L3).
 const HASH={
+"daily.css": "16b0a1d4819bee28f0ac7f38f6431a9f16b8382b04f0fcdabfa05119c1a228cb",
+"daily.js": "4421f338618ddf102b831347fb8e6016e7aea55554d34a56e9778f76addf0553",
+"Today.html": "0a855c65cdb74965c40d2e70a581b9801706ee83da0eff32265d13c209e9b65e",
+"Benefits.html": "d57bb21790fe09d2bddb19fca60b6eb43ba70c2cff4cd300d8c7e9cd1f0886a9",
 "install.js": "ca12b1564df314b70a4bb2e0f4ea6557f8714cebd86cb19a1e213e17bfe44554",
-"home.html": "246566024937929c6b85da3ce63aacd6aea7cb1de16efda6489492a100404b60",
+"home.html": "8c43953f38df53be18496b6a8e4f86c207c8a5793a907f9f4597557df10a1659",
 "Emergency.html": "a45d456b5a5928a531530246fe78d452cbd87834e8284963fc2ded336fea6edc",
-"All.html": "2361258f8b7a5b325b99d455c0d11a1c1e1df5436b7329374705ebbb304a3ad8",
+"All.html": "105c60fd21237b6b77a3550c4d2ebd4385e0319fcce6d1d5013a6ab829b6ae1d",
 "Centers.html": "b1da78c52ed2865f70323a03641ce695bfe0b2e60a40c8ed91c34cfa2dc39eda",
 "Culture.html": "af788bba7d30299bf5e69c69c89fc03eeaf14d24b8575ccd4bd74deac68814a5",
 "Guide.html": "8538d1dfa214f92539309e7bdb1b9fc4e020e4d510ee0b4fb87aa787c4a12d0b",
@@ -31,7 +35,7 @@ const HASH={
 "assets/family-final.webp": "03f5aef5902dbdd246b74a9b178f1726a70194a377a9bdc174352ef6f07a4c6f",
 "assets/hero-father-daughter-temp.webp": "0647fb28ba6bd7a282618dd0863738321c24b4492ee5d2b0d41ddd1b040f85a8",
 "assets/hyoja-ruby-coral.png": "d6e72fe1c1cb53e3cef874a9bb673d98e56c88ab355fb826b199ebaeec62202c",
-"footer.js": "0f14bd6c5cd18b3d2227d17413f30a0b9be74e4f6d40ec0bad36de9d2a66932f",
+"footer.js": "693abef6d95d732b5030b1bd993b886959f38611ea3f02397ba82747ea6cf88f",
 "read.js": "996f06a8a9779d16eab7fb8da7a42ffd10a39594ae436e0cd6c1eb6e8c742a35",
 "voice.js": "bf88a9e2815256bc82df7b59730326e0007eaf62c0c544c1a118ada53f92905a",
 "say.js": "eb56c0dcdc930d30e499dd1f71b3ca5660a735418fb82e3f11d51b9338f8b806",
