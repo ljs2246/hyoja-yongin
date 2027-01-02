@@ -1,0 +1,45 @@
+/* 효자 「매일 찾는 생활」 1차 화면 모양 — nd-sub.css 색과 같게. 2026-12-30 클로드 */
+.dl-wrap{display:flex;flex-direction:column;gap:16px}
+.dl-date{font-size:1.5rem;font-weight:900;margin:0;color:#3B2314}
+.dl-card{background:#FFFDF9;border:1px solid #D8C3AE;border-radius:18px;box-shadow:0 2px 3px rgba(90,55,25,.16);padding:16px;display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere}
+.dl-card h2{font-size:1.375rem;margin:0;color:#3B2314;line-height:1.35}
+.dl-card p{margin:0;font-size:1.1875rem;line-height:1.65;color:#3B2314}
+.dl-tip{font-size:1.3125rem!important;font-weight:700}
+.dl-meta{margin:0;font-size:1.0625rem;color:#6A4A33;font-weight:700}
+.dl-q{font-size:1.5rem;line-height:1.45;margin:0;color:#3B2314}
+.dl-pic{font-size:2.6rem;line-height:1.3;text-align:center;background:#FFFDF9;border:1px solid #D8C3AE;border-radius:18px;padding:12px;letter-spacing:.1em}
+.dl-choices{display:flex;flex-direction:column;gap:12px}
+.dl-ch{min-height:60px;text-align:left;font:inherit;font-size:1.3125rem;font-weight:700;padding:10px 16px;border-radius:18px;border:2px solid #D8C3AE;background:#FFFDF9;color:#3B2314;display:flex;gap:12px;align-items:center}
+.dl-ch b{display:inline-flex;align-items:center;justify-content:center;min-width:2.2rem;height:2.2rem;border-radius:50%;background:#F6DFD0}
+.dl-ch.ok{background:#E5ECD9;border-color:#3B2314}
+.dl-ch.ok::after{content:'정답';margin-left:auto;font-size:1rem;color:#2E5B1E}
+.dl-ch.no{background:#FBE9E4;border-color:#C0392B}
+.dl-ch:disabled{opacity:1;cursor:default}
+.dl-res{background:#F6DFD0;border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;font-size:1.1875rem;line-height:1.65;color:#3B2314}
+.dl-res p{margin:0}
+.dl-verdict{font-size:1.375rem;font-weight:900}
+.dl-row{display:flex;flex-wrap:wrap;gap:12px}
+.dl-btn,.dl-say{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:6px 18px;border-radius:18px;border:1px solid #D8C3AE;background:#FFFDF9;color:#3B2314;font:inherit;font-size:1.1875rem;font-weight:700;box-shadow:0 2px 3px rgba(90,55,25,.16);text-decoration:none}
+.dl-row .dl-btn{flex:1 1 9rem}
+.dl-say{align-self:flex-start;min-height:52px;background:#F6DFD0;border-color:#E8C9B5}
+.dl-say[aria-pressed=true]{background:#E5ECD9;border:2px solid #3B2314}
+.dl-go{background:#E5ECD9;border-color:#C9D5B4}
+.dl-tel{background:#E5ECD9;border-color:#C9D5B4;align-self:stretch;white-space:normal}
+.dl-due{color:#C0392B!important;font-weight:900}
+.dl-src{font-size:1rem!important;color:#6A4A33!important}
+.dl-src a{text-decoration:underline}
+.dl-more{font-weight:700;text-decoration:underline;min-height:48px;display:inline-flex;align-items:center}
+.dl-note{font-size:1.0625rem!important;color:#6A4A33!important;line-height:1.6;margin:0}
+.dl-empty{background:#FFFDF9;border:1px solid #D8C3AE;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;font-size:1.1875rem}
+.dl-empty p{margin:0}
+.dl-qprev{font-weight:700}
+.dl-wrap [hidden],.dl-res[hidden],.dl-btn[hidden]{display:none!important}
+.dl-warn{margin:8px 0;padding:10px 12px;border-radius:12px;background:#FFF4E5;border:1px solid #E8A33D;color:#5A3A00;font-weight:700}
+.dl-broken{border-color:#E8A33D}
+/* [12-31 재설계] 오늘의 효자 — 소식·보내기 */
+.dl-preview{white-space:pre-wrap;word-break:keep-all;background:#FFFDF8;border:2px dashed #E0B988;border-radius:14px;padding:12px 14px;font:inherit;font-size:18px;line-height:1.6;margin:8px 0 12px;color:#3B2314}
+.dl-btn.dl-ghost{background:#fff;color:#B8501A;border:2px solid #D9A066}
+.dl-ev{border-top:1px solid #F0D9BC;padding-top:10px;margin-top:10px}
+.dl-ev:first-child{border-top:0;padding-top:0;margin-top:0}
+.dl-share .dl-btn{width:100%;margin-top:8px}
+.dl-btn.dl-em{background:#C62828;color:#fff;min-height:64px;font-size:21px;font-weight:900;display:flex;align-items:center;justify-content:center;border-radius:18px;margin-top:6px}
