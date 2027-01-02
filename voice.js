@@ -82,6 +82,17 @@
     return out;
   }
   function urgent(s) { return /일일구|일일이/.test(s); }
+  /* [미리 녹음 소리 v1, 2027-01-02] 화면 문장이 녹음한 문장과 글자 그대로 같을 때만 녹음 파일을 틂.
+     window.HJ_CLIPS = { '띄어쓰기·문장부호 뺀 문장': '파일 주소' } — 이 표가 있는 화면에서만 씀. 다르면 지금처럼 휴대폰 목소리 */
+  function ckey(x) { return String(x || '').replace(/[\s.,!?·]/g, ''); }
+  function clipAt(list, i) {
+    var C = window.HJ_CLIPS; if (!C) return null;
+    for (var k = Math.min(3, list.length - i); k >= 1; k--) { var u = C[ckey(list.slice(i, i + k).join(' '))]; if (u && typeof u === 'string') return { url: u, n: k }; }
+    return null;
+  }
+  function allClips(t) { if (!window.HJ_CLIPS) return false; var l = Array.isArray(t) ? t.filter(Boolean) : chunks(t), i = 0; while (i < l.length) { var c = clipAt(l, i); if (!c) return false; i += c.n; } return l.length > 0; }
+  var curAudio = null;
+  function stopAudio() { var a = curAudio; curAudio = null; if (a) { try { a.onended = a.onerror = null; a.pause(); } catch (e) {} } }
   /* 목소리 정하기. 정해야 할 목소리를 정하지 못하면 false (읽는 쪽에서 멈춤) */
   function apply(u, voice) {
     u.lang = 'ko-KR'; u.rate = RATES[rateKey()]; u.pitch = 1;
@@ -98,6 +109,7 @@
     gen++; timers.forEach(function (id) { clearTimeout(id); }); timers = [];
     hideAsk();
     var d = curDone; curDone = null;
+    stopAudio();
     try { if (OK) speechSynthesis.cancel(); } catch (e) {}
     if (d) try { d(false); } catch (e) {}
   }
@@ -108,7 +120,7 @@
     stop();
     if (!OK) return false;
     if (opt['private'] && !localVoice()) { notice('가족 이름과 전화번호는 「휴대폰 안」 목소리로만 읽어요. 이 휴대폰에서는 확인하지 못해 읽지 않았어요.'); if (opt.done) try { opt.done(false); } catch (e) {} return false; }
-    if (!opt['private'] && !opt.voice && !allowed()) {
+    if (!opt['private'] && !opt.voice && !allowed() && !allClips(t)) {
       /* 묻는 동안도 같은 조종기 차례(세대)로 묶음: 멈춤·떠남·다른 읽기가 오면 상자가 닫히고 끝남 알림은 한 번(false) */
       var ag = ++gen; curDone = opt.done || null;
       ask(function () { if (ag !== gen) return; curDone = null; play(t, opt); },
@@ -116,11 +128,24 @@
       return true;
     }
     var list = Array.isArray(t) ? t.filter(Boolean) : chunks(t), i = 0, g = ++gen;
+    var noClip = false;
     curDone = opt.done || null;
     var gap = opt.gap == null ? 180 : opt.gap;
     function next() {
       if (g !== gen) return;
       if (i >= list.length) { finish(g, true); return; }
+      var cp = noClip ? null : clipAt(list, i);
+      if (cp) {
+        var a; try { a = new Audio(cp.url); } catch (e) { a = null; }
+        if (a) {
+          var at = i; i += cp.n; curAudio = a; var done = false;
+          a.onended = function () { if (done || g !== gen) return; done = true; curAudio = null; later(next, gap, g); };
+          a.onerror = function () { if (done || g !== gen) return; done = true; curAudio = null; i = at; noClip = true; next(); };   /* 파일이 안 나오면 그 문장부터 휴대폰 목소리로 */
+          try { var pr = a.play(); if (pr && pr.catch) pr.catch(function () { if (a.onerror) a.onerror(); }); } catch (e) { a.onerror(); }
+          return;
+        }
+      }
+      noClip = false;
       /* 문장마다 다시 확인: 비공개는 휴대폰 안 목소리만, 공개는 읽을 근거(고른·휴대폰 안·동의)가 있을 때만 */
       var lv = opt['private'] ? localVoice() : null;
       if (opt['private'] && !lv) { finish(g, false); notice('휴대폰 안 목소리를 다시 확인하지 못해 가족 연락처 읽기를 멈췄어요.'); return; }
@@ -189,7 +214,7 @@
   }
   window.hjVoice = {
     ok: OK, list: list, pick: pick, auto: auto, chosen: chosen, score: score, text: text, apply: apply, ready: ready,
-    chunks: chunks, play: play, stop: stop, allowed: allowed, defaultOk: defaultOk, localVoice: localVoice, busy: function () { return !!curDone; },
+    chunks: chunks, play: play, ckey: ckey, clipAt: clipAt, stop: stop, allowed: allowed, defaultOk: defaultOk, localVoice: localVoice, busy: function () { return !!curDone || !!curAudio; },
     rates: RATES, rateKey: rateKey,
     choose: function (uri) { return set(KEY_V, uri || null); },
     setRate: function (k) { return set(KEY_R, RATES[k] ? k : null); },
